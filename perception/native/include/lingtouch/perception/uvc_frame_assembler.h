@@ -35,6 +35,8 @@ class UvcFrameAssembler {
   using FrameSink = std::function<void(const uint8_t* data, size_t size)>;
 
   UvcFrameAssembler(size_t frame_bytes, FrameSink sink);
+  // 另一种也算完整的帧长（深度+彩色复合帧）。0 = 只认 frame_bytes。
+  UvcFrameAssembler(size_t frame_bytes, size_t alt_frame_bytes, FrameSink sink);
 
   // 一个 UVC 负载包（含头）
   void push_packet(const uint8_t* data, size_t size);
@@ -48,6 +50,8 @@ class UvcFrameAssembler {
   void finish();
 
   size_t frame_bytes_;
+  size_t alt_frame_bytes_ = 0;
+  size_t capacity_;
   FrameSink sink_;
   std::vector<uint8_t> buffer_;
   size_t size_ = 0;

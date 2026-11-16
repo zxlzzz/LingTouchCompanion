@@ -151,6 +151,16 @@ LT_TEST(startup_packets_grid_and_tactile_frame) {
   std::printf("  传输 %llu 个，拼出 %llu 帧，处理 %llu 帧，上一帧用时 %.1f ms\n",
               static_cast<unsigned long long>(st.transfers), static_cast<unsigned long long>(st.assembler.frames),
               static_cast<unsigned long long>(st.frames_processed), st.last_process_ms);
+  // Restarting with only the first calibration fragment must not reuse an old blob.
+  engine.reset_stream();
+  for (size_t i = 0; i < Engine::startup_step_count(); ++i) {
+    const cs30::Step& step = Engine::startup_step(i);
+    if (step.is_in() && step.value == 0xc100) {
+      LT_CHECK(engine.on_startup_response(i, s0.front().data(), s0.front().size()));
+      break;
+    }
+  }
+  LT_CHECK(!engine.finish_startup());
 }
 
 LT_TEST_MAIN()

@@ -49,6 +49,6 @@ assert(stats.frames === 1 && stats.incomplete === 0, 'stats');
 assert(core.encodeLatest(0) === undefined && core.lastError().length > 0, 'policy required');
 const bytes = new Uint8Array(core.encodeLatest(2)); console.log('raised frame', Buffer.from(bytes).toString('hex'));
 assert(bytes.length === 15, 'frame len');
-console.log('openFd without libusb:', core.openFd(-1));
+core.openFd(0).then(result => console.log('openFd without libusb:', result));
 console.log(process.exitCode ? 'NAPI TEST FAILED' : 'NAPI TEST PASSED');
 setTimeout(() => process.exit(process.exitCode || 0), 100);

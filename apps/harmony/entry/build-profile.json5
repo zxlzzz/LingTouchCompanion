@@ -10,6 +10,7 @@
     }
   },
   "targets": [
-    { "name": "default" }
+    { "name": "default" },
+    { "name": "findtest" }
   ]
 }

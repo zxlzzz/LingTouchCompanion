@@ -31,6 +31,13 @@ constexpr int kWidth = 640;
 constexpr int kHeight = 480;
 constexpr size_t kFrameBytes = static_cast<size_t>(kWidth) * kHeight * 2;  // 614400，uint16 小端毫米
 
+// 深度+彩色同开时的复合帧（perception/cs30/REPORT_COLOR.md「接口与拼帧」）：
+// [深度 614400][JPEG 长度 N，uint32 小端][307200 字节槽位，开头 N 字节是一张 640×480 JPEG][尾 5 字节]
+constexpr size_t kColorSlotBytes = static_cast<size_t>(kWidth) * kHeight;  // 307200
+constexpr size_t kColorLengthOffset = kFrameBytes;
+constexpr size_t kColorJpegOffset = kFrameBytes + 4;
+constexpr size_t kRgbdFrameBytes = kColorJpegOffset + kColorSlotBytes + 5;  // 921609
+
 enum class StepKind : uint8_t { kControl = 1, kSetAlt = 2, kQueueIso = 3 };
 
 struct Step {
@@ -59,6 +66,12 @@ struct Step {
 
 const Step* startup_steps();
 size_t startup_step_count();
+// color = true：同一张表，只把 SET_CUR 0xa100 那 25 字节换成"深度+彩色 640×480"
+// （REPORT_COLOR.md：71 条请求里只有这一条的数据不同）。步数和步骤号不变。
+const Step* startup_steps(bool color);
+
+// 从一帧复合帧里取出 JPEG 的位置和长度。不是复合帧、长度字段不合法或不以 ff d8 开头时返回 false。
+bool find_color_jpeg(const uint8_t* frame, size_t frame_size, const uint8_t** jpeg, size_t* jpeg_size);
 
 // 从启动序列的 IN 响应里收集设备信息和两份标定 blob（各 763 字节，14 片）。
 // 分片格式：总长 LE16、累计结束偏移 LE16、本片长度 u8，后面跟数据。

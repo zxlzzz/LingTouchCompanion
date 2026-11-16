@@ -19,3 +19,8 @@ if(Python3_Interpreter_FOUND)
            COMMAND ${Python3_EXECUTABLE} "${LINGTOUCH_ROOT}/core/tools/gen_legacy_vectors.py" --check)
   set_tests_properties(legacy_vectors_up_to_date PROPERTIES SKIP_RETURN_CODE 77)
 endif()
+add_executable(find_cli find_cli.cpp)
+target_link_libraries(find_cli PRIVATE lingtouch_engine)
+lingtouch_target_defaults(find_cli)
+
+add_test(NAME test_find_shape COMMAND find_cli --shape-tests)

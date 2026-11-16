@@ -59,7 +59,41 @@ struct TactileParams {
   bool module_rot180 = false;
 };
 
+struct FindParams {
+  double CLUSTER_BORDER_SCALE = 0;
+  double CLUSTER_MAX_RADIUS_M = 0;
+  double CLUSTER_MIN_RADIUS_M = 0;
+  double CLUSTER_SPACING_SCALE = 0;
+  double CLUSTER_MIN_NEIGHBORS = 0;
+  double SCORE = 0;
+  double CONFIRM_HITS = 0;
+  double CONFIRM_WINDOW = 0;
+  double HOLD_MS = 0;
+  double HEIGHT_MIN_M = 0;
+  double HEIGHT_MAX_M = 0;
+  double NEIGHBOR_RADIUS_M = 0;
+  double MIN_NEIGHBORS = 0;
+  double MIN_POINTS = 0;
+  double LINE_RATIO = 0;
+  double ROTATE_RATIO = 0;
+  double FINE_MIN_POINTS = 0;
+  double COARSE_MIN_POINTS = 0;
+  double ANGLE_DEG = 0;
+  double CENTER_JUMP_M = 0;
+  double SHAPE_FRAMES = 0;
+  double ANGLE_FRAMES = 0;
+  double FINE_CELL_M = 0;
+  double COARSE_CELL_M = 0;
+  double LINE_BIN_M = 0;
+};
+
 struct Config {
+  bool find_use_class_overrides = false;
+  FindParams find, find_bottle, find_cup;
+  const FindParams& find_params(int category = -1) const {
+    return find_use_class_overrides && category == 39 ? find_bottle :
+      find_use_class_overrides && category == 41 ? find_cup : find;
+  }
   DepthParams depth;
   GroundParams ground;
   GridParams grid;

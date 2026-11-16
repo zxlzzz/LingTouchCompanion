@@ -29,6 +29,41 @@ const Step* startup_steps() { return kStartupSequence; }
 
 size_t startup_step_count() { return sizeof(kStartupSequence) / sizeof(kStartupSequence[0]); }
 
+namespace {
+// 深度 640×480 + 彩色 640×480（偏移 15–19：80 02 e0 01 03）
+constexpr uint8_t kColorA100Data[25] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x02, 0xe0, 0x01, 0x02, 0x00, 0x00, 0x00,
+                                        0x00, 0x00, 0x80, 0x02, 0xe0, 0x01, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00};
+
+struct ColorSequence {
+  std::vector<Step> steps;
+  ColorSequence() : steps(kStartupSequence, kStartupSequence + startup_step_count()) {
+    for (Step& s : steps) {
+      if (s.kind == StepKind::kControl && !s.is_in() && s.value == 0xa100 && s.data_length == sizeof(kColorA100Data))
+        s.data = kColorA100Data;
+    }
+  }
+};
+}  // namespace
+
+const Step* startup_steps(bool color) {
+  if (!color) return kStartupSequence;
+  static const ColorSequence sequence;
+  return sequence.steps.data();
+}
+
+bool find_color_jpeg(const uint8_t* frame, size_t frame_size, const uint8_t** jpeg, size_t* jpeg_size) {
+  if (frame_size != kRgbdFrameBytes) return false;
+  const uint8_t* p = frame + kColorLengthOffset;
+  const size_t n = static_cast<size_t>(p[0]) | (static_cast<size_t>(p[1]) << 8) | (static_cast<size_t>(p[2]) << 16) |
+                   (static_cast<size_t>(p[3]) << 24);
+  if (n < 4 || n > kColorSlotBytes) return false;
+  const uint8_t* j = frame + kColorJpegOffset;
+  if (j[0] != 0xff || j[1] != 0xd8 || j[n - 2] != 0xff || j[n - 1] != 0xd9) return false;
+  *jpeg = j;
+  *jpeg_size = n;
+  return true;
+}
+
 void StartupCollector::reset() {
   info_ = DeviceInfo{};
   covered_[0].clear();

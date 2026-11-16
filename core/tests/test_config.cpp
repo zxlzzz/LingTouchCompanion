@@ -47,4 +47,16 @@ LT_TEST(number_parsing_ignores_locale_style_commas) {
   LT_CHECK(c && c.value().grid.ground_tolerance_m == 0.05);
 }
 
+LT_TEST(find_class_overrides_and_baseline_switch) {
+  const Config base=default_config().value();
+  auto tuned=parse_config("FIND_BOTTLE_SCORE = 0.25\nFIND_CUP_SCORE = 0.35\n",base,false);
+  LT_CHECK(tuned);
+  if(!tuned)return;
+  LT_CHECK(tuned.value().find_params(39).SCORE==.25);
+  LT_CHECK(tuned.value().find_params(41).SCORE==.35);
+  LT_CHECK(tuned.value().find_params(46).SCORE==.15);
+  auto baseline=parse_config("FIND_USE_CLASS_OVERRIDES = false\n",tuned.value(),false);
+  LT_CHECK(baseline && baseline.value().find_params(39).SCORE==.15 && baseline.value().find_params(41).SCORE==.15);
+}
+
 LT_TEST_MAIN()

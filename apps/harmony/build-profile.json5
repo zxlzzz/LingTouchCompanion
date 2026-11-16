@@ -4,8 +4,21 @@
     "products": [
       {
         "name": "default",
-        "signingConfig": "default",
         // usbSubmitTransfer / UsbDataTransferParams / 等时传输类型都是 API 18 起才有（OpenHarmony usbManager 文档）
+        "compatibleSdkVersion": "5.1.0(18)",
+        "targetSdkVersion": "5.1.0(18)",
+        "runtimeOS": "HarmonyOS",
+        "buildOption": {
+          "strictMode": {
+            "caseSensitiveCheck": true,
+            "useNormalizedOHMUrl": true
+          }
+        }
+      },
+      {
+        "name": "findtest",
+        "bundleName": "com.lingtouch.companion.findtest",
+        "label": "$string:find_test_name",
         "compatibleSdkVersion": "5.1.0(18)",
         "targetSdkVersion": "5.1.0(18)",
         "runtimeOS": "HarmonyOS",
@@ -18,8 +31,12 @@
       }
     ],
     "buildModeSet": [
-      { "name": "debug" },
-      { "name": "release" }
+      {
+        "name": "debug"
+      },
+      {
+        "name": "release"
+      }
     ]
   },
   "modules": [
@@ -27,7 +44,16 @@
       "name": "entry",
       "srcPath": "./entry",
       "targets": [
-        { "name": "default", "applyToProducts": ["default"] }
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        },
+        {
+          "name": "findtest",
+          "applyToProducts": ["findtest"]
+        }
       ]
     }
   ]

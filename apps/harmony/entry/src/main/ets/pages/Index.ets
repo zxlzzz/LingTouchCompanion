@@ -1,12 +1,14 @@
 /**
- * 骨架界面：USB 授权 → 打开 CS30 → 核心开流 → 读屏可读的 9×6 栅格 → BLE 写一帧到手柄；长时任务。
+ * 骨架界面：USB 授权 → 打开 CS30 → 核心开流 → 读屏可读的 9×6 栅格 → BLE 写一帧到新板手柄（10 字节，见 device/NewBoardFrame.ets）；长时任务。
  * 界面不放假数据：没连设备显示「未连接」，拿不到的值不显示。
  */
 import { abilityAccessCtrl, common, Permissions } from '@kit.AbilityKit';
+import { image } from '@kit.ImageKit';
 import core from 'libentry.so';
 import { Cs30Usb } from '../usb/Cs30Usb';
 import { HandleCallbacks, HandleLink, HandleState } from '../device/HandleLink';
 import { WitImuLink } from '../device/WitImuLink';
+import { encodeNewBoard, MAX_DOTS } from '../device/NewBoardFrame';
 import { startKeepAlive, stopKeepAlive } from '../common/KeepAlive';
 
 interface GroundJson {
@@ -34,6 +36,9 @@ interface StatsJson {
   frames_processed: number;
   frames_dropped_busy: number;
   last_process_ms: number;
+  color_frames: number;
+  color_bad: number;
+  last_color_bytes: number;
 }
 
 class GridRow {
@@ -94,6 +99,12 @@ struct Index {
   @State keepAlive: boolean = false;
   @State planeText: string = '';
   @State detailText: string = '';
+  @State colorOn: boolean = false;
+  @State colorMap: image.PixelMap | undefined = undefined;
+  private colorOld: image.PixelMap | undefined = undefined;
+  private colorBusy: boolean = false;
+  private colorError: string = '';
+  private dotsText: string = '';
   private timer: number = -1;
   private framesSent: number = 0;
   private lastFrames: number = -1;
@@ -151,27 +162,60 @@ struct Index {
     if (this.policy === POLICY_UNSET) {
       return '状态 2 的触点表示还没选（平或凸），不能发帧';
     }
-    const frame = core.encodeLatest(this.policy);
-    if (frame === undefined) {
-      const err = core.lastError();
+    const g = JSON.parse(core.gridJson()) as GridJson;
+    if (g.cells === null || g.cells.length < 54) {
       if (this.continuous) {
-        setTimeout(() => this.sendLatest(), 500);  // 还没有栅格等情况，0.5 s 后重试
+        setTimeout(() => this.sendLatest(), 500);  // 还没有栅格，0.5 s 后重试
       }
-      return err;
+      return '还没有栅格';
     }
-    const err = handle.show(new Uint8Array(frame));
+    const frame = encodeNewBoard(g.cells, this.policy === POLICY_RAISED);
+    const err = handle.show(frame.bytes);
     if (!err) {
       this.framesSent++;
+      this.dotsText = frame.wanted + 6 > MAX_DOTS && frame.kept >= MAX_DOTS
+        ? `上一帧该凸 ${frame.wanted} 点，按上限 ${MAX_DOTS} 只发了近处的`
+        : `上一帧凸 ${frame.kept} 点（含信号位）`;
     } else if (this.continuous) {
       setTimeout(() => this.sendLatest(), 500);
     }
     return err;
   }
 
+  /** 取最新一张彩色 JPEG 解成图显示。上一张还在解就跳过这次。 */
+  private async refreshColor(): Promise<void> {
+    if (this.colorBusy) {
+      return;
+    }
+    const jpeg: ArrayBuffer | undefined = core.latestColorJpeg();
+    if (jpeg === undefined) {
+      return;
+    }
+    this.colorBusy = true;
+    try {
+      const src = image.createImageSource(jpeg);
+      const map = await src.createPixelMap();
+      await src.release();
+      const stale = this.colorOld;  // 隔一张再释放，免得界面还在画就被收走
+      this.colorOld = this.colorMap;
+      this.colorMap = map;
+      if (stale !== undefined) {
+        await stale.release();
+      }
+      this.colorError = '';
+    } catch (e) {
+      this.colorError = `彩色解码失败：${JSON.stringify(e)}`;
+    }
+    this.colorBusy = false;
+  }
+
   private refresh(): void {
     if (this.coreError) {
       this.gridStatus = `核心初始化失败：${this.coreError}`;
       return;
+    }
+    if (this.colorOn) {
+      this.refreshColor();
     }
     this.cameraText = `相机：${usb.status}`;
     const sample = core.latestImu();
@@ -222,7 +266,13 @@ struct Index {
     lines.push(`传输 ${st.transfers}（回调 ${usb.callbacks}，回调错误 ${usb.callbackErrors}），拼帧 ${st.frames}，` +
       `丢弃不完整 ${st.incomplete}，包错误 ${st.packet_errors}，UVC 错误位 ${st.uvc_errors}，` +
       `计算忙时替换 ${st.frames_dropped_busy}，上一帧计算 ${st.last_process_ms} ms`);
-    lines.push(`已发帧 ${this.framesSent}，手柄确认刷新 ${handle.framesShown}`);
+    if (this.colorOn) {
+      lines.push(`彩色帧 ${st.color_frames}，彩色坏帧 ${st.color_bad}，上一张 ${st.last_color_bytes} 字节。${this.colorError}`);
+    }
+    lines.push(`已发帧 ${this.framesSent}，手柄确认刷新 ${handle.framesShown}。${this.dotsText}`);
+    if (handle.lastError) {
+      lines.push(`手柄：${handle.lastError}`);
+    }
     lines.push(core.deviceSummary());
     this.detailText = lines.join('\n');
   }
@@ -232,6 +282,17 @@ struct Index {
       Column({ space: 8 }) {
         Text('灵触 · 端侧骨架').fontSize(24)
         Text(this.cameraText).fontSize(16)
+        Row({ space: 8 }) {
+          Toggle({ type: ToggleType.Switch, isOn: this.colorOn })
+            .onChange((on: boolean) => {
+              this.colorOn = on;
+              core.setColorEnabled(on);
+            })
+          Text('同时开彩色（寻物用；先拨这个再连相机，已连着要断开重连）')
+        }
+        if (this.colorOn && this.colorMap !== undefined) {
+          Image(this.colorMap).width(320).height(240)
+        }
         Button('连接相机（usbSubmitTransfer）').onClick(async () => {
           const err = await usb.startSubmitTransfer();
           this.cameraText = err ? `相机：开流失败：${err}` : `相机：${usb.status}`;
@@ -319,7 +380,7 @@ struct Index {
         // 真机验收第 1、3 条：帧文件在应用沙箱 files 目录（hdc file send / recv 到 /data/app/el2/100/base/com.lingtouch.companion/haps/entry/files/）
         Button('保存当前帧（latest_frame.bin）').onClick(() => {
           const path = `${this.context().filesDir}/latest_frame.bin`;
-          const err = core.saveLatestFrame(path);
+          const err: string = core.saveLatestFrame(path);
           this.planeText = err ? `没有保存：${err}` : `已保存：${path}`;
         })
         Button('核对帧文件（frame.bin → 栅格与摘要）').onClick(() => {

@@ -11,7 +11,14 @@ constexpr uint8_t kErr = 0x40;
 }  // namespace
 
 UvcFrameAssembler::UvcFrameAssembler(size_t frame_bytes, FrameSink sink)
-    : frame_bytes_(frame_bytes), sink_(std::move(sink)), buffer_(frame_bytes) {}
+    : UvcFrameAssembler(frame_bytes, 0, std::move(sink)) {}
+
+UvcFrameAssembler::UvcFrameAssembler(size_t frame_bytes, size_t alt_frame_bytes, FrameSink sink)
+    : frame_bytes_(frame_bytes),
+      alt_frame_bytes_(alt_frame_bytes),
+      capacity_(alt_frame_bytes > frame_bytes ? alt_frame_bytes : frame_bytes),
+      sink_(std::move(sink)),
+      buffer_(capacity_) {}
 
 void UvcFrameAssembler::reset() {
   size_ = 0;
@@ -21,7 +28,7 @@ void UvcFrameAssembler::reset() {
 }
 
 void UvcFrameAssembler::finish() {
-  if (!overflow_ && size_ == frame_bytes_) {
+  if (!overflow_ && (size_ == frame_bytes_ || (alt_frame_bytes_ != 0 && size_ == alt_frame_bytes_))) {
     ++stats_.frames;
     if (sink_) sink_(buffer_.data(), size_);
   } else if (size_ > 0 || overflow_) {
@@ -54,7 +61,7 @@ void UvcFrameAssembler::push_packet(const uint8_t* data, size_t size) {
     return;
   }
   const size_t payload = size - header;
-  if (size_ + payload > frame_bytes_) {
+  if (size_ + payload > capacity_) {
     overflow_ = true;
   } else if (payload > 0) {
     std::memcpy(buffer_.data() + size_, data + header, payload);

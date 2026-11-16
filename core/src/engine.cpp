@@ -21,12 +21,13 @@ void size_frame(DepthFrame* f) {
 
 }  // namespace
 
-Engine::Engine(const Config& config)
+Engine::Engine(const Config& config, bool process_live_grid)
     : config_(config),
+      process_live_grid_(process_live_grid),
       pipeline_(std::make_unique<DepthPipeline>(config)),
-      assembler_(cs30::kFrameBytes, [this](const uint8_t* data, size_t size) { on_frame(data, size); }) {
+      assembler_(cs30::kFrameBytes, cs30::kRgbdFrameBytes, [this](const uint8_t* data, size_t size) { on_frame(data, size); }) {
   size_frame(&pending_);
-  worker_ = std::thread([this] { worker_loop(); });
+  if (process_live_grid_) worker_ = std::thread([this] { worker_loop(); });
 }
 
 Engine::~Engine() {
@@ -42,12 +43,20 @@ size_t Engine::startup_step_count() { return cs30::startup_step_count(); }
 
 const cs30::Step& Engine::startup_step(size_t index) { return cs30::startup_steps()[index]; }
 
+void Engine::set_color_enabled(bool enabled) { color_enabled_.store(enabled); }
+
+bool Engine::color_enabled() const { return color_enabled_.load(); }
+
+const cs30::Step& Engine::active_startup_step(size_t index) const {
+  return cs30::startup_steps(color_enabled_.load())[index];
+}
+
 Status Engine::on_startup_response(size_t step_index, const uint8_t* data, size_t size) {
   std::lock_guard<std::mutex> lock(startup_mutex_);
   return collector_.on_response(step_index, data, size);
 }
 
-Status Engine::finish_startup() {
+Status Engine::finish_startup(bool require_rgb) {
   cs30::DeviceInfo info;
   {
     std::lock_guard<std::mutex> lock(startup_mutex_);
@@ -65,12 +74,18 @@ Status Engine::finish_startup() {
       problems += "标定 " + std::to_string(which) + "：" + cal.error() + "；";
       continue;
     }
-    if (cal.value().depth.width == cs30::kWidth && cal.value().depth.height == cs30::kHeight)
-      return set_intrinsics(cal.value().depth);
+    if (cal.value().depth.width == cs30::kWidth && cal.value().depth.height == cs30::kHeight) {
+      if (require_rgb && !cal.value().has_rgb) {
+        problems += "标定 " + std::to_string(which) + " 缺少彩色配准参数；";
+        continue;
+      }
+      return set_calibration_blob(info.calibration[which].data(), info.calibration[which].size());
+    }
     problems += "标定 " + std::to_string(which) + " 是 " + std::to_string(cal.value().depth.width) + "×" +
                 std::to_string(cal.value().depth.height) + "；";
   }
-  return Status::failure("没有可用的 640×480 深度内参：" + problems);
+  return Status::failure((require_rgb ? "没有可用的 640×480 相机标定：" :
+                                        "没有可用的 640×480 深度内参：") + problems);
 }
 
 std::string Engine::device_summary() const {
@@ -99,7 +114,21 @@ Status Engine::set_intrinsics(const CameraIntrinsics& intrinsics) {
 Status Engine::set_calibration_blob(const uint8_t* blob, size_t size) {
   Result<cs30::Calibration> cal = cs30::decode_calibration(blob, size);
   if (!cal) return Status::failure(cal.error());
+  {
+    std::lock_guard<std::mutex> lock(find_mutex_);
+    if (cal.value().has_rgb) {
+      auto s = finder_.set_calibration(cal.value());
+      if (!s) return s;
+    }
+  }
   return set_intrinsics(cal.value().depth);
+}
+
+FindResult Engine::locate_find(const ColorPair& pair, const uint8_t* rgba, size_t bytes,
+                             FindBox box, double cell_m, bool auto_fine, bool contact_only, int category, bool temporal, bool reset) const {
+  std::lock_guard<std::mutex> lock(find_mutex_);
+  if (reset) finder_.reset_shape();
+  return finder_.locate(pair.depth_mm, rgba, bytes, box, config_, cell_m, auto_fine, contact_only, category, temporal);
 }
 
 std::optional<CameraIntrinsics> Engine::intrinsics() const {
@@ -116,24 +145,52 @@ void Engine::push_iso_transfer(const uint8_t* buffer, size_t size, const IsoPack
 }
 
 void Engine::reset_stream() {
+  {
+    std::lock_guard<std::mutex> lock(startup_mutex_);
+    collector_.reset();
+  }
   std::lock_guard<std::mutex> lock(assembler_mutex_);
   assembler_.reset();
+  std::lock_guard<std::mutex> color(color_mutex_);
+  color_ = ColorPair{};
 }
 
-// 在 assembler_mutex_ 内被调用。加锁顺序：assembler → pending → result。
+// 在 assembler_mutex_ 内被调用。加锁顺序：assembler → pending → color → result。
+// size 是 614400（只有深度）或 921609（深度+彩色复合帧）；两种的前 614400 字节都是深度。
 void Engine::on_frame(const uint8_t* data, size_t size) {
   std::lock_guard<std::mutex> lock(pending_mutex_);
   if (pending_ready_) {
     std::lock_guard<std::mutex> result(result_mutex_);
     ++stats_.frames_dropped_busy;
   }
-  const size_t n = size / 2;
+  const size_t n = cs30::kFrameBytes / 2;
   uint16_t* out = pending_.depth_mm.data();
   for (size_t i = 0; i < n; ++i) out[i] = static_cast<uint16_t>(data[2 * i] | (data[2 * i + 1] << 8));  // 小端
   pending_.frame_id = next_frame_id_++;
   pending_.capture_time_ns = monotonic_time_ns();
-  pending_ready_ = true;
-  pending_cv_.notify_one();
+  if (size == cs30::kRgbdFrameBytes) {
+    const uint8_t* jpeg = nullptr;
+    size_t jpeg_size = 0;
+    const bool ok = cs30::find_color_jpeg(data, size, &jpeg, &jpeg_size);
+    if (ok) {
+      std::lock_guard<std::mutex> color(color_mutex_);
+      color_.frame_id = pending_.frame_id;
+      color_.capture_time_ns = pending_.capture_time_ns;
+      color_.jpeg.assign(jpeg, jpeg + jpeg_size);
+      color_.depth_mm = pending_.depth_mm;
+    }
+    std::lock_guard<std::mutex> result(result_mutex_);
+    if (ok) {
+      ++stats_.color_frames;
+      stats_.last_color_bytes = jpeg_size;
+    } else {
+      ++stats_.color_bad;
+    }
+  }
+  if (process_live_grid_) {
+    pending_ready_ = true;
+    pending_cv_.notify_one();
+  }
 }
 
 void Engine::worker_loop() {
@@ -173,6 +230,13 @@ bool Engine::latest_frame(DepthFrame* out) const {
   std::lock_guard<std::mutex> lock(result_mutex_);
   if (!has_frame_) return false;
   *out = latest_frame_;
+  return true;
+}
+
+bool Engine::latest_color(ColorPair* out, uint64_t newer_than) const {
+  std::lock_guard<std::mutex> lock(color_mutex_);
+  if (color_.frame_id == 0 || color_.frame_id <= newer_than) return false;
+  *out = color_;
   return true;
 }
 

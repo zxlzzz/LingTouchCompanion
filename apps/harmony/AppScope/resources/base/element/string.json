@@ -1,5 +1,6 @@
 {
   "string": [
-    { "name": "app_name", "value": "灵触" }
+    { "name": "app_name", "value": "灵触随行" },
+    { "name": "find_test_name", "value": "灵触寻物测试" }
   ]
 }

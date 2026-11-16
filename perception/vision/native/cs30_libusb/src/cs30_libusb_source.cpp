@@ -192,7 +192,11 @@ Status Cs30LibusbSource::start() {
   last_transfer_ns_=0;last_transfer_status_=0;
   engine_->reset_stream();prepare_configuration();Status status=claim(cs30::kControlInterface);
   for(size_t i=0;status&&i<Engine::startup_step_count();++i){
+#ifdef LINGTOUCH_CS30_RGBD_ENGINE
+    const auto& step=engine_->active_startup_step(i);
+#else
     const auto& step=Engine::startup_step(i);
+#endif
     switch(step.kind){
       case cs30::StepKind::kControl:{
         std::vector<uint8_t> response(step.is_in()?step.length:0);
@@ -214,7 +218,9 @@ Status Cs30LibusbSource::start() {
     }
     if(status&&step.settle_ms)std::this_thread::sleep_for(std::chrono::milliseconds(step.settle_ms));
   }
+#ifndef LINGTOUCH_CS30_RGBD_ENGINE
   if(status)status=engine_->finish_startup();
+#endif
   if(status){std::lock_guard<std::mutex> lock(transfers_mutex_);if(pending_==0||!submitting_.load())status=Status::failure("USB transport stopped during startup; no active transfers remain");else streaming_=true;}
   if(!status){const auto error=status.message;const auto stopped=stop_locked();return Status::failure(error+(stopped?"":"; cleanup: "+stopped.message));}
   log("CS30 started; "+engine_->device_summary());return Status::success();

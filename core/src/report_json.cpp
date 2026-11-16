@@ -146,7 +146,8 @@ std::string stats_json(const EngineStats& s) {
          ",\"frames\":" + number(a.frames) + ",\"incomplete\":" + number(a.incomplete) +
          ",\"overflow\":" + number(a.overflow) + ",\"frames_processed\":" + number(s.frames_processed) +
          ",\"frames_dropped_busy\":" + number(s.frames_dropped_busy) +
-         ",\"last_process_ms\":" + number(s.last_process_ms) + "}";
+         ",\"last_process_ms\":" + number(s.last_process_ms) + ",\"color_frames\":" + number(s.color_frames) +
+         ",\"color_bad\":" + number(s.color_bad) + ",\"last_color_bytes\":" + number(s.last_color_bytes) + "}";
 }
 
 }  // namespace lingtouch

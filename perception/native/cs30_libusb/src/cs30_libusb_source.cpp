@@ -38,7 +38,8 @@ std::string step_name(size_t i, const cs30::Step& s) {
 Cs30LibusbSource::Cs30LibusbSource(libusb_context* ctx, libusb_device_handle* handle, Engine* engine, LogFn log)
     : ctx_(ctx), handle_(handle), engine_(engine), log_(std::move(log)) {}
 
-Result<std::unique_ptr<Cs30LibusbSource>> Cs30LibusbSource::open_fd(int fd, Engine* engine, LogFn log) {
+Result<std::unique_ptr<Cs30LibusbSource>> Cs30LibusbSource::open_fd(
+    int fd, Engine* engine, LogFn log, bool interfaces_preclaimed) {
   using R = Result<std::unique_ptr<Cs30LibusbSource>>;
   libusb_context* ctx = nullptr;
   // 安卓非 root：跳过设备枚举，直接包住 UsbManager 给的 fd（上游 android/README）
@@ -51,14 +52,18 @@ Result<std::unique_ptr<Cs30LibusbSource>> Cs30LibusbSource::open_fd(int fd, Engi
   options[2].option = LIBUSB_OPTION_LOG_CB;
   options[2].value.log_cbval = on_libusb_log;
   int r = libusb_init_context(&ctx, options, 3);
+  if (log) log("libusb_init_context result=" + std::to_string(r));
   if (r != 0) return R::failure(usb_error("libusb_init_context", r));
   libusb_device_handle* handle = nullptr;
   r = libusb_wrap_sys_device(ctx, static_cast<intptr_t>(fd), &handle);
+  if (log) log("libusb_wrap_sys_device fd=" + std::to_string(fd) + " result=" + std::to_string(r));
   if (r != 0) {
     libusb_exit(ctx);
     return R::failure(usb_error("libusb_wrap_sys_device", r));
   }
-  return R::success(std::unique_ptr<Cs30LibusbSource>(new Cs30LibusbSource(ctx, handle, engine, std::move(log))));
+  auto source = std::unique_ptr<Cs30LibusbSource>(new Cs30LibusbSource(ctx, handle, engine, std::move(log)));
+  source->interfaces_preclaimed_ = interfaces_preclaimed;
+  return R::success(std::move(source));
 }
 
 Result<std::unique_ptr<Cs30LibusbSource>> Cs30LibusbSource::open_vid_pid(uint16_t vid, uint16_t pid, Engine* engine,
@@ -94,7 +99,7 @@ void Cs30LibusbSource::prepare_configuration() {
     return;
   }
   log("当前 USB 配置 " + std::to_string(active));
-  if (active != 0) return;
+  if (active != 0 || interfaces_preclaimed_) return;
   // 手机认为供电不够时内核会不选配置，这时接口不可用；相机实际由外部供电，手动选上
   r = libusb_set_configuration(handle_, 1);
   log(r == 0 ? std::string("相机未配置，已手动选配置 1") : usb_error("选配置 1", r));
@@ -102,9 +107,14 @@ void Cs30LibusbSource::prepare_configuration() {
 
 Status Cs30LibusbSource::claim(int interface_number) {
   if (claimed_[interface_number]) return Status::success();
-  // 内核若已用 uvcvideo 绑定，claim 时自动 detach，release 时交还；不需要 root
-  libusb_set_auto_detach_kernel_driver(handle_, 1);
+  // Android Java claims through the same usbfs connection before native starts.
+  // Auto-detach would try to disconnect an interface already owned by that connection.
+  const int auto_detach = interfaces_preclaimed_ ? 0 : 1;
+  const int policy_result = libusb_set_auto_detach_kernel_driver(handle_, auto_detach);
+  log("claim policy interface=" + std::to_string(interface_number) +
+      " auto_detach=" + std::to_string(auto_detach) + " result=" + std::to_string(policy_result));
   const int r = libusb_claim_interface(handle_, interface_number);
+  log("claim interface=" + std::to_string(interface_number) + " result=" + std::to_string(r));
   if (r != 0) return Status::failure(usb_error(("claim 接口 " + std::to_string(interface_number)).c_str(), r));
   claimed_[interface_number] = true;
   return Status::success();
@@ -181,7 +191,8 @@ Status Cs30LibusbSource::start() {
   prepare_configuration();
   Status s = claim(cs30::kControlInterface);  // REPORT 第 1 步：claim 接口 0
   for (size_t i = 0; s && i < Engine::startup_step_count(); ++i) {
-    const cs30::Step& st = Engine::startup_step(i);
+    const cs30::Step& st = engine_->active_startup_step(i);
+    log(step_name(i, st) + " begin kind=" + std::to_string(static_cast<int>(st.kind)));
     switch (st.kind) {
       case cs30::StepKind::kControl: {
         // 每条等上一条完成再发，不加 sleep；Commit 正常约 2.36 s，超时给 15 s
@@ -189,6 +200,7 @@ Status Cs30LibusbSource::start() {
         uint8_t* data = st.is_in() ? in.data() : const_cast<uint8_t*>(st.data);
         const int r = libusb_control_transfer(handle_, st.request_type, st.request, st.value, st.index, data,
                                               st.length, cs30::kControlTimeoutMs);
+        log(step_name(i, st) + " control result=" + std::to_string(r) + " requested=" + std::to_string(st.length));
         if (r < 0) {
           s = Status::failure(usb_error(step_name(i, st).c_str(), r));
         } else if (st.is_in()) {
@@ -202,6 +214,7 @@ Status Cs30LibusbSource::start() {
         s = claim(st.interface_number);
         if (!s) break;
         const int r = libusb_set_interface_alt_setting(handle_, st.interface_number, st.alt_setting);
+        log(step_name(i, st) + " set_alt interface=" + std::to_string(st.interface_number) + " alt=" + std::to_string(st.alt_setting) + " result=" + std::to_string(r));
         if (r != 0) s = Status::failure(usb_error(step_name(i, st).c_str(), r));
         break;
       }
@@ -210,6 +223,7 @@ Status Cs30LibusbSource::start() {
         s = queue_iso(cs30::kIsoEndpoint, st.iso_transfers, st.iso_transfer_bytes, st.iso_packets, st.iso_timeout_ms);
         break;
     }
+    log(step_name(i, st) + (s ? " success" : " failed: " + s.message));
     if (s && st.settle_ms > 0)
       std::this_thread::sleep_for(std::chrono::milliseconds(st.settle_ms));  // 事件线程照常处理传输
   }
