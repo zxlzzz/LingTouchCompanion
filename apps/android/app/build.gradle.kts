@@ -11,8 +11,9 @@ android {
         applicationId = "com.lingtouch.companion"
         minSdk = 29  // startForeground(id, notification, type) 需要 API 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 14
+        versionName = "1.3.1-logs"
+        externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_shared" } }
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
@@ -26,6 +27,10 @@ android {
         }
     }
 
+    ndkVersion = "27.0.12077973"
+
+    androidResources { noCompress += "onnx" }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -37,3 +42,6 @@ kotlin {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
+
+// CPU execution only; no NNAPI/FP16 path so replay and deployment use the same graph.
+dependencies { implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0") }

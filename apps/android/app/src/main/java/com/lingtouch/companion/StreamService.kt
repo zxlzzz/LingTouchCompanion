@@ -31,7 +31,6 @@ class StreamService : Service(), HandleLink.Listener {
         const val CHANNEL_ID = "stream"
         const val NOTIFICATION_ID = 1
         const val CONTINUOUS_GAP_MS = 50L
-        const val RECONNECT_WAIT_MS = 2000L
     }
 
     private val binder = LocalBinder()
@@ -45,13 +44,16 @@ class StreamService : Service(), HandleLink.Listener {
     lateinit var handleLink: HandleLink
         private set
 
+    lateinit var finder: FindController
+        private set
+
     lateinit var imuLink: WitImuLink
         private set
 
     @Volatile var cameraStatus = "未连接"
-        private set
+        private set(value) { field = value; AppDiagnostics.record("CAMERA status", value) }
     @Volatile var lastLog = ""
-        private set
+        private set(value) { field = value; AppDiagnostics.record("STATUS", value) }
 
     /** 状态 2 在触点上的表示：0 = 还没选（不能发帧），1 = 平，2 = 凸。 */
     @Volatile var policy = NativeCore.POLICY_UNSET
@@ -83,10 +85,12 @@ class StreamService : Service(), HandleLink.Listener {
 
     override fun onCreate() {
         super.onCreate()
+        AppDiagnostics.init(this)
         handle = NativeCore.nativeCreate()
-        if (handle == 0L) cameraStatus = "核心初始化失败：" + NativeCore.nativeCreateError()
+        if (handle == 0L) { cameraStatus = "核心初始化失败"; AppDiagnostics.error("CORE", NativeCore.nativeCreateError()) }
         else policy = NativeCore.nativeConfigUnknownPolicy(handle)
         handleLink = HandleLink(this, this)
+        if (handle != 0L) finder = FindController(this, handle, handleLink)
         imuLink = WitImuLink(
             this,
             startInput = { if (handle == 0L) "核心未初始化" else NativeCore.nativeStartImu(handle) },
@@ -123,47 +127,74 @@ class StreamService : Service(), HandleLink.Listener {
     }
 
     /** 返回 null 表示已开流。会阻塞约 3 秒（Commit 约 2.36 s），不要在主线程调用。 */
+    @Synchronized
     fun openCamera(device: UsbDevice): String? {
-        if (handle == 0L) return cameraStatus
+        AppDiagnostics.usb(this, "openCamera requested")
+        if (handle == 0L) return failCamera("核心初始化失败：" + NativeCore.nativeCreateError())
         closeCamera()
-        cameraStatus = "启动中（Commit 约需 2–3 秒）"
-        var error = openOnce(device)
-        // 扩展坞接上电源时 USB 可能断开重连，设备会换一个新节点：等它回来，用新节点再开一次
-        if (error != null && error.contains("NO_DEVICE")) {
-            Thread.sleep(RECONNECT_WAIT_MS)
-            val usb = getSystemService(Context.USB_SERVICE) as UsbManager
-            val again = usb.deviceList.values.firstOrNull { it.vendorId == device.vendorId && it.productId == device.productId }
-            error = when {
-                again == null -> "$error（相机断开后没有回来）"
-                !usb.hasPermission(again) -> "$error（相机断开重连了，请再点一次连接并授权）"
-                else -> openOnce(again)
-            }
-        }
-        if (error != null) {
-            cameraStatus = "开流失败：$error"
-            return error
-        }
+        cameraStatus = "正在连接"
+        val error = try {
+            NativeCore.nativeSetColorEnabled(handle, true)
+            openOnce(device)
+        } catch (e: Exception) { android.util.Log.getStackTraceString(e) }
+        if (error != null) return failCamera(error)
         acquireWakeLock()
         cameraStatus = "已开流"
+        AppDiagnostics.connectionSucceeded()
+        finder.cameraConnected()
         return null
+    }
+
+    private fun failCamera(original: String): String {
+        cameraStatus = "连接失败，请再次点击连接"
+        if (::finder.isInitialized) finder.cameraFailed(original) else AppDiagnostics.error("CAMERA", original)
+        return original
     }
 
     private fun openOnce(device: UsbDevice): String? {
         val usb = getSystemService(Context.USB_SERVICE) as UsbManager
-        val conn = usb.openDevice(device) ?: return "openDevice 失败（没有 USB 权限或设备已拔出）"
-        val error = NativeCore.nativeOpenCamera(handle, conn.fileDescriptor)
+        AppDiagnostics.record("USB", "openDevice name=" + device.deviceName + " permission=" + usb.hasPermission(device))
+        val conn = usb.openDevice(device)
+        AppDiagnostics.record("USB", "openDevice isNull=" + (conn == null) + " fd=" + (conn?.fileDescriptor ?: -1))
+        if (conn == null) return "UsbManager.openDevice returned null; permission=" + usb.hasPermission(device) + "; device=" + device.deviceName
+        val error = try {
+            claimCameraInterfaces(device, conn)
+            NativeCore.nativeOpenCamera(handle, conn.fileDescriptor)?.let {
+                it + "\n\nNative/libusb \u539f\u59cb\u65e5\u5fd7\uff1a\n" + NativeCore.nativeUsbLog()
+            }
+        } catch (e: Exception) {
+            android.util.Log.getStackTraceString(e)
+        }
+        AppDiagnostics.record("USB", "nativeOpenCamera result=" + (error ?: "success"))
         if (error != null) {
             conn.close()
+            AppDiagnostics.record("USB", "closed fd after failed open")
             return error
         }
         connection = conn
         return null
     }
 
+    private fun claimCameraInterfaces(device: UsbDevice, conn: UsbDeviceConnection) {
+        val interfaces = (0 until device.interfaceCount).map { device.getInterface(it) }
+            .sortedBy { it.alternateSetting }
+            .distinctBy { it.id }.associateBy { it.id }
+        for (id in 0..1) {
+            val usbInterface = checkNotNull(interfaces[id]) { "CS30 USB interface $id is missing" }
+            val claimed = conn.claimInterface(usbInterface, true)
+            AppDiagnostics.record("USB", "claimInterface id=$id alt=${usbInterface.alternateSetting} force=true result=$claimed")
+            check(claimed) { "UsbDeviceConnection.claimInterface($id, force=true) returned false" }
+        }
+    }
+
+    @Synchronized
     fun closeCamera() {
+        if (::finder.isInitialized) finder.cameraStopped()
+        AppDiagnostics.record("USB", "closeCamera fd=" + (connection?.fileDescriptor ?: -1))
         if (handle != 0L) NativeCore.nativeCloseCamera(handle)  // 先停流、release，再关 fd
         connection?.close()
         connection = null
+        AppDiagnostics.record("USB", "closeCamera success")
         releaseWakeLock()
         cameraStatus = "未连接"
     }
@@ -196,15 +227,18 @@ class StreamService : Service(), HandleLink.Listener {
 
     override fun onHandleState(state: String) {
         lastLog = "手柄：$state"
+        if (::finder.isInitialized) finder.session.connectionChanged()
     }
 
     override fun onFrameDone(frame: ByteArray, shown: Boolean) {
         if (shown) framesShown++
+        if (::finder.isInitialized) finder.session.frameDone(frame, shown)
         if (continuousSend) main.postDelayed(continuousTick, CONTINUOUS_GAP_MS)
     }
 
     override fun onHandleButton() {
         lastLog = "手柄：按键扫描请求（0x04）"
+        if (::finder.isInitialized) finder.session.repeat()
     }
 
     override fun onHandleLog(message: String) {
@@ -213,11 +247,19 @@ class StreamService : Service(), HandleLink.Listener {
 
     override fun onDestroy() {
         continuousSend = false
-        closeCamera()
-        handleLink.disconnect()
         imuLink.disconnect()
-        if (handle != 0L) NativeCore.nativeDestroy(handle)
-        handle = 0
+        if (::finder.isInitialized) {
+            finder.close {
+                closeCamera()
+                if (handle != 0L) NativeCore.nativeDestroy(handle)
+                handle = 0
+            }
+            main.postDelayed({ handleLink.disconnect() }, 1800)
+        } else {
+            closeCamera(); handleLink.disconnect()
+            if (handle != 0L) NativeCore.nativeDestroy(handle)
+            handle = 0
+        }
         super.onDestroy()
     }
 }

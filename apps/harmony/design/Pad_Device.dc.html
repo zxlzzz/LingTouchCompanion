@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>设备与端侧引擎</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FFF7EF}
+a{color:#C25400}a:hover{color:#F28E20}
+</style>
+</helmet>
+<div style="width:1440px;height:960px;box-sizing:border-box;background:#FFF7EF;color:#29241F;font-family:'Noto Sans SC',system-ui,sans-serif;display:flex;flex-direction:column;padding:24px 28px;gap:20px">
+
+  <header style="display:flex;align-items:center;gap:24px;height:56px">
+    <div style="display:flex;align-items:center;gap:12px">
+      <div style="width:36px;height:36px;border-radius:10px;background:#FFE8D4;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:7px;box-sizing:border-box" aria-hidden="true">
+        <span style="border-radius:50%;background:#E46800"></span><span style="border-radius:50%;background:#F8C9A0"></span><span style="border-radius:50%;background:#E46800"></span>
+        <span style="border-radius:50%;background:#F8C9A0"></span><span style="border-radius:50%;background:#E46800"></span><span style="border-radius:50%;background:#F8C9A0"></span>
+        <span style="border-radius:50%;background:#E46800"></span><span style="border-radius:50%;background:#F8C9A0"></span><span style="border-radius:50%;background:#E46800"></span>
+      </div>
+      <div style="display:flex;flex-direction:column">
+        <span style="font-size:20px;font-weight:700;letter-spacing:2px">设备与引擎</span>
+        <span style="font-size:12px;color:#6E5E50;font-family:'JetBrains Mono',monospace">LingTouch SpatialCore</span>
+      </div>
+    </div>
+    <div style="flex:1"></div>
+    <a href="Pad_Main.dc.html" style="height:44px;padding:0 22px;border-radius:12px;background:#C25400;color:#FFFFFF;font-size:16px;font-weight:500;display:flex;align-items:center;text-decoration:none">开始出行</a>
+  </header>
+
+  <main style="flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;min-height:0">
+
+    <!-- 设备列 -->
+    <section style="display:flex;flex-direction:column;gap:20px">
+      <div style="background:#FFFFFF;border:1px solid #F2DFCB;border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:center;gap:10px"><span style="width:10px;height:10px;border-radius:50%;background:#E46800"></span><h3 style="margin:0;font-size:18px;font-weight:500">触觉手柄</h3><div style="flex:1"></div><span style="font-size:13px;color:#C25400">已连接</span></div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+          <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:12px;color:#7D6B5D">设备</span><span style="font-size:15px;font-family:'JetBrains Mono',monospace">LingTouch-PCB12</span></div>
+          <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:12px;color:#7D6B5D">模组</span><span style="font-size:15px">9 + 1 信号位</span></div>
+          <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:12px;color:#7D6B5D">电量</span><span style="font-size:15px;font-family:'JetBrains Mono',monospace">82%</span></div>
+          <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:12px;color:#7D6B5D">刷新确认</span><span style="font-size:15px;font-family:'JetBrains Mono',monospace">38 ms</span></div>
+        </div>
+        <button style="height:44px;border:1px solid #E8C9AB;border-radius:12px;background:transparent;color:#4A3F36;font-family:inherit;font-size:15px">触点自检</button>
+      </div>
+      <div style="background:#FFFFFF;border:1px solid #F2DFCB;border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:center;gap:10px"><span style="width:10px;height:10px;border-radius:50%;background:#E46800"></span><h3 style="margin:0;font-size:18px;font-weight:500">头戴深度相机</h3><div style="flex:1"></div><span style="font-size:13px;color:#C25400">取流中</span></div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+          <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:12px;color:#7D6B5D">接口</span><span style="font-size:15px">USB 等时传输</span></div>
+          <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:12px;color:#7D6B5D">分辨率</span><span style="font-size:15px;font-family:'JetBrains Mono',monospace">640×480</span></div>
+          <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:12px;color:#7D6B5D">帧率</span><span style="font-size:15px;font-family:'JetBrains Mono',monospace">30 fps</span></div>
+          <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:12px;color:#7D6B5D">标定</span><span style="font-size:15px">已加载</span></div>
+        </div>
+      </div>
+      <div style="background:#FFFFFF;border:1px solid #F2DFCB;border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:center;gap:10px"><span style="width:10px;height:10px;border-radius:50%;background:#E46800"></span><h3 style="margin:0;font-size:18px;font-weight:500">姿态传感器</h3><div style="flex:1"></div><span style="font-size:13px;color:#C25400">已连接</span></div>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;font-family:'JetBrains Mono',monospace">
+          <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:12px;color:#7D6B5D;font-family:'Noto Sans SC',sans-serif">俯仰</span><span style="font-size:15px">-18.2°</span></div>
+          <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:12px;color:#7D6B5D;font-family:'Noto Sans SC',sans-serif">横滚</span><span style="font-size:15px">1.4°</span></div>
+          <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:12px;color:#7D6B5D;font-family:'Noto Sans SC',sans-serif">航向</span><span style="font-size:15px">272°</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 引擎流水线 -->
+    <section style="grid-column:span 2;background:#FFFFFF;border:1px solid #F2DFCB;border-radius:20px;padding:24px 26px;display:flex;flex-direction:column;gap:18px">
+      <div style="display:flex;align-items:baseline;gap:12px">
+        <h3 style="margin:0;font-size:20px;font-weight:700">端侧空间计算流水线</h3>
+        <span style="font-size:14px;color:#6E5E50">全部在本机运行，断网可用</span>
+        <div style="flex:1"></div>
+        <span style="font-size:14px;font-family:'JetBrains Mono',monospace;color:#C25400">端到端 63 ms</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <sc-for list="{{stages}}" as="st" hint-placeholder-count="6">
+          <div style="display:flex;align-items:center;gap:16px;height:58px;padding:0 18px;border-radius:14px;background:#FFF7EF;border:1px solid #F2DFCB">
+            <span style="width:28px;font-family:'JetBrains Mono',monospace;font-size:14px;color:#7D6B5D">{{st.n}}</span>
+            <div style="width:230px;display:flex;flex-direction:column"><span style="font-size:16px">{{st.name}}</span><span style="font-size:12px;color:#7D6B5D">{{st.kit}}</span></div>
+            <div style="flex:1;height:8px;border-radius:4px;background:#F2DFCB;overflow:hidden"><div style="{{st.bar}}"></div></div>
+            <span style="width:70px;text-align:right;font-family:'JetBrains Mono',monospace;font-size:15px">{{st.ms}}</span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="margin-top:auto;display:flex;flex-wrap:wrap;gap:10px">
+        <sc-for list="{{kits}}" as="k" hint-placeholder-count="6">
+          <span style="height:34px;padding:0 14px;border-radius:10px;background:#FFF1E4;border:1px solid #F2DFCB;font-size:14px;color:#4A3F36;display:flex;align-items:center">{{k}}</span>
+        </sc-for>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#E46800';
+    const raw = [
+      ['取流与拆帧', 'USB Service Kit · 等时传输', 4],
+      ['去畸变与反投影', 'SpatialCore 几何模块', 9],
+      ['地面拟合与姿态融合', 'RANSAC + 姿态传感器', 12],
+      ['9×6 空间栅格', '40 cm 格 · 0 / 1 / 未知', 6],
+      ['目标识别', 'MindSpore Lite · NPU', 21],
+      ['Agent 仲裁与编码', '语音 / 触觉通道 · BLE 帧', 11]
+    ];
+    const max = 24;
+    const stages = raw.map((r, i) => ({
+      n: String(i + 1).padStart(2, '0'),
+      name: r[0], kit: r[1], ms: r[2] + ' ms',
+      bar: 'height:8px;border-radius:4px;background:#E46800;width:' + Math.round(r[2] / max * 100) + '%'
+    }));
+    const kits = ['ArkUI', 'USB Service Kit', 'Connectivity Kit · BLE', 'MindSpore Lite Kit', 'Core Speech Kit', 'Background Tasks Kit', 'Map Kit'];
+    return { accent, stages, kits };
+  }
+}
+</script>
+</body>
+</html>

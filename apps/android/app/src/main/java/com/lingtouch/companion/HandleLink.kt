@@ -20,10 +20,10 @@ import android.os.ParcelUuid
 import java.util.UUID
 
 /**
- * 触觉手柄（旧板，V2.8 固件）BLE 链路。
+ * 触觉手柄（PCB1_2 新板）BLE 链路。
  *
- * 服务 FFE0：写 FFE1 下发 15 字节点阵帧；FFE3 通知 [类型, 数据]：0x01 刷新完成，0x04 按键扫描请求。
- * 手柄一次刷新约 220 ms，刷新中收到新帧会中止当前刷新，所以一次只发一帧：
+ * 服务 FFE0：写 FFE1 下发 10 字节点阵帧；FFE3 通知 [类型, 数据]：0x01 刷新完成，0x04 按键扫描请求。
+ * 新板一次刷新约 0.6 秒，刷新中收到新帧会中止当前刷新，所以一次只发一帧：
  * 收到刷新完成（或超时）后再发最新的待发帧，中间的帧只保留最后一帧。
  * 流程与 9/29 比赛版 hw/phone/.../device/HandleLink.ets 相同。
  */
@@ -49,11 +49,18 @@ class HandleLink(private val context: Context, private val listener: Listener) {
 
     private val main = Handler(Looper.getMainLooper())
     private var gatt: BluetoothGatt? = null
-    private var frameChar: BluetoothGattCharacteristic? = null  // 订阅 FFE3 成功后才可发帧
+    @Volatile private var frameChar: BluetoothGattCharacteristic? = null  // 订阅 FFE3 成功后才可发帧
     private var discoveredFrameChar: BluetoothGattCharacteristic? = null
     private var inflight: ByteArray? = null
     private var pending: ByteArray? = null
     private val timeout = Runnable { finishInflight(false) }
+    private var wantedDevice: BluetoothDevice? = null
+    private var wantConnected = false
+    private var scanGeneration = 0
+    private var stopScan: (() -> Unit)? = null
+    private val reconnect = Runnable {
+        if (wantConnected && gatt == null) wantedDevice?.let { openClient(it) }
+    }
 
     @Volatile var state: String = "未连接"
         private set
@@ -65,6 +72,9 @@ class HandleLink(private val context: Context, private val listener: Listener) {
 
     /** 扫描广播 FFE0 服务的手柄 [SCAN_MS] 毫秒，连接信号最强的一个。 */
     fun scanAndConnect() {
+        if (state == "扫描中") return
+        disconnect()
+        val generation = scanGeneration
         val adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
         if (adapter == null || !adapter.isEnabled) {
             setState("蓝牙未开启")
@@ -74,19 +84,25 @@ class HandleLink(private val context: Context, private val listener: Listener) {
         val found = LinkedHashMap<String, ScanResult>()
         val callback = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
-                found[result.device.address] = result
+                main.post { if (generation == scanGeneration) found[result.device.address] = result }
             }
         }
         try {
-            val filter = ScanFilter.Builder().setServiceUuid(ParcelUuid(SERVICE)).build()
+            val filters = listOf(
+                ScanFilter.Builder().setServiceUuid(ParcelUuid(SERVICE)).build(),
+                ScanFilter.Builder().setDeviceName("LingTouch-PCB12").build()
+            )
             val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
-            scanner.startScan(listOf(filter), settings, callback)
+            scanner.startScan(filters, settings, callback)
+            stopScan = { try { scanner.stopScan(callback) } catch (_: SecurityException) { } }
             setState("扫描中")
         } catch (e: SecurityException) {
             setState("缺少蓝牙权限")
             return
         }
         main.postDelayed({
+            if (generation != scanGeneration) return@postDelayed
+            stopScan = null
             try { scanner.stopScan(callback) } catch (_: SecurityException) { }
             val best = found.values.maxByOrNull { it.rssi }
             if (best == null) setState("没找到手柄") else connect(best.device)
@@ -95,6 +111,12 @@ class HandleLink(private val context: Context, private val listener: Listener) {
 
     fun connect(device: BluetoothDevice) {
         disconnect()
+        wantedDevice = device
+        wantConnected = true
+        openClient(device)
+    }
+
+    private fun openClient(device: BluetoothDevice) {
         setState("连接中")
         try {
             gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
@@ -104,6 +126,16 @@ class HandleLink(private val context: Context, private val listener: Listener) {
     }
 
     fun disconnect() {
+        wantConnected = false
+        wantedDevice = null
+        main.removeCallbacks(reconnect)
+        scanGeneration++
+        stopScan?.invoke(); stopScan = null
+        closeClient()
+        setState("未连接")
+    }
+
+    private fun closeClient() {
         main.removeCallbacks(timeout)
         inflight = null
         pending = null
@@ -114,11 +146,11 @@ class HandleLink(private val context: Context, private val listener: Listener) {
             gatt?.close()
         } catch (_: SecurityException) { }
         gatt = null
-        setState("未连接")
     }
 
     /** 请求显示一帧；返回 null 表示已发出或已排队，否则是不能发送的原因。 */
     fun show(frame: ByteArray): String? {
+        if (frame.size != 10) return "新板帧必须为 10 字节"
         if (frameChar == null) return "手柄未连接"
         main.post {
             if (inflight == null) write(frame) else pending = frame
@@ -178,16 +210,16 @@ class HandleLink(private val context: Context, private val listener: Listener) {
                     setState("发现服务中")
                     try { g.discoverServices() } catch (_: SecurityException) { setState("缺少蓝牙权限") }
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                    frameChar = null
-                    inflight = null
-                    pending = null
+                    closeClient()
                     setState("已断开（状态 $status）")
+                    if (wantConnected) main.postDelayed(reconnect, 3000)
                 }
             }
         }
 
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
             main.post {
+                if (g != gatt) return@post
                 val service = g.getService(SERVICE)
                 val frame = service?.getCharacteristic(FRAME)
                 val statusChar = service?.getCharacteristic(STATUS)
@@ -216,6 +248,7 @@ class HandleLink(private val context: Context, private val listener: Listener) {
 
         override fun onDescriptorWrite(g: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
             main.post {
+                if (g != gatt) return@post
                 if (descriptor.uuid == CCCD && status == BluetoothGatt.GATT_SUCCESS) {
                     frameChar = discoveredFrameChar
                     setState("已连接")
@@ -227,14 +260,14 @@ class HandleLink(private val context: Context, private val listener: Listener) {
 
         // API 33 起的回调
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
-            if (c.uuid == STATUS) onStatus(value)
+            if (g == gatt && c.uuid == STATUS) onStatus(value)
         }
 
         // API 32 及以下的回调
         @Deprecated("Deprecated in Java")
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
             @Suppress("DEPRECATION")
-            if (Build.VERSION.SDK_INT < 33 && c.uuid == STATUS) onStatus(c.value ?: return)
+            if (g == gatt && Build.VERSION.SDK_INT < 33 && c.uuid == STATUS) onStatus(c.value ?: return)
         }
     }
 }

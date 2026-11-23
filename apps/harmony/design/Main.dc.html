@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>出行 · 用户视图（手机）</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FFF7EF}
+a{color:#C25400}a:hover{color:#E46800}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#FFF7EF;color:#29241F;font-family:'Noto Sans SC',system-ui,sans-serif;display:flex;flex-direction:column;gap:14px;padding:12px 16px 16px">
+
+  <header style="display:flex;align-items:center;gap:8px;height:44px">
+    <span style="font-size:20px;font-weight:700;letter-spacing:1px">灵触随行</span>
+    <div style="flex:1"></div>
+    <a href="Companion.dc.html" style="height:44px;padding:0 14px;border-radius:12px;background:#FFFFFF;border:1px solid #F2DFCB;color:#4A3F36;font-size:14px;display:flex;align-items:center;gap:6px;text-decoration:none">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>陪同视图
+    </a>
+    <a href="Device.dc.html" aria-label="设置" style="width:44px;height:44px;border-radius:12px;background:#FFFFFF;border:1px solid #F2DFCB;color:#4A3F36;display:flex;align-items:center;justify-content:center;box-sizing:border-box">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg>
+    </a>
+  </header>
+
+  <p style="margin:0;font-size:16px;color:#4A3F36;display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:50%;background:#E46800"></span>手柄已连接，相机正常</p>
+
+  <!-- 当前播报 -->
+  <section aria-live="polite" style="flex:1;background:#FFFFFF;border:1px solid #F2DFCB;border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:16px">
+    <span style="font-size:15px;color:#6E5E50">出行中 · 正在播报</span>
+    <p style="margin:0;font-size:38px;font-weight:900;line-height:1.3">右前方有人靠近，请稍向左。</p>
+    <p style="margin:0;font-size:18px;color:#4A3F36;line-height:1.5">左前方两米有椅子，已在手柄上凸起。</p>
+    <div style="flex:1"></div>
+    <button style="height:56px;border:1px solid #E8C9AB;border-radius:16px;background:#FFF7EF;color:#29241F;font-family:inherit;font-size:18px;display:flex;align-items:center;justify-content:center;gap:8px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg>再说一遍
+    </button>
+  </section>
+
+  <!-- 模式 -->
+  <nav aria-label="模式，左右滑动切换" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+    <button aria-current="true" style="height:64px;border:3px solid #E46800;border-radius:16px;background:#FFE8D4;color:#C25400;font-family:inherit;font-size:22px;font-weight:700">出行</button>
+    <button style="height:64px;border:1px solid #F2DFCB;border-radius:16px;background:#FFFFFF;color:#4A3F36;font-family:inherit;font-size:22px">寻物</button>
+    <button style="height:64px;border:1px solid #F2DFCB;border-radius:16px;background:#FFFFFF;color:#4A3F36;font-family:inherit;font-size:22px">导航</button>
+  </nav>
+
+  <button style="height:132px;border:0;border-radius:28px;background:#E46800;color:#FFFFFF;font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;flex:none">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
+    <span style="font-size:28px;font-weight:700">点按说话</span>
+  </button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

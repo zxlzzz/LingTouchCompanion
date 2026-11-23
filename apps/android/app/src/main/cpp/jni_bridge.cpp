@@ -2,6 +2,10 @@
 #include <jni.h>
 
 #include <cstdio>
+#include <chrono>
+#include <ctime>
+#include <sstream>
+#include <iomanip>
 #include <deque>
 #include <memory>
 #include <mutex>
@@ -25,10 +29,21 @@ namespace {
 // 最近的取流日志，界面直接显示，排查不依赖 adb
 std::mutex g_log_mutex;
 std::deque<std::string> g_log;
+std::string g_log_path;
 
 void log_line(const std::string& message) {
   {
     std::lock_guard<std::mutex> lock(g_log_mutex);
+    if (!g_log_path.empty()) {
+      const auto now = std::chrono::system_clock::now();
+      const auto time = std::chrono::system_clock::to_time_t(now);
+      const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count() % 1000;
+      char stamp[64] = {}; std::strftime(stamp, sizeof(stamp), "%Y-%m-%d %H:%M:%S", std::localtime(&time));
+      std::ostringstream line; std::istringstream input(message); std::string part;
+      while (std::getline(input, part)) line << stamp << '.' << std::setw(3) << std::setfill('0') << ms << " [LingTouchCore] " << part << '\n';
+      const auto bytes = line.str();
+      if (FILE* file = std::fopen(g_log_path.c_str(), "ab")) { std::fwrite(bytes.data(), 1, bytes.size(), file); std::fclose(file); }
+    }
     g_log.push_back(message);
     if (g_log.size() > 60) g_log.pop_front();
   }
@@ -44,6 +59,8 @@ struct NativeState {
   ImuInput imu;
   std::mutex camera_mutex;
   std::unique_ptr<Cs30LibusbSource> camera;
+  ColorPair find_pair;
+  std::mutex find_pair_mutex;
   std::mutex error_mutex;
   std::string last_error;
 
@@ -65,6 +82,15 @@ std::string& create_error() {
 }  // namespace
 
 extern "C" {
+
+JNIEXPORT void JNICALL Java_com_lingtouch_companion_NativeCore_nativeSetLogPath(JNIEnv* env, jclass, jstring path) {
+  const char* text = env->GetStringUTFChars(path, nullptr);
+  if (!text) return;
+  { std::lock_guard<std::mutex> lock(g_log_mutex); g_log_path = text; }
+  env->ReleaseStringUTFChars(path, text);
+  log_line("native log file enabled");
+}
+
 
 JNIEXPORT jlong JNICALL Java_com_lingtouch_companion_NativeCore_nativeCreate(JNIEnv*, jclass) {
   Result<Config> config = default_config();
@@ -125,18 +151,14 @@ JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeOpenCame
   NativeState* s = state(handle);
   std::lock_guard<std::mutex> lock(s->camera_mutex);
   s->camera.reset();
-  Result<std::unique_ptr<Cs30LibusbSource>> source = Cs30LibusbSource::open_fd(fd, s->engine.get(), log_line);
-  if (!source) return to_jstring(env, source.error());
+  { std::lock_guard<std::mutex> lock(g_log_mutex); g_log.clear(); }
+  log_line("nativeOpenCamera fd=" + std::to_string(fd));
+  Result<std::unique_ptr<Cs30LibusbSource>> source = Cs30LibusbSource::open_fd(fd, s->engine.get(), log_line, /*interfaces_preclaimed=*/true);
+  if (!source) { log_line("open_fd failed: " + source.error()); return to_jstring(env, source.error()); }
+  log_line("open_fd success; starting camera (one attempt, no automatic retry)");
   Status started = source.value()->start();
-  if (!started) {
-    // 上次开流可能把相机卡住了：复位一次再走一遍。设备已断开时复位也会失败，直接报第一次的错。
-    const std::string first = started.message;
-    log_line("开流失败，复位相机后重试：" + first);
-    Status reset = source.value()->reset_device();
-    if (!reset) log_line("复位失败：" + reset.message);
-    else started = source.value()->start();
-    if (!started) return to_jstring(env, reset ? first + "；复位后仍失败：" + started.message : first);
-  }
+  if (!started) { log_line("start failed: " + started.message); return to_jstring(env, started.message); }
+  log_line("start success");
   s->camera = std::move(source.value());
   return nullptr;
 }
@@ -242,6 +264,37 @@ JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeProcessF
   Result<OccupancyGrid> g = state(handle)->engine->process_frame_file(file);
   if (!g) return to_jstring(env, "{\"error\":\"" + json_escape(g.error()) + "\"}");
   return to_jstring(env, grid_json(g.value(), g.value().capture_time_ns));
+}
+
+JNIEXPORT void JNICALL Java_com_lingtouch_companion_NativeCore_nativeSetColorEnabled(
+    JNIEnv*,jclass,jlong h,jboolean enabled) { state(h)->engine->set_color_enabled(enabled); }
+
+JNIEXPORT jobject JNICALL Java_com_lingtouch_companion_NativeCore_nativeLatestFindPair(
+    JNIEnv* env,jclass,jlong h,jlong after) {
+  auto* s=state(h);std::lock_guard<std::mutex> lock(s->find_pair_mutex);
+  if(!s->engine->latest_color(&s->find_pair,static_cast<uint64_t>(after))) return nullptr;
+  const auto& pair=s->find_pair;
+  jbyteArray jpeg=env->NewByteArray(static_cast<jsize>(pair.jpeg.size()));
+  env->SetByteArrayRegion(jpeg,0,static_cast<jsize>(pair.jpeg.size()),reinterpret_cast<const jbyte*>(pair.jpeg.data()));
+  jclass cls=env->FindClass("com/lingtouch/companion/FindPair");
+  jmethodID ctor=env->GetMethodID(cls,"<init>","(JD[B)V");
+  jobject out=env->NewObject(cls,ctor,static_cast<jlong>(pair.frame_id),
+      static_cast<jdouble>((monotonic_now_ns()-pair.capture_time_ns)/1000000.0),jpeg);
+  env->DeleteLocalRef(jpeg);env->DeleteLocalRef(cls);return out;
+}
+
+JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeLocateFind(
+    JNIEnv* env,jclass,jlong h,jlong id,jdouble x0,jdouble y0,jdouble x1,jdouble y1,
+    jbyteArray rgba,jint category,jboolean temporal,jboolean reset) {
+  auto* s=state(h);std::lock_guard<std::mutex> lock(s->find_pair_mutex);
+  if(static_cast<uint64_t>(id)!=s->find_pair.frame_id)
+    return to_jstring(env,"{\"ok\":false,\"reason\":\"图像帧已失效\"}");
+  auto bytes=env->GetArrayLength(rgba);auto* pixels=env->GetByteArrayElements(rgba,nullptr);
+  if(!pixels) return nullptr;
+  auto result=s->engine->locate_find(s->find_pair,reinterpret_cast<const uint8_t*>(pixels),
+      static_cast<size_t>(bytes),FindBox{x0,y0,x1,y1},.05,true,category==39||category==41,category,temporal,reset);
+  env->ReleaseByteArrayElements(rgba,pixels,JNI_ABORT);
+  return to_jstring(env,find_json(result));
 }
 
 }  // extern "C"

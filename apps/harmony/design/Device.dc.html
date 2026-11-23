@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>设备与端侧引擎（手机）</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FFF7EF}
+a{color:#C25400}a:hover{color:#E46800}
+</style>
+</helmet>
+<div style="width:390px;height:1120px;box-sizing:border-box;background:#FFF7EF;color:#29241F;font-family:'Noto Sans SC',system-ui,sans-serif;display:flex;flex-direction:column;gap:12px;padding:12px 16px 20px">
+
+  <header style="display:flex;align-items:center;gap:10px;height:44px">
+    <a href="Main.dc.html" aria-label="返回" style="width:44px;height:44px;border-radius:12px;background:#FFFFFF;color:#4A3F36;display:flex;align-items:center;justify-content:center">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+    </a>
+    <div style="display:flex;flex-direction:column">
+      <span style="font-size:18px;font-weight:700">设置 · 设备与引擎</span>
+      <span style="font-size:11px;color:#7D6B5D;font-family:'JetBrains Mono',monospace">LingTouch SpatialCore</span>
+    </div>
+  </header>
+
+  <sc-for list="{{devices}}" as="d" hint-placeholder-count="3">
+    <div style="background: #FFFFFF; border: 1px solid #F2DFCB; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; width: 308px; height: 111px">
+      <div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:#E46800"></span><h2 style="margin:0;font-size:16px;font-weight:500">{{d.name}}</h2><div style="flex:1"></div><span style="font-size:12px;color:#C25400">{{d.state}}</span></div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px">
+        <sc-for list="{{d.kv}}" as="kv" hint-placeholder-count="4">
+          <div style="display:flex;flex-direction:column;gap:1px"><span style="font-size:11px;color:#7D6B5D">{{kv.k}}</span><span style="font-size:14px">{{kv.v}}</span></div>
+        </sc-for>
+      </div>
+    </div>
+  </sc-for>
+
+  <div style="background:#FFFFFF;border:1px solid #F2DFCB;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;align-items:baseline;gap:8px">
+      <h2 style="margin:0;font-size:16px;font-weight:700">端侧空间计算流水线</h2>
+      <div style="flex:1"></div>
+      <span style="font-size:12px;font-family:'JetBrains Mono',monospace;color:#C25400">63 ms</span>
+    </div>
+    <span style="font-size:12px;color:#6E5E50;margin-top:-4px">全部在本机运行，断网可用</span>
+    <sc-for list="{{stages}}" as="st" hint-placeholder-count="6">
+      <div style="display:flex;flex-direction:column;gap:5px;padding:8px 0;border-top:1px solid #F7EADD">
+        <div style="display:flex;align-items:baseline;gap:8px"><span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#7D6B5D">{{st.n}}</span><span style="font-size:14px">{{st.name}}</span><div style="flex:1"></div><span style="font-family:'JetBrains Mono',monospace;font-size:12px">{{st.ms}}</span></div>
+        <div style="display:flex;align-items:center;gap:8px"><span style="font-size:11px;color:#7D6B5D;width:150px">{{st.kit}}</span><div style="flex:1;height:6px;border-radius:3px;background:#F7EADD;overflow:hidden"><div style="{{st.bar}}"></div></div></div>
+      </div>
+    </sc-for>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:4px">
+      <sc-for list="{{kits}}" as="k" hint-placeholder-count="6">
+        <span style="height:26px;padding:0 9px;border-radius:8px;background:#FFF1E4;border:1px solid #F2DFCB;font-size:11px;color:#4A3F36;display:flex;align-items:center">{{k}}</span>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1120}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const devices = [
+      { name: '触觉手柄', state: '已连接', kv: [{k:'设备',v:'LingTouch-PCB12'},{k:'模组',v:'9 + 1 信号位'},{k:'电量',v:'82%'},{k:'刷新确认',v:'38 ms'}] },
+      { name: '头戴深度相机', state: '取流中', kv: [{k:'接口',v:'USB 等时传输'},{k:'分辨率',v:'640×480'},{k:'帧率',v:'30 fps'},{k:'标定',v:'已加载'}] },
+      { name: '姿态传感器', state: '已连接', kv: [{k:'俯仰',v:'-18.2°'},{k:'横滚',v:'1.4°'},{k:'航向',v:'272°'},{k:'连接',v:'蓝牙'}] }
+    ];
+    const raw = [
+      ['取流与拆帧', 'USB Service Kit', 4],
+      ['去畸变与反投影', 'SpatialCore 几何模块', 9],
+      ['地面拟合与姿态融合', 'RANSAC + 姿态传感器', 12],
+      ['9×6 空间栅格', '40 cm 格', 6],
+      ['目标识别', 'MindSpore Lite · NPU', 21],
+      ['Agent 仲裁与编码', '语音/触觉通道 · BLE', 11]
+    ];
+    const stages = raw.map((r, i) => ({ n: String(i + 1).padStart(2, '0'), name: r[0], kit: r[1], ms: r[2] + ' ms',
+      bar: 'height:6px;border-radius:3px;background:#E46800;width:' + Math.round(r[2] / 24 * 100) + '%' }));
+    const kits = ['ArkUI', 'USB Service Kit', 'Connectivity Kit', 'MindSpore Lite Kit', 'Core Speech Kit', 'Background Tasks Kit', 'Map Kit'];
+    return { devices, stages, kits };
+  }
+}
+</script>
+</body>
+</html>

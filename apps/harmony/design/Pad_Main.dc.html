@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>平板适配 · 出行</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FFF7EF}
+a{color:#C25400}a:hover{color:#E46800}
+</style>
+</helmet>
+<div style="width:1440px;height:960px;box-sizing:border-box;background:#FFF7EF;color:#29241F;font-family:'Noto Sans SC',system-ui,sans-serif;display:flex;flex-direction:column;gap:20px;padding:24px 28px">
+  <header style="display:flex;align-items:center;gap:12px;height:52px">
+    <span style="font-size:24px;font-weight:700;letter-spacing:2px">灵触随行</span>
+    <p style="margin:0 0 0 20px;font-size:16px;color:#4A3F36;display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:50%;background:#E46800"></span>手柄已连接，相机正常</p>
+    <div style="flex:1"></div>
+    <a href="Pad_Main.dc.html" aria-pressed="true" style="height:48px;padding:0 18px;border-radius:12px;background:#FFE8D4;border:2px solid #E46800;color:#C25400;font-size:16px;font-weight:500;display:flex;align-items:center;gap:8px;text-decoration:none;box-sizing:border-box">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>陪同视图
+    </a>
+    <a href="Pad_Device.dc.html" aria-label="设置" style="width:48px;height:48px;border-radius:12px;background:#FFFFFF;border:1px solid #F2DFCB;color:#4A3F36;display:flex;align-items:center;justify-content:center;box-sizing:border-box">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg>
+    </a>
+  </header>
+  <main style="flex:1;display:flex;gap:24px;min-height:0">
+    <!-- 用户区 -->
+    <section style="width:440px;display:flex;flex-direction:column;gap:16px;flex:none">
+      <div aria-live="polite" style="flex:1;background:#FFFFFF;border:1px solid #F2DFCB;border-radius:24px;padding:28px;display:flex;flex-direction:column;gap:16px">
+        <span style="font-size:16px;color:#6E5E50">出行中 · 正在播报</span>
+        <p style="margin:0;font-size:42px;font-weight:900;line-height:1.3">右前方有人靠近，请稍向左。</p>
+        <p style="margin:0;font-size:20px;color:#4A3F36;line-height:1.5">左前方两米有椅子，已在手柄上凸起。</p>
+        <div style="flex:1"></div>
+        <button style="height:56px;border:1px solid #E8C9AB;border-radius:16px;background:#FFF7EF;color:#29241F;font-family:inherit;font-size:18px">再说一遍</button>
+      </div>
+      <nav aria-label="模式，左右滑动切换" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
+        <button aria-current="true" style="height:64px;border:3px solid #E46800;border-radius:16px;background:#FFE8D4;color:#C25400;font-family:inherit;font-size:22px;font-weight:700">出行</button>
+        <button style="height:64px;border:1px solid #F2DFCB;border-radius:16px;background:#FFFFFF;color:#4A3F36;font-family:inherit;font-size:22px">寻物</button>
+        <button style="height:64px;border:1px solid #F2DFCB;border-radius:16px;background:#FFFFFF;color:#4A3F36;font-family:inherit;font-size:22px">导航</button>
+      </nav>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <button style="height:110px;border:0;border-radius:26px;background:#E46800;color:#FFFFFF;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:14px">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
+          <span style="font-size:30px;font-weight:700">点按说话</span>
+        </button>
+        
+      </div>
+    </section>
+    <!-- 陪同区 -->
+    <section style="flex:1;display:flex;flex-direction:column;gap:16px;min-width:0">
+      <div style="flex:1;position:relative;border-radius:20px;overflow:hidden;background:#F7EADD;border:1px solid #F2DFCB">
+        <div style="position:absolute;left:0;right:0;top:24px;display:flex;align-items:center;justify-content:center;gap:8px;color:#8A7868;font-size:15px">头戴相机画面</div>
+        <div style="position:absolute;left:200px;top:240px;width:150px;height:200px;border:2px solid #C25400;border-radius:8px"></div>
+        <div style="position:absolute;left:200px;top:208px;height:28px;padding:0 10px;border-radius:7px;background:#C25400;color:#FFFFFF;font-size:14px;display:flex;align-items:center;gap:8px">椅子<span style="font-family:'JetBrains Mono',monospace">2.3 m</span></div>
+        <div style="position:absolute;left:560px;top:140px;width:96px;height:250px;border:2px solid #F45B38;border-radius:8px"></div>
+        <div style="position:absolute;left:560px;top:108px;height:28px;padding:0 10px;border-radius:7px;background:#F45B38;color:#FFFFFF;font-size:14px;display:flex;align-items:center;gap:8px">行人靠近<span style="font-family:'JetBrains Mono',monospace">3.1 m</span></div>
+      </div>
+      <div style="background:#FFFFFF;border:1px solid #F2DFCB;border-radius:20px;padding:18px 22px;display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;align-items:baseline;gap:12px">
+          <h2 style="margin:0;font-size:18px;font-weight:700">手柄上现在凸起的点</h2>
+          <div style="flex:1"></div>
+          <span style="font-size:13px;color:#7D6B5D">前方 1.0–3.4 m · 左右各 1.8 m</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:20px">
+          <div style="flex:1;display:flex;flex-direction:column;gap:8px">
+            <sc-for list="{{rows}}" as="row" hint-placeholder-count="6">
+              <div style="display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:8px;justify-items:center">
+                <sc-for list="{{row.cells}}" as="cell" hint-placeholder-count="9"><span style="{{cell.style}}"></span></sc-for>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:8px;padding-left:20px;border-left:1px solid #F2DFCB">
+            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px">
+              <sc-for list="{{signal}}" as="s" hint-placeholder-count="6"><span style="{{s.style}}"></span></sc-for>
+            </div>
+            <span style="font-size:13px;color:#7D6B5D">信号位</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#E46800","options":["#E46800","#F28E20","#F45B38"]},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#E46800';
+    const dot = (on, d) => 'display:block;width:' + d + 'px;height:' + d + 'px;border-radius:50%;box-sizing:border-box;' + (on ? 'background:' + accent + ';box-shadow:0 0 0 4px ' + accent + '33' : 'background:#F7EADD;border:1px solid #E8C9AB');
+    const grid = ['000000011','000000011','001100000','001100000','000000000','000000000'];
+    const rows = grid.map((r) => ({ cells: r.split('').map((c) => ({ style: dot(c === '1', 24) })) }));
+    const signal = '101010'.split('').map((c) => ({ style: dot(c === '1', 16) }));
+    return { rows, signal };
+  }
+}
+</script>
+</body>
+</html>

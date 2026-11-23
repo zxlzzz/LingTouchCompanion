@@ -7,6 +7,7 @@ object NativeCore {
     }
 
     /** 0 表示失败，原因见 [nativeCreateError]。 */
+    @JvmStatic external fun nativeSetLogPath(path: String)
     @JvmStatic external fun nativeCreate(): Long
     @JvmStatic external fun nativeCreateError(): String
     @JvmStatic external fun nativeDestroy(handle: Long)
@@ -42,6 +43,12 @@ object NativeCore {
     @JvmStatic external fun nativeStopImu(handle: Long)
     @JvmStatic external fun nativePushImuNotify(handle: Long, data: ByteArray, receivedNs: Long)
     @JvmStatic external fun nativeLatestImu(handle: Long): String
+
+    @JvmStatic external fun nativeSetColorEnabled(handle: Long, enabled: Boolean)
+    @JvmStatic external fun nativeLatestFindPair(handle: Long, afterId: Long): FindPair?
+    @JvmStatic external fun nativeLocateFind(handle: Long, pairId: Long,
+        x0: Double, y0: Double, x1: Double, y1: Double, rgba: ByteArray,
+        category: Int, temporal: Boolean, reset: Boolean): String
 
     const val POLICY_UNSET = 0
     const val POLICY_FLAT = 1

@@ -117,7 +117,7 @@ def main():
                     return area/max(1,(v[2]-v[0])*(v[3]-v[1])+(b[2]-b[0])*(b[3]-b[1])-area)
                 if b[2]-b[0]>=3 and b[3]-b[1]>=3 and not any(iou(v)>.45 for v in boxes): boxes.append(b)
                 if len(boxes)>=10:break
-
+    
         else: boxes=[supplied[j.name]] if j.name in supplied else []
         score_label=f'{scores.max():.6f}' if supplied is None else 'box override'
         record={'box_source':'supplied' if supplied is not None else 'detector','image':j.name,'target':names[category],'category':category,'max_score':float(scores.max()) if supplied is None else None,'boxes':boxes,'grids':{}}
