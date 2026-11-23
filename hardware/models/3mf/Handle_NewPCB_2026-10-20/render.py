@@ -24,8 +24,7 @@ sc.world=bpy.data.worlds.new('World');sc.world.use_nodes=True
 sc.world.node_tree.nodes['Background'].inputs[0].default_value=(.82,.87,.91,1)
 sc.world.node_tree.nodes['Background'].inputs[1].default_value=.6
 sc.view_settings.view_transform='AgX';sc.view_settings.look='AgX - Medium High Contrast';sc.view_settings.exposure=-.3
-PART_COLOR={'Tray':(.055,.19,.24),'Front_cover':(.84,.86,.83),'Rear_cover':(.70,.74,.74),
-            **{n:(.85,.46,.055) for n in B.TENONS}}
+PART_COLOR={'Tray':(.055,.19,.24),'Front_cover':(.84,.86,.83),'Rear_cover':(.70,.74,.74),**{n+'_tenon':(.85,.46,.055) for n in ['Front','Middle','Rear']},**{n+'_key':(.1,.6,.3) for n in ['Front','Middle','Rear']}}
 OBJ={}
 def xyz(p): return Vector((p[0]/1000,p[1]/1000,p[2]/1000))
 def add(n,v,f,col):
@@ -38,7 +37,7 @@ def add(n,v,f,col):
 for n,m in parts.items():
     v,f=B.arrays(m);add(n,v,f,PART_COLOR[n])
 for n,(v,f) in vis.items():
-    col=(.035,.26,.12) if n in ['Board','ESP_PCB'] else (.30,.32,.34) if n=='PB503' else (.035,.045,.052)
+    col=(.035,.26,.12) if n in ['Board','ESP_PCB'] else (.30,.32,.34) if n=='PowerBank' else (.035,.045,.052)
     if n=='FPC_antenna':col=(.65,.32,.075)
     if n.startswith('C') or n.startswith('L'):col=(.43,.35,.18)
     add(n,v,f,col)
@@ -73,45 +72,29 @@ def shot(name,eye,target,scale,shown,title='',subtitle='',up='Z'):
     sc.render.filepath=str(OUT/(name+'.png'));bpy.ops.render.render(write_still=True)
     caption(sc.render.filepath,title,subtitle);print('RENDER',name,flush=True)
 SHELLS=list(parts)
-shot('01_exterior',(320,-350,285),(96,0,5),340,SHELLS,'外观：托盘 + 前盖 + 后盖 + 三根榫','前盖=杖口+模组区+45°坡；后盖=握把+尾段；缝在坡底，ESP 之前')
-shot('02_side',(96,-450,7),(96,0,7),330,SHELLS,'侧面','杖口段比模组面低 3 mm；坡 45°；后盖顶面与尾段顶面同一平面')
+shot('01_exterior',(320,-350,285),(96,0,5),340,SHELLS,'外观：托盘 + 前盖 + 后盖 + 榫和扣','前盖=杖口+模组区+45°坡；后盖=握把+尾段；缝在坡底，ESP 之前')
+shot('02_side',(96,-450,7),(96,0,7),330,SHELLS,'侧面','坡 45°；握把和尾段同高，后盖顶面一个平面')
 shot('03_top',(96,0,450),(96,0,5),330,SHELLS,'俯视','三条模组窗 + 两道隔条，U48 单独开窗，SW1 圆孔')
 shot('04_bottom',(96,0,-450),(96,0,5),330,SHELLS,'仰视：托盘底','托盘底面一个平面，四周原圆角')
 shot('05_cane_mouth',(-400,0,7),(0,0,7),70,SHELLS,'杖口正视','Ø25 正圆，上下两半对称；上方三角槽是天线贴位')
-shot('06_slope_seam',(59,-180,60),(62,0,14),60,SHELLS+HARDWARE,'坡与缝','45° 坡整段在前盖；缝在坡底；中间榫的槽穿两侧壁')
-shot('15_tail_open',(B.TAIL+180,-65,60),(B.TAIL-7,0,5),70,SHELLS+['PB503'],'尾口敞开，后榫挡在充电宝后面','无尾墙；后榫横穿 Z=0 分缝')
-shot('14_cover_interior',(300,-240,-230),(90,0,10),330,['Front_cover','Rear_cover','Middle_tenon'],'两块盖的内腔（从下往上看）','内腔没有填料；中间榫横跨两块盖')
-shot('16_assembly_hardware',(320,-350,285),(96,0,5),340,['Tray','Middle_tenon','Front_tenon','Rear_tenon']+HARDWARE,'去掉两块盖后的硬件','板、模组、ESP、充电宝与托盘、三根榫的位置')
+shot('06_slope_seam',(59,-180,60),(62,0,14),60,SHELLS+HARDWARE,'坡与缝','45° 坡整段在前盖；缝在坡底，中间榫横跨')
+shot('15_tail_open',(B.TAIL+180,-65,60),(B.TAIL-7,0,5),70,SHELLS+['PowerBank'],'尾口敞开','后榫和两侧凸台挡住充电宝')
+shot('14_cover_interior',(300,-240,-230),(90,0,10),330,['Front_cover','Rear_cover'],'两块盖的内腔（从下往上看）','内腔没有填料')
+shot('16_assembly_hardware',(320,-350,285),(96,0,5),340,['Tray']+HARDWARE,'去掉两块盖后的硬件','板、模组、ESP、充电宝与托盘的位置')
 
-# True mesh sections through a side wall: each tenon with its two shells.
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 plt.rcParams['font.sans-serif']=['Microsoft YaHei'];plt.rcParams['axes.unicode_minus']=False
-SECTION_COLOR={'Tray':'#245a72','Front_cover':'#9aa6a2','Rear_cover':'#5e6d6b',**{n:'#d78c17' for n in B.TENONS}}
-fig,axes=plt.subplots(1,3,figsize=(17,6.5),dpi=160)
-for ax,(n,label) in zip(axes,[('Front_tenon','前榫：连托盘与前盖，可拆'),('Middle_tenon','中间榫：连前盖与后盖，不拆'),('Rear_tenon','后榫：连托盘与后盖，可拆')]):
-    sp=B.pin_spec(n);yy=-sp['half']+1.2 if sp['direction']>0 else sp['half']-1.2
-    for k in ['Tray','Front_cover','Rear_cover',n]:
-        v,f=B.arrays(parts[k]);tm=B.trimesh.Trimesh(v,f,process=False)
-        section=tm.section(plane_normal=[0,1,0],plane_origin=[0,yy,0])
-        if section:
-            for i,line in enumerate(section.discrete):
-                ax.plot(line[:,0],line[:,2],c=SECTION_COLOR[k],lw=2,label=k if i==0 else None)
-    zc=(sp.get('seam_bottom',0)+sp.get('end_top',0))/2 if n=='Middle_tenon' else 0
-    ax.axhline(0,c='#b64545',ls='--',lw=.8)
-    if n=='Middle_tenon':ax.axvline(B.SEAM,c='#b64545',ls='--',lw=.8)
-    ax.set(xlim=(sp['x']-7,sp['x']+7),ylim=(zc-7,zc+7),xlabel='X / mm（杖口→尾）',ylabel='Z / mm',title=label)
-    ax.set_aspect('equal');ax.grid(alpha=.15);ax.legend(loc='upper left',fontsize=7)
-fig.suptitle('三根榫的截面（侧壁内，真实网格）| 红虚线 = 分缝');fig.tight_layout();fig.savefig(OUT/'section_tenons.png');plt.close(fig)
-# Long section on the axis: cane bore, slope, seam, middle tenon.
+SECTION_COLOR={'Tray':'#245a72','Front_cover':'#9aa6a2','Rear_cover':'#5e6d6b',**{n+'_tenon':'#d78c17' for n in ['Front','Middle','Rear']},**{n+'_key':'#1c9c55' for n in ['Front','Middle','Rear']}}
+# Long section on the axis: cane bore, slope, seam, tail.
 fig,ax=plt.subplots(figsize=(16,5),dpi=160)
 for k in parts:
     v,f=B.arrays(parts[k]);tm=B.trimesh.Trimesh(v,f,process=False)
     section=tm.section(plane_normal=[0,1,0],plane_origin=[0,0,0])
     if section:
         for i,line in enumerate(section.discrete):ax.plot(line[:,0],line[:,2],c=SECTION_COLOR[k],lw=1.2,label=k if i==0 else None)
-ax.set(xlim=(-40,100),ylim=(-12,29),xlabel='X / mm',ylabel='Z / mm',title='中线纵剖 Y=0：杖口、模组区、45° 坡、缝、中间榫');ax.set_aspect('equal');ax.grid(alpha=.15);ax.legend(fontsize=7,loc='lower right')
+ax.set(xlim=(-40,240),ylim=(-12,29),xlabel='X / mm',ylabel='Z / mm',title='中线纵剖 Y=0：杖口、模组区、45° 坡、缝、尾段');ax.set_aspect('equal');ax.grid(alpha=.15);ax.legend(fontsize=7,loc='lower right')
 fig.tight_layout();fig.savefig(OUT/'section_long.png');plt.close(fig)
 # Cross section through the cane mouth and the antenna recess.
 fig,ax=plt.subplots(figsize=(7,7),dpi=160)
@@ -126,7 +109,7 @@ fig.tight_layout();fig.savefig(OUT/'section_cane.png');plt.close(fig)
 fig,axes=plt.subplots(3,2,figsize=(12,16),dpi=150)
 for col,(x,y) in enumerate(B.HOLES):
     cover='Front_cover' if x<B.SEAM else 'Rear_cover';side='前孔' if col==0 else '后孔'
-    for ax,(n,z,label) in zip(axes[:2,col],[(cover,3.0,'盖子，板面上方 0.8 mm（中间是接销的孔）'),('Tray',-3.0,'托盘，板底下 3 mm')]):
+    for ax,(n,z,label) in zip(axes[:2,col],[(cover,3.0,'盖子，板面上方 1.4 mm'),('Tray',-3.0,'托盘，板底下 3 mm')]):
         for q in parts[n].slice(z).to_polygons():ax.fill(q[:,0],q[:,1],color='#9fc0cc' if n=='Tray' else '#c9d1ce',ec='#33454d',lw=1)
         for q in refs['Board'].slice(1.0).to_polygons():
             q=np.vstack([q,q[:1]]);ax.plot(q[:,0],q[:,1],c='#21844f',lw=1,ls=':')
@@ -134,13 +117,13 @@ for col,(x,y) in enumerate(B.HOLES):
         ax.set(xlim=(x-6,x+6),ylim=(y-6,y+6),title=side+' · '+label);ax.set_aspect('equal');ax.grid(alpha=.2)
     # Vertical cut through the hole centre, along X.
     ax=axes[2,col]
-    for n,c,label in [('Tray','#245a72','托盘（含销）'),(cover,'#7d8a86','盖子（含接销孔）'),('Board','#21844f','PCB')]:
+    for n,c,label in [('Tray','#245a72','托盘'),(cover,'#7d8a86','盖子（柱端锥头）'),('Board','#21844f','PCB')]:
         m=parts.get(n,refs.get(n));v,f=B.arrays(m);tm=B.trimesh.Trimesh(v,f,process=False)
         s=tm.section(plane_normal=[0,1,0],plane_origin=[0,y,0])
         if s:
             for i,line in enumerate(s.discrete):ax.plot(line[:,0],line[:,2],c=c,lw=1.6,label=label if i==0 else None)
     ax.legend(fontsize=8,loc='lower right')
-    ax.set(xlim=(x-5,x+5),ylim=(-4,8),xlabel='X / mm',ylabel='Z / mm',title=side+' · 过孔中心的竖剖：托盘销 Ø1.0 穿板，伸进盖子 Ø1.3 孔')
+    ax.set(xlim=(x-5,x+5),ylim=(-4,8),xlabel='X / mm',ylabel='Z / mm',title=side+' · 过孔中心的竖剖：盖子柱端锥头压在孔口')
     ax.set_aspect('equal');ax.grid(alpha=.2)
 fig.suptitle('PCB 安装孔 | 红圈 = 板上 Ø1.2 孔，绿点线 = PCB 外形');fig.tight_layout();fig.savefig(OUT/'section_pcb_holes.png');plt.close(fig)
 # Exact top-face contours, overlaid with native PCB module top footprints.
@@ -159,17 +142,16 @@ ax.set_aspect('equal');ax.grid(alpha=.12);fig.tight_layout();fig.savefig(OUT/'03
 import json
 tf=json.loads((H/'models/verification.json').read_text())['print_transforms']
 sc.render.resolution_x=1200;sc.render.resolution_y=650
-canvas=Image.new('RGB',(2400,2520),'#edf1f3');draw=ImageDraw.Draw(canvas)
+canvas=Image.new('RGB',(2400,1680),'#edf1f3');draw=ImageDraw.Draw(canvas)
 font=ImageFont.truetype(FONT,36);small=ImageFont.truetype(FONT,26)
-labels=[('Tray','托盘','底面贴床'),('Front_cover','前盖','模组面贴床（顶朝下）'),('Rear_cover','后盖','握把顶面贴床（顶朝下）'),
-        ('Front_tenon','前榫','宽平面贴床'),('Rear_tenon','后榫','宽平面贴床'),('Middle_tenon','中间榫','竖立，截面贴床')]
+labels=[('Tray','托盘','底面贴床'),('Front_cover','前盖','模组面贴床（顶朝下）'),('Rear_cover','后盖','握把顶面贴床（顶朝下）')]
 for i,(name,label,cap) in enumerate(labels):
     for ob in OBJ.values():ob.hide_render=True
     v,f=B.arrays(parts[name]);v=v@np.array(tf[name]['rotation']).T+np.array(tf[name]['translation'])
     add('PRINT_'+name,v,f,PART_COLOR[name])
     bed=B.box([v[:,0].min()-8,v[:,1].min()-8,-.6],[v[:,0].max()+8,v[:,1].max()+8,0]);bv,bf=B.arrays(bed);add('BED_'+name,bv,bf,(.25,.27,.29))
     lo=v.min(0);hi=v.max(0);center=(lo+hi)/2;length=max(hi-lo)
-    cam.location=xyz(center+np.array([length*.35,-length*.8,length*.6]));cam.rotation_euler=(xyz(center)-cam.location).to_track_quat('-Z','Y').to_euler();camd.ortho_scale=length*(2.0 if name=='Middle_tenon' else 1.3)/1000
+    cam.location=xyz(center+np.array([length*.35,-length*.8,length*.6]));cam.rotation_euler=(xyz(center)-cam.location).to_track_quat('-Z','Y').to_euler();camd.ortho_scale=length*1.3/1000
     path=Path(_runtime.name)/f'part{i}.png';sc.render.filepath=str(path);bpy.ops.render.render(write_still=True)
     left=(i%2)*1200;top=(i//2)*840;canvas.paste(Image.open(path).convert('RGB'),(left,top))
     draw.text((left+40,top+665),label,font=font,fill='#182b38');draw.text((left+40,top+722),cap,font=small,fill='#455c68')

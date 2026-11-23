@@ -3,6 +3,7 @@
 /oh_modules
 /entry/oh_modules
 /.hvigor
+/.build-cache/
 /.idea
 /entry/.preview
 /entry/.cxx

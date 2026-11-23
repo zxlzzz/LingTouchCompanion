@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>PCB1_2 模组测试（蓝牙）</title>
+<style>
+  :root { --bg:#111418; --panel:#1a1f26; --line:#2c333d; --text:#d8dee6; --dim:#7d8794; --on:#4fd6ff; --hi:#ffb347; --warn:#ff6b6b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 system-ui, "Microsoft YaHei", sans-serif; }
+  .wrap { max-width:1100px; margin:0 auto; padding:18px; display:grid; grid-template-columns: 1fr 360px; gap:18px; }
+  h1 { font-size:18px; margin:0 0 4px; } .sub { color:var(--dim); font-size:12px; margin-bottom:14px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:14px; }
+  button { background:#24303d; color:var(--text); border:1px solid #36506a; border-radius:6px; padding:6px 12px; cursor:pointer; font:inherit; }
+  button:hover { border-color:var(--on); } button:disabled { opacity:.4; cursor:default; }
+  button.red { border-color:#7a3434; background:#3a2020; }
+  input, select { background:#0e1216; color:var(--text); border:1px solid var(--line); border-radius:5px; padding:4px 6px; font:inherit; }
+  input[type=number] { width:62px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:6px 0; }
+  .board { display:flex; gap:34px; align-items:center; justify-content:center; padding:10px 0 4px; }
+  .nine { display:grid; grid-template-columns:repeat(3, auto); gap:14px 10px; }
+  .mod { border:1px solid var(--line); border-radius:8px; padding:6px 8px 8px; background:#141920; }
+  .mod.sig { border-color:#6b5a2e; background:#1d1a12; }
+  .mod .name { font-size:12px; color:var(--dim); text-align:center; cursor:pointer; user-select:none; margin-bottom:4px; }
+  .mod .name:hover { color:var(--on); }
+  .dots { display:grid; grid-template-columns:repeat(2, 30px); grid-template-rows:repeat(3, 30px); gap:8px; }
+  .dot { width:30px; height:30px; border-radius:50%; background:#232a33; border:1.5px solid #3a4450; cursor:pointer; position:relative; }
+  .dot span { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:10px; color:#5b6672; pointer-events:none; }
+  .dot.on { background:var(--on); border-color:var(--on); box-shadow:0 0 10px #4fd6ff66; } .dot.on span { color:#06303d; }
+  .dot.scan { outline:3px solid var(--hi); outline-offset:2px; }
+  .side { font-size:12px; color:var(--dim); writing-mode:vertical-rl; letter-spacing:2px; }
+  .hex { font-family:Consolas, monospace; font-size:12px; color:var(--dim); text-align:center; margin-top:6px; }
+  #log { height:420px; overflow:auto; background:#0b0e11; border:1px solid var(--line); border-radius:6px; padding:8px; font:12px/1.45 Consolas, monospace; white-space:pre-wrap; }
+  .tx { color:#8ec07c; } .err { color:var(--warn); } .sys { color:var(--hi); }
+  .status { font-size:12px; } .status.ok { color:#8ec07c; } .status.no { color:var(--warn); }
+  .note { font-size:12px; color:var(--dim); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<div>
+  <h1>PCB1_2 模组测试 · 3×3 + 信号位</h1>
+  <div class="sub">配固件 hardware/firmware/pcb1_2_drive，蓝牙名 LingTouch-PCB12，用 Chrome / Edge 打开。俯视元件面，和立创里的方向一致：USB-C / ESP 在右边。点圆点切换，点模组名切整颗。</div>
+
+  <div class="card">
+    <div class="row">
+      <button id="btnConn">连接蓝牙</button>
+      <span id="st" class="status no">未连接</span>
+      <label style="margin-left:auto"><input type="checkbox" id="auto" checked> 点了就发</label>
+    </div>
+    <div class="board">
+      <div class="nine" id="nine"></div>
+      <div class="side">ESP / USB 一侧 →</div>
+      <div id="sigWrap"></div>
+    </div>
+    <div class="hex" id="hex"></div>
+    <div class="row" style="justify-content:center; margin-top:10px">
+      <button id="btnSend">发送</button>
+      <button id="btnAll">全部凸起</button>
+      <button id="btnClear">全部落下</button>
+      <button id="btnStop" class="red">立即断电</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row"><b>逐点核对</b>
+      <select id="scanMod"></select>
+      间隔 <input type="number" id="scanGap" value="1500" min="300" step="100"> ms
+      <button id="btnScan">开始</button>
+    </div>
+    <div class="note">按 A→F 一次只升一个点，网页上用橙框标出"应该是哪个点"。手摸的位置和橙框对不上，就把对不上的那几步告诉我（比如"A 实际在左下"）。</div>
+  </div>
+
+  <div class="card">
+    <div class="row"><b>时序</b>
+      A <input type="number" id="tA" value="10"> B <input type="number" id="tB" value="80">
+      C <input type="number" id="tC" value="300"> D <input type="number" id="tD" value="10"> ms
+      <button id="btnTiming">设置</button>
+    </div>
+    <div class="note">A 仅 SMA 解锁 · B SMA+线圈 · C 仅线圈 · D 全断。无界说 SMA 断电后线圈要再保持 200ms，C 别低于 200。默认 10/80/300/10。</div>
+  </div>
+</div>
+
+<div>
+  <div class="card">
+    <div class="row"><b>日志</b><button id="btnClr" style="margin-left:auto">清屏</button></div>
+    <div id="log"></div>
+    <div class="row">
+      <input id="cmd" placeholder="直接发命令，如 hold 5 3F 3 / ex 10 3F 10 / timing 10 80 300 10 / print" style="flex:1">
+      <button id="btnCmd">发</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+// ───────── 映射：只改这里 ─────────
+// pos: 0..8 = M1..M9（U31..U39），9 = 信号位 U48。固件命令里的位置号 = pos+1。
+// 俯视摆位（行从上到下）：M3 M6 M9 / M2 M5 M8 / M1 M4 M7，U48 在阵列右侧中间。
+const NINE_LAYOUT = [[2,5,8],[1,4,7],[0,3,6]];
+const SIG = 9;
+const NAMES = ['M1','M2','M3','M4','M5','M6','M7','M8','M9','信号位'];
+// 每个模组 2 列 × 3 行，[row, col]，row 0 = 上。bit0..5 = 线圈 A..F（模组 2/4/6/8/9/11 脚）。
+// 九个模组装成 180°：A/B/C 在右列由下往上，D/E/F 在左列由下往上（按脚的位置推的，没实测）。
+const MAP_NINE = [[2,1],[1,1],[0,1],[2,0],[1,0],[0,0]];
+// 信号位 U48 方向和九个相反，整体转 180°。
+const MAP_SIG = MAP_NINE.map(([r,c]) => [2-r, 1-c]);
+const mapOf = p => p === SIG ? MAP_SIG : MAP_NINE;
+const BITNAME = ['A','B','C','D','E','F'];
+// ────────────────────────────────
+
+const data = new Array(10).fill(0);
+const dotEls = Array.from({length:10}, () => new Array(6));
+
+function buildModule(p) {
+  const m = document.createElement('div');
+  m.className = 'mod' + (p === SIG ? ' sig' : '');
+  const name = document.createElement('div');
+  name.className = 'name'; name.textContent = `${NAMES[p]} · ${p+1}`;
+  name.onclick = () => { data[p] = data[p] === 0x3F ? 0 : 0x3F; render(); maybeSend(); };
+  m.appendChild(name);
+  const g = document.createElement('div'); g.className = 'dots';
+  const cells = Array.from({length:6}, () => { const d = document.createElement('div'); d.className = 'dot'; d.innerHTML = '<span></span>'; return d; });
+  mapOf(p).forEach(([r,c], bit) => {
+    const d = cells[r*2 + c];
+    d.dataset.bit = bit; d.querySelector('span').textContent = BITNAME[bit];
+    d.onclick = () => { data[p] ^= (1 << bit); render(); maybeSend(); };
+    dotEls[p][bit] = d;
+  });
+  cells.forEach(d => g.appendChild(d));
+  m.appendChild(g);
+  return m;
+}
+const nine = document.getElementById('nine');
+NINE_LAYOUT.flat().forEach(p => nine.appendChild(buildModule(p)));
+document.getElementById('sigWrap').appendChild(buildModule(SIG));
+const scanSel = document.getElementById('scanMod');
+NAMES.forEach((n,p) => scanSel.add(new Option(`${n}（${p+1}）`, p)));
+
+function render() {
+  for (let p = 0; p < 10; p++) for (let b = 0; b < 6; b++) dotEls[p][b].classList.toggle('on', !!(data[p] >> b & 1));
+  document.getElementById('hex').textContent = 'f ' + frameHex();
+}
+const frameHex = () => data.map(b => b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
+
+// ───────── 蓝牙 ─────────
+const SVC = 0xFFE0, CH_FRAME = 0xFFE1, CH_CMD = 0xFFE2, CH_EVT = 0xFFE3, CH_LOG = 0xFFE4;
+let dev = null, chFrame = null, chCmd = null;
+let frameWaiter = null, cmdWaiter = null;
+let pending = false, busy = false;
+let gattQ = Promise.resolve();
+const gattWrite = (ch, bytes) => (gattQ = gattQ.catch(() => {}).then(() => ch.writeValueWithResponse(bytes)));
+const logEl = document.getElementById('log');
+function log(s, cls) {
+  const line = document.createElement('div'); if (cls) line.className = cls; line.textContent = s;
+  logEl.appendChild(line); if (logEl.childNodes.length > 800) logEl.removeChild(logEl.firstChild);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+function setStatus(ok, txt) { const s = document.getElementById('st'); s.textContent = txt; s.className = 'status ' + (ok ? 'ok' : 'no'); }
+
+document.getElementById('btnConn').onclick = async () => {
+  if (!navigator.bluetooth) { log('这个浏览器没有 Web Bluetooth，用 Chrome 或 Edge 打开。', 'err'); return; }
+  if (dev) { dev.gatt.disconnect(); return; }
+  try {
+    dev = await navigator.bluetooth.requestDevice({ filters: [{ name: 'LingTouch-PCB12' }], optionalServices: [SVC] });
+    dev.addEventListener('gattserverdisconnected', onDisc);
+    setStatus(false, '连接中…');
+    const gatt = await dev.gatt.connect();
+    const svc = await gatt.getPrimaryService(SVC);
+    chFrame = await svc.getCharacteristic(CH_FRAME);
+    chCmd = await svc.getCharacteristic(CH_CMD);
+    const chEvt = await svc.getCharacteristic(CH_EVT);
+    const chLog = await svc.getCharacteristic(CH_LOG);
+    chEvt.addEventListener('characteristicvaluechanged', e => {
+      const v = new Uint8Array(e.target.value.buffer);
+      if (v[0] === 0x01 && frameWaiter) { const w = frameWaiter; frameWaiter = null; w(); }
+    });
+    const dec = new TextDecoder();
+    chLog.addEventListener('characteristicvaluechanged', e => {
+      const line = dec.decode(e.target.value);
+      log(line, line.startsWith('ERR') ? 'err' : '');
+      if (cmdWaiter && /^(OK|ERR|时序)/.test(line)) { const w = cmdWaiter; cmdWaiter = null; w(); }
+    });
+    await chEvt.startNotifications();
+    await chLog.startNotifications();
+    setStatus(true, '已连接 ' + dev.name); document.getElementById('btnConn').textContent = '断开';
+    log('已连接', 'sys');
+  } catch (e) { log('连接失败：' + e.message, 'err'); if (dev && dev.gatt.connected) dev.gatt.disconnect(); dev = null; setStatus(false, '未连接'); }
+};
+function onDisc() {
+  dev = null; chFrame = chCmd = null; scanning = false;
+  if (frameWaiter) { frameWaiter(); frameWaiter = null; }
+  if (cmdWaiter) { cmdWaiter(); cmdWaiter = null; }
+  setStatus(false, '未连接'); document.getElementById('btnConn').textContent = '连接蓝牙';
+  log('蓝牙已断开', 'err');
+}
+// 发文本命令，等 OK/ERR
+async function send(cmd, waitMs = 0) {
+  if (!chCmd) { log('还没连接', 'err'); return false; }
+  log('> ' + cmd, 'tx');
+  let p = null;
+  if (waitMs) p = new Promise(res => { cmdWaiter = res; setTimeout(() => { if (cmdWaiter === res) { cmdWaiter = null; log('等回复超时', 'err'); res(); } }, waitMs); });
+  try { await gattWrite(chCmd, new TextEncoder().encode(cmd)); }
+  catch (e) { log('发送失败：' + e.message, 'err'); if (cmdWaiter) { cmdWaiter(); cmdWaiter = null; } return false; }
+  if (p) await p;
+  return true;
+}
+// 发 10 字节帧，等"刷新完成"事件
+async function writeFrame(waitMs) {
+  if (!chFrame) { log('还没连接', 'err'); return; }
+  log('> 帧 ' + frameHex(), 'tx');
+  const p = new Promise(res => { frameWaiter = res; setTimeout(() => { if (frameWaiter === res) { frameWaiter = null; log('等刷新完成超时', 'err'); res(); } }, waitMs); });
+  try { await gattWrite(chFrame, Uint8Array.from(data)); }
+  catch (e) { log('发送失败：' + e.message, 'err'); if (frameWaiter) { frameWaiter(); frameWaiter = null; } }
+  await p;
+}
+const sumTiming = () => ['tA','tB','tC','tD'].reduce((s,id) => s + (+document.getElementById(id).value || 0), 0);
+async function sendFrame() {
+  if (busy) { pending = true; return; }
+  busy = true;
+  try { do { pending = false; await writeFrame(sumTiming() + 2000); } while (pending && chFrame); }
+  finally { busy = false; }
+}
+function maybeSend() { if (document.getElementById('auto').checked && chFrame) sendFrame(); }
+
+document.getElementById('btnSend').onclick = sendFrame;
+document.getElementById('btnAll').onclick = () => { data.fill(0x3F); render(); sendFrame(); };
+document.getElementById('btnClear').onclick = () => { data.fill(0); render(); sendFrame(); };
+document.getElementById('btnStop').onclick = () => { scanning = false; send('stop'); };
+document.getElementById('btnTiming').onclick = () => send(`timing ${['tA','tB','tC','tD'].map(id => +document.getElementById(id).value).join(' ')}`, 1500);
+document.getElementById('btnClr').onclick = () => logEl.innerHTML = '';
+const cmdEl = document.getElementById('cmd');
+const sendCmd = () => { const c = cmdEl.value.trim(); if (c) { send(c); cmdEl.value = ''; } };
+document.getElementById('btnCmd').onclick = sendCmd;
+cmdEl.onkeydown = e => { if (e.key === 'Enter') sendCmd(); };
+
+// ───────── 逐点核对 ─────────
+let scanning = false;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+document.getElementById('btnScan').onclick = async () => {
+  const btn = document.getElementById('btnScan');
+  if (scanning) { scanning = false; return; }
+  if (!chFrame) { log('还没连接', 'err'); return; }
+  scanning = true; btn.textContent = '停止';
+  const p = +scanSel.value;
+  for (let b = 0; b < 6 && scanning; b++) {
+    data.fill(0); data[p] = 1 << b; render();
+    dotEls[p].forEach(d => d.classList.remove('scan')); dotEls[p][b].classList.add('scan');
+    log(`—— ${NAMES[p]} 点 ${BITNAME[b]}（bit${b}）——`, 'sys');
+    await writeFrame(sumTiming() + 2000);
+    await sleep(+document.getElementById('scanGap').value || 1500);
+  }
+  dotEls[p].forEach(d => d.classList.remove('scan'));
+  data.fill(0); render(); await writeFrame(sumTiming() + 2000);
+  scanning = false; btn.textContent = '开始';
+};
+
+render();
+</script>
+</body>
+</html>

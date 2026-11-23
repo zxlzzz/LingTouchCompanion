@@ -4,9 +4,9 @@
     "--debug",
     "2",
     "--load-settings",
-    "C:\\Users\\Hsinlung\\Desktop\\LingTouchCompanion\\3mf\\Handle_NewPCB_2026-10-20\\models\\h2c_machine.json;C:\\Users\\Hsinlung\\Desktop\\LingTouchCompanion\\3mf\\Handle_NewPCB_2026-10-20\\models\\h2c_process.json",
+    "C:\\Users\\Hsinlung\\Desktop\\LingTouchCompanion\\hardware\\models\\3mf\\Handle_NewPCB_2026-10-20\\models\\h2c_machine.json;C:\\Users\\Hsinlung\\Desktop\\LingTouchCompanion\\hardware\\models\\3mf\\Handle_NewPCB_2026-10-20\\models\\h2c_process.json",
     "--load-filaments",
-    "C:\\Users\\Hsinlung\\Desktop\\LingTouchCompanion\\3mf\\Handle_NewPCB_2026-10-20\\models\\h2c_pla.json",
+    "C:\\Users\\Hsinlung\\Desktop\\LingTouchCompanion\\hardware\\models\\3mf\\Handle_NewPCB_2026-10-20\\models\\h2c_pla.json",
     "--slice",
     "0",
     "--arrange",
@@ -14,11 +14,11 @@
     "--orient",
     "0",
     "--outputdir",
-    "C:\\Users\\Hsinlung\\Desktop\\LingTouchCompanion\\3mf\\Handle_NewPCB_2026-10-20\\models",
+    "C:\\Users\\Hsinlung\\Desktop\\LingTouchCompanion\\hardware\\models\\3mf\\Handle_NewPCB_2026-10-20\\models",
     "--export-3mf",
     "Handle_H2C_Sliced.3mf",
-    "C:\\Users\\Hsinlung\\Desktop\\LingTouchCompanion\\3mf\\Handle_NewPCB_2026-10-20\\models\\Handle_Print_Input.3mf"
+    "C:\\Users\\Hsinlung\\Desktop\\LingTouchCompanion\\hardware\\models\\3mf\\Handle_NewPCB_2026-10-20\\models\\Handle_Print_Input.3mf"
   ],
-  "input_sha256": "3f3552af169f8245495600a5c7b6a96695e74c7b9679732cbea8da2fe9b3fcc0",
-  "output_sha256": "04530fb59715a333e13f74e2ce9f8eea6c21e2f730e7e64e593e6fbde83bed70"
+  "input_sha256": "9fe3e696e48962167f7c5fe3c81b89826b7ace4211f16a87f02c93a7335de7ab",
+  "output_sha256": "b62461f43797c23a307204044204a1861aef5878aecf1ffeb78312cffc4adad3"
 }

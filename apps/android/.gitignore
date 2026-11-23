@@ -6,3 +6,9 @@ local.properties
 .idea/
 *.iml
 captures/
+
+# Local SDK, JDK and Gradle homes used to build the find APK
+.sdk/
+.jdk/
+.gradle-find-home/
+.android-find-home/

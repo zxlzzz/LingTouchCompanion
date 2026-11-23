@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PCB1_2 帧播放 · 9×6 + 信号位</title>
+<style>
+  body{font-family:system-ui,"Microsoft YaHei",sans-serif;margin:0;padding:16px;background:#f6f4f1;color:#222;max-width:860px}
+  h1{font-size:18px;margin:0 0 12px}
+  .card{background:#fff;border:1px solid #ddd;border-radius:10px;padding:12px;margin-bottom:12px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+  .row:last-child{margin-bottom:0}
+  button{padding:7px 14px;border:1px solid #bbb;border-radius:7px;background:#fff;font-size:14px;cursor:pointer}
+  button.main{background:#e46800;border-color:#e46800;color:#fff}
+  button.red{background:#c62828;border-color:#c62828;color:#fff}
+  button:disabled{opacity:.45;cursor:default}
+  input[type=number]{width:64px;padding:5px}
+  select{padding:5px}
+  .status{font-size:13px;padding:3px 10px;border-radius:12px}
+  .ok{background:#e0f2e1;color:#1b5e20}.no{background:#eee;color:#666}
+  #board{display:inline-block;padding:12px;background:#faf7f2;border:1px solid #e3d9cc;border-radius:10px}
+  #main{display:grid;grid-template-columns:repeat(9,30px);gap:5px}
+  #sig{display:grid;grid-template-columns:repeat(3,30px);gap:5px;margin:16px auto 0;width:max-content}
+  .d{width:30px;height:30px;border-radius:50%;background:#e2ddd6;cursor:pointer;font-size:9px;color:#999;display:flex;align-items:center;justify-content:center;user-select:none}
+  .d.on{background:#e46800;color:#fff}
+  /* 模组分界：每 3 列、每 2 行留宽一点 */
+  #main .d:nth-child(9n+4),#main .d:nth-child(9n+7){margin-left:8px}
+  #main .d:nth-child(n+19):nth-child(-n+27),#main .d:nth-child(n+37):nth-child(-n+45){margin-top:8px}
+  .hint{font-size:12px;color:#777}
+  #log{height:180px;overflow:auto;font:12px/1.5 Consolas,monospace;background:#1e1e1e;color:#ddd;border-radius:8px;padding:8px}
+  #log .err{color:#ff8a80}#log .tx{color:#90caf9}#log .sys{color:#a5d6a7}
+</style>
+</head>
+<body>
+<h1>PCB1_2 帧播放 · 9×6 + 信号位</h1>
+
+<div class="card">
+  <div class="row">
+    <button id="btnConn" class="main">连接蓝牙</button>
+    <span id="st" class="status no">未连接</span>
+    <button id="btnStop" class="red" style="margin-left:auto">立即断电</button>
+  </div>
+  <div class="row">
+    <label>方向
+      <select id="orient">
+        <option value="0">A（默认）</option>
+        <option value="1">B = A 转 180°</option>
+        <option value="2">C = A 左右对调</option>
+        <option value="3">D = A 上下对调</option>
+      </select>
+    </label>
+    <button id="btnT1">测试：左上角一点</button>
+    <button id="btnT2">测试：最左一列</button>
+    <button id="btnT3">测试：信号位左上一点</button>
+    <span class="hint">手柄上看到的和下面画的不一样，就换方向再点</span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row">
+    <input type="file" id="file" accept=".json,.jsonl">
+    <button id="btnDemo">载入内置示例</button>
+    <span id="info" class="hint">未载入</span>
+  </div>
+  <div class="row">
+    <label>每秒 <input type="number" id="hz" value="2" min="0.2" max="2.5" step="0.1"> 帧</label>
+    <label>同时凸起上限 <input type="number" id="cap" value="20" min="1" max="60"> 点</label>
+    <label><input type="checkbox" id="loop"> 循环</label>
+    <button id="btnPlay" class="main" disabled>▶ 播放</button>
+    <button id="btnPause" disabled>停</button>
+    <button id="btnPrev" disabled>◀</button>
+    <button id="btnNext" disabled>▶</button>
+    <span id="pos" class="hint"></span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row"><b>当前帧</b><span class="hint">上 = 远，下 = 近；点一下可手改</span>
+    <span id="cnt" class="hint" style="margin-left:auto"></span></div>
+  <div id="board"><div id="main"></div><div id="sig"></div></div>
+  <div class="row" style="margin-top:10px">
+    <button id="btnSend">发送当前帧</button>
+    <button id="btnClear">全部落下</button>
+    <span id="hex" class="hint"></span>
+  </div>
+</div>
+
+<div class="card"><div id="log"></div></div>
+
+<script>
+// ───────── 位 → 点 的换算（和 pcb1_2_ble_test.html 同一份表，只改这里）─────────
+// 测试页的画法：每个模组竖着（2 列 × 3 行），九个摆成 3×3，信号位在右侧。
+// pos 0..8 = M1..M9，9 = 信号位 U48。bit0..5 = 线圈 A..F。
+const NINE_LAYOUT = [[2,5,8],[1,4,7],[0,3,6]];
+const MAP_NINE = [[2,1],[1,1],[0,1],[2,0],[1,0],[0,0]];      // [行, 列]，按引脚位置推的
+const MAP_SIG  = MAP_NINE.map(([r,c]) => [2-r, 1-c]);
+// 实物是每个模组横 3 点 × 竖 2 点，主阵 9 列 × 6 行，信号位在正下方：
+// 把测试页的画法顺时针转 90°（右侧 → 下方），得到方向 A。
+// 转之前坐标 (R 0..8, C 0..5)；转之后 行 = C，列 = 8 - R。
+const ROWS = 6, COLS = 9;
+function baseTables() {
+  const main = Array.from({length: ROWS}, () => new Array(COLS).fill(null));
+  NINE_LAYOUT.forEach((line, mr) => line.forEach((p, mc) => MAP_NINE.forEach(([r, c], bit) => {
+    const R = mr * 3 + r, C = mc * 2 + c;
+    main[C][8 - R] = [p, bit];
+  })));
+  const sig = Array.from({length: 2}, () => new Array(3).fill(null));
+  MAP_SIG.forEach(([r, c], bit) => { sig[c][2 - r] = [9, bit]; });
+  return { main, sig };
+}
+const BASE = baseTables();
+// 方向：0 原样；1 转 180°；2 左右对调；3 上下对调。主阵和信号位一起变。
+function cellOf(table, r, c, o) {
+  const H = table.length, W = table[0].length;
+  if (o === 1) return table[H - 1 - r][W - 1 - c];
+  if (o === 2) return table[r][W - 1 - c];
+  if (o === 3) return table[H - 1 - r][c];
+  return table[r][c];
+}
+// ────────────────────────────────────────────────────────────────────
+
+let grid = Array.from({length: ROWS}, () => new Array(COLS).fill(0));
+let sig = Array.from({length: 2}, () => new Array(3).fill(0));
+const orient = () => +document.getElementById('orient').value;
+
+function toBytes() {
+  const b = new Uint8Array(10), o = orient();
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (grid[r][c]) { const [p, bit] = cellOf(BASE.main, r, c, o); b[p] |= 1 << bit; }
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) if (sig[r][c]) { const [p, bit] = cellOf(BASE.sig, r, c, o); b[p] |= 1 << bit; }
+  return b;
+}
+const countDots = () => grid.flat().reduce((a, v) => a + (v ? 1 : 0), 0) + sig.flat().reduce((a, v) => a + (v ? 1 : 0), 0);
+const hexOf = b => Array.from(b, x => x.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+
+// ───────── 画面 ─────────
+const mainEl = document.getElementById('main'), sigEl = document.getElementById('sig');
+const cells = [], sigCells = [];
+for (let r = 0; r < ROWS; r++) { cells.push([]); for (let c = 0; c < COLS; c++) {
+  const d = document.createElement('div'); d.className = 'd';
+  d.onclick = () => { grid[r][c] ^= 1; render(); };
+  mainEl.appendChild(d); cells[r].push(d);
+} }
+for (let r = 0; r < 2; r++) { sigCells.push([]); for (let c = 0; c < 3; c++) {
+  const d = document.createElement('div'); d.className = 'd';
+  d.onclick = () => { sig[r][c] ^= 1; render(); };
+  sigEl.appendChild(d); sigCells[r].push(d);
+} }
+function render() {
+  const o = orient(), NAME = 'ABCDEF';
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const [p, bit] = cellOf(BASE.main, r, c, o);
+    cells[r][c].classList.toggle('on', !!grid[r][c]); cells[r][c].textContent = (p + 1) + NAME[bit];
+  }
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
+    const [, bit] = cellOf(BASE.sig, r, c, o);
+    sigCells[r][c].classList.toggle('on', !!sig[r][c]); sigCells[r][c].textContent = 'S' + NAME[bit];
+  }
+  const n = countDots(), cap = +document.getElementById('cap').value;
+  const cnt = document.getElementById('cnt');
+  cnt.textContent = `凸起 ${n} 点`; cnt.style.color = n > cap ? '#c62828' : '#777';
+  document.getElementById('hex').textContent = hexOf(toBytes());
+}
+document.getElementById('orient').onchange = render;
+document.getElementById('cap').onchange = render;
+
+// ───────── 蓝牙（和测试页同一套）─────────
+const SVC = 0xFFE0, CH_FRAME = 0xFFE1, CH_CMD = 0xFFE2, CH_EVT = 0xFFE3, CH_LOG = 0xFFE4;
+let dev = null, chFrame = null, chCmd = null, frameWaiter = null;
+let gattQ = Promise.resolve();
+const gattWrite = (ch, bytes) => (gattQ = gattQ.catch(() => {}).then(() => ch.writeValueWithResponse(bytes)));
+const logEl = document.getElementById('log');
+function log(s, cls) {
+  const line = document.createElement('div'); if (cls) line.className = cls; line.textContent = s;
+  logEl.appendChild(line); if (logEl.childNodes.length > 600) logEl.removeChild(logEl.firstChild);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+function setStatus(ok, txt) { const s = document.getElementById('st'); s.textContent = txt; s.className = 'status ' + (ok ? 'ok' : 'no'); }
+document.getElementById('btnConn').onclick = async () => {
+  if (!navigator.bluetooth) { log('这个浏览器没有 Web Bluetooth，用 Chrome 或 Edge 打开。', 'err'); return; }
+  if (dev) { dev.gatt.disconnect(); return; }
+  try {
+    dev = await navigator.bluetooth.requestDevice({ filters: [{ name: 'LingTouch-PCB12' }], optionalServices: [SVC] });
+    dev.addEventListener('gattserverdisconnected', onDisc);
+    setStatus(false, '连接中…');
+    const gatt = await dev.gatt.connect();
+    const svc = await gatt.getPrimaryService(SVC);
+    chFrame = await svc.getCharacteristic(CH_FRAME);
+    chCmd = await svc.getCharacteristic(CH_CMD);
+    const chEvt = await svc.getCharacteristic(CH_EVT);
+    const chLog = await svc.getCharacteristic(CH_LOG);
+    chEvt.addEventListener('characteristicvaluechanged', e => {
+      const v = new Uint8Array(e.target.value.buffer);
+      if (v[0] === 0x01 && frameWaiter) { const w = frameWaiter; frameWaiter = null; w(true); }
+    });
+    const dec = new TextDecoder();
+    chLog.addEventListener('characteristicvaluechanged', e => { const s = dec.decode(e.target.value); if (s.startsWith('ERR')) log(s, 'err'); });
+    await chEvt.startNotifications();
+    await chLog.startNotifications();
+    setStatus(true, '已连接 ' + dev.name); document.getElementById('btnConn').textContent = '断开';
+    log('已连接', 'sys');
+  } catch (e) { log('连接失败：' + e.message, 'err'); if (dev && dev.gatt.connected) dev.gatt.disconnect(); dev = null; setStatus(false, '未连接'); }
+};
+function onDisc() {
+  dev = null; chFrame = chCmd = null; stopPlay();
+  if (frameWaiter) { frameWaiter(false); frameWaiter = null; }
+  setStatus(false, '未连接'); document.getElementById('btnConn').textContent = '连接蓝牙';
+  log('蓝牙已断开', 'err');
+}
+// 发当前帧，等固件回"刷新完成"。返回这次刷新用了多少毫秒；没发出去返回 -1。
+let sending = false;
+async function sendCurrent() {
+  const n = countDots(), cap = +document.getElementById('cap').value;
+  if (n > cap) { log(`这帧 ${n} 点，超过上限 ${cap}，没发`, 'err'); return -1; }
+  if (!chFrame) { log('还没连接（只在屏幕上放）', 'err'); return -1; }
+  if (sending) return -1;
+  sending = true;
+  const bytes = toBytes(), t0 = performance.now();
+  try {
+    const done = new Promise(res => { frameWaiter = res; setTimeout(() => { if (frameWaiter === res) { frameWaiter = null; res(false); } }, 2500); });
+    await gattWrite(chFrame, bytes);
+    const ok = await done;
+    const ms = Math.round(performance.now() - t0);
+    log(`> ${hexOf(bytes)}  ${ok ? ms + ' ms' : '等刷新完成超时'}`, ok ? 'tx' : 'err');
+    return ok ? ms : -1;
+  } catch (e) { log('发送失败：' + e.message, 'err'); return -1; }
+  finally { sending = false; }
+}
+document.getElementById('btnSend').onclick = sendCurrent;
+document.getElementById('btnClear').onclick = () => { grid.forEach(r => r.fill(0)); sig.forEach(r => r.fill(0)); render(); sendCurrent(); };
+document.getElementById('btnStop').onclick = async () => {
+  stopPlay();
+  if (!chCmd) { log('还没连接', 'err'); return; }
+  try { await gattWrite(chCmd, new TextEncoder().encode('stop')); log('> stop', 'tx'); } catch (e) { log('发送失败：' + e.message, 'err'); }
+};
+function testPattern(fn) { stopPlay(); grid.forEach(r => r.fill(0)); sig.forEach(r => r.fill(0)); fn(); render(); sendCurrent(); }
+document.getElementById('btnT1').onclick = () => testPattern(() => { grid[0][0] = 1; });
+document.getElementById('btnT2').onclick = () => testPattern(() => { for (let r = 0; r < ROWS; r++) grid[r][0] = 1; });
+document.getElementById('btnT3').onclick = () => testPattern(() => { sig[0][0] = 1; });
+
+// ───────── 帧序列 ─────────
+// 文件格式：数组或每行一个对象 { "frame": 6 行 × 9 列的 0/1（第 0 行最远）, "signal": 2 行 × 3 列的 0/1，可省 }
+// 行也可以写成字符串 "000110000"。
+let frames = [], cur = 0, playing = false;
+const rowOf = (x, n) => Array.from({length: n}, (_, i) => (typeof x === 'string' ? x[i] === '1' : x && x[i]) ? 1 : 0);
+function normalize(f) {
+  const g = f.frame || f.grid || [];
+  return { frame: Array.from({length: ROWS}, (_, r) => rowOf(g[r], COLS)),
+           signal: Array.from({length: 2}, (_, r) => rowOf((f.signal || [])[r], 3)) };
+}
+function loadFrames(list, name) {
+  frames = list.map(normalize); cur = 0;
+  document.getElementById('info').textContent = `${name} · ${frames.length} 帧`;
+  ['btnPlay', 'btnPrev', 'btnNext'].forEach(id => document.getElementById(id).disabled = frames.length === 0);
+  show(0);
+  const cap = +document.getElementById('cap').value;
+  const over = frames.filter(f => f.frame.flat().concat(f.signal.flat()).filter(Boolean).length > cap).length;
+  log(`载入 ${frames.length} 帧` + (over ? `，其中 ${over} 帧超过上限 ${cap} 点，播放时会跳过不发` : ''), over ? 'err' : 'sys');
+}
+function show(i) {
+  if (!frames.length) return;
+  cur = (i + frames.length) % frames.length;
+  grid = frames[cur].frame.map(r => r.slice()); sig = frames[cur].signal.map(r => r.slice());
+  document.getElementById('pos').textContent = `第 ${cur + 1} / ${frames.length} 帧`;
+  render();
+}
+document.getElementById('file').onchange = async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const text = await file.text(); let list;
+    try { const a = JSON.parse(text); list = Array.isArray(a) ? a : (a.frames || [a]); }
+    catch { list = text.split('\n').map(l => l.trim()).filter(Boolean).map(l => JSON.parse(l)); }
+    loadFrames(list, file.name);
+  } catch (err) { log('读文件失败：' + err.message, 'err'); }
+};
+// 内置示例（手写的，不是实拍）：左边一直有墙；右前方一个障碍从远走到近；走过后前方通畅。
+// 信号位 3 列 × 2 行 = 左/中/右 × 远/近 三行里有没有东西。
+function demoFrames() {
+  const out = [];
+  const make = (wall, obRow) => {
+    const g = Array.from({length: ROWS}, () => new Array(COLS).fill(0));
+    if (wall) for (let r = 0; r < ROWS; r++) g[r][8] = 1;
+    if (obRow >= 0) { g[obRow][3] = 1; g[obRow][2] = 1; }
+    const s = Array.from({length: 2}, () => new Array(3).fill(0));
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (g[r][c]) s[r < 3 ? 0 : 1][Math.floor(c / 3)] = 1;
+    return { frame: g, signal: s };
+  };
+  for (let i = 0; i < 4; i++) out.push(make(true, -1));
+  for (let r = 0; r < ROWS; r++) { out.push(make(true, r)); out.push(make(true, r)); }
+  for (let i = 0; i < 3; i++) out.push(make(true, -1));
+  for (let i = 0; i < 3; i++) out.push(make(false, -1));
+  return out;
+}
+document.getElementById('btnDemo').onclick = () => loadFrames(demoFrames(), '内置示例');
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function stopPlay() { playing = false; document.getElementById('btnPlay').disabled = frames.length === 0; document.getElementById('btnPause').disabled = true; }
+document.getElementById('btnPause').onclick = stopPlay;
+document.getElementById('btnPrev').onclick = () => { stopPlay(); show(cur - 1); sendCurrent(); };
+document.getElementById('btnNext').onclick = () => { stopPlay(); show(cur + 1); sendCurrent(); };
+document.getElementById('btnPlay').onclick = async () => {
+  if (!frames.length || playing) return;
+  playing = true;
+  document.getElementById('btnPlay').disabled = true; document.getElementById('btnPause').disabled = false;
+  const period = 1000 / Math.max(0.2, +document.getElementById('hz').value || 2);
+  log(`开始播放，每帧 ${Math.round(period)} ms`, 'sys');
+  let late = 0, i = cur, next = performance.now();
+  while (playing) {
+    show(i);
+    if (chFrame) await sendCurrent();
+    next += period;
+    const wait = next - performance.now();
+    if (wait > 0) await sleep(wait); else { late++; next = performance.now(); }   // 刷新比节拍慢：不追，顺延
+    i++;
+    if (i >= frames.length) { if (document.getElementById('loop').checked) i = 0; else break; }
+  }
+  if (playing) log(`播放结束` + (late ? `，有 ${late} 帧没赶上节拍` : '，每帧都赶上了节拍'), late ? 'err' : 'sys');
+  stopPlay();
+};
+
+render();
+log('先连蓝牙，点"测试：左上角一点"对一下方向，再载入示例播放。没连蓝牙也能只在屏幕上放。', 'sys');
+</script>
+</body>
+</html>

@@ -1,94 +1,62 @@
 {
   "dimensions_mm": {
-    "axis_z": 5.527000000000001,
+    "axis_z": 5.225,
     "split_z": 0,
-    "cover_seam_x": 61.51599999999999,
+    "cover_seam_x": 61.516,
     "slope_x": [
       56.565999999999995,
-      61.51599999999999
+      61.516
     ],
     "slope_z": [
-      26.504,
-      21.554000000000002
+      25.900000000000002,
+      20.95
     ],
-    "body_length": 272.89,
+    "body_length": 274.89,
     "grip_section": [
       38.266,
-      32.054
+      31.45
     ],
     "tail_section": [
-      44.0,
-      32.054
+      39.45,
+      31.45
     ],
     "sections": {
       "array": {
         "x": 34,
         "width": 39.266,
-        "height": 37.004000000000005,
-        "perimeter": 138.22045020308693,
+        "height": 36.400000000000006,
+        "perimeter": 137.01245020308693,
         "bottom": -10.5,
-        "top": 26.504,
+        "top": 25.900000000000002,
         "bottom_outer_radius": 13.47,
         "top_outer_radius": 3.21
       },
       "grip": {
         "x": 90,
         "width": 38.266,
-        "height": 32.054,
-        "perimeter": 126.7325235785377,
+        "height": 31.45,
+        "perimeter": 125.52452357853767,
         "bottom": -10.5,
-        "top": 21.554000000000002,
+        "top": 20.95,
         "bottom_outer_radius": 10.87,
         "top_outer_radius": 5.33
       },
       "power_bank": {
         "x": 175,
-        "width": 44.0,
-        "height": 32.054,
-        "perimeter": 146.92274335891153,
+        "width": 39.45,
+        "height": 31.45,
+        "perimeter": 128.8153962423076,
         "bottom": -10.5,
-        "top": 21.554000000000002,
-        "bottom_outer_radius": 3.02,
-        "top_outer_radius": 3.02
+        "top": 20.95,
+        "bottom_outer_radius": 7.725,
+        "top_outer_radius": 7.4
       }
     },
     "pb_body_x": [
       149.39,
       228.39
     ],
-    "pins": {
-      "Front_tenon": {
-        "clearance_per_face": 0.2,
-        "x": -4.175,
-        "half": 18.58322663438411,
-        "width": 4.45,
-        "waist": 2.85,
-        "height": 7.0,
-        "length": 39.16645326876822,
-        "direction": 1
-      },
-      "Rear_tenon": {
-        "clearance_per_face": 0.2,
-        "x": 232.815,
-        "half": 22.0,
-        "width": 4.95,
-        "waist": 3.35,
-        "height": 7.0,
-        "length": 46.0,
-        "direction": -1
-      },
-      "Middle_tenon": {
-        "clearance_per_face": 0.2,
-        "x": 61.51599999999999,
-        "half": 19.133,
-        "width": 8.0,
-        "seam_bottom": 5.0,
-        "vertical_thickness": 5.0,
-        "end_top": 14.0,
-        "length": 38.266,
-        "direction": 1
-      }
-    },
+    "bank_wall": 1.3749999999999996,
     "windows": [
       {
         "names": [
@@ -157,11 +125,11 @@
   },
   "print_parts": {
     "Tray": {
-      "volume_mm3": 37811.94,
+      "volume_mm3": 33635.99,
       "print_extents_mm": [
-        272.89,
-        44.0,
-        14.504
+        274.89,
+        39.45,
+        15.725
       ],
       "one_watertight_body": true,
       "print_bounds_mm": [
@@ -171,114 +139,177 @@
           0.0
         ],
         [
-          282.88999938964844,
-          54.0,
-          14.504000000000001
+          284.88999938964844,
+          49.45000076293945,
+          15.725
         ]
       ]
     },
     "Front_cover": {
-      "volume_mm3": 28362.55,
+      "volume_mm3": 27554.66,
       "print_extents_mm": [
         97.516,
         39.266,
-        26.504
+        25.9
       ],
       "one_watertight_body": true,
       "print_bounds_mm": [
         [
           10.0,
-          66.0,
+          61.45000076293945,
           0.0
         ],
         [
-          107.51599884033203,
-          105.26599884033203,
-          26.503999710083008
+          107.51599999999999,
+          100.71599960327148,
+          25.899999618530273
         ]
       ]
     },
     "Rear_cover": {
-      "volume_mm3": 32701.39,
+      "volume_mm3": 24139.03,
       "print_extents_mm": [
-        175.374,
-        44.0,
-        21.554
+        177.374,
+        39.45,
+        20.95
       ],
       "one_watertight_body": true,
       "print_bounds_mm": [
         [
-          119.51599884033203,
-          66.0,
+          119.51599999999999,
+          61.45000076293945,
           0.0
         ],
         [
-          294.8899982299805,
-          110.0,
-          21.554000854492188
+          296.88999938964844,
+          100.9000015258789,
+          20.950000762939453
         ]
       ]
     },
     "Front_tenon": {
-      "volume_mm3": 1000.7,
+      "volume_mm3": 748.21,
       "print_extents_mm": [
         4.45,
-        39.166,
+        29.284,
         7.0
       ],
       "one_watertight_body": true,
       "print_bounds_mm": [
         [
           10.0,
-          122.0,
+          112.9000015258789,
           0.0
         ],
         [
           14.450000002980232,
-          161.16645326876824,
+          142.18432171246783,
           7.0
         ]
       ]
     },
-    "Rear_tenon": {
-      "volume_mm3": 1336.3,
+    "Middle_tenon": {
+      "volume_mm3": 869.85,
       "print_extents_mm": [
-        4.95,
-        46.0,
+        7.5,
+        31.066,
         7.0
       ],
       "one_watertight_body": true,
       "print_bounds_mm": [
         [
           26.450000002980232,
-          122.0,
+          112.9000015258789,
           0.0
         ],
         [
-          31.400000005960464,
-          168.0,
-          7.0
+          33.95000000298023,
+          143.9660015258789,
+          6.999999999999993
         ]
       ]
     },
-    "Middle_tenon": {
-      "volume_mm3": 1524.52,
+    "Rear_tenon": {
+      "volume_mm3": 823.99,
       "print_extents_mm": [
-        8.0,
-        8.6,
-        38.266
+        4.45,
+        32.25,
+        7.0
       ],
       "one_watertight_body": true,
       "print_bounds_mm": [
         [
-          43.400000005960464,
-          122.0,
+          45.95000000298023,
+          112.90000152587892,
           0.0
         ],
         [
-          51.400000005960464,
-          130.60000000149012,
-          38.266
+          50.400000005960464,
+          145.1500015258789,
+          7.0
+        ]
+      ]
+    },
+    "Front_key": {
+      "volume_mm3": 48.62,
+      "print_extents_mm": [
+        8.4,
+        3.85,
+        2.4
+      ],
+      "one_watertight_body": true,
+      "print_bounds_mm": [
+        [
+          62.400000005960464,
+          112.9000015258789,
+          0.0
+        ],
+        [
+          70.80000000596047,
+          116.7500015258789,
+          2.4
+        ]
+      ]
+    },
+    "Middle_key": {
+      "volume_mm3": 48.62,
+      "print_extents_mm": [
+        8.4,
+        3.85,
+        2.4
+      ],
+      "one_watertight_body": true,
+      "print_bounds_mm": [
+        [
+          82.80000000596047,
+          112.9000015258789,
+          0.0
+        ],
+        [
+          91.20000000596048,
+          116.7500015258789,
+          2.3999999999999986
+        ]
+      ]
+    },
+    "Rear_key": {
+      "volume_mm3": 48.62,
+      "print_extents_mm": [
+        8.4,
+        3.85,
+        2.4
+      ],
+      "one_watertight_body": true,
+      "print_bounds_mm": [
+        [
+          103.20000000596048,
+          112.9000015258789,
+          0.0
+        ],
+        [
+          111.60000000596045,
+          116.7500015258789,
+          2.4
         ]
       ]
     }
@@ -305,7 +336,7 @@
       ],
       "translation": [
         46.0,
-        32.0,
+        29.725000381469727,
         10.5
       ]
     },
@@ -329,8 +360,8 @@
       ],
       "translation": [
         46.0,
-        85.63299942016602,
-        26.503999710083008
+        81.08300018310547,
+        25.899999618530273
       ]
     },
     "Rear_cover": {
@@ -352,9 +383,9 @@
         ]
       ],
       "translation": [
-        57.99999884033204,
-        88.0,
-        21.554000854492188
+        57.99999999999999,
+        81.17500114440918,
+        20.950000762939453
       ]
     },
     "Front_tenon": {
@@ -376,9 +407,33 @@
         ]
       ],
       "translation": [
-        16.400000001490117,
-        141.58322663438412,
+        17.525000001490117,
+        128.84216161917337,
         3.5
+      ]
+    },
+    "Middle_tenon": {
+      "rotation": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          -1.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "translation": [
+        16.05000000447035,
+        129.7330015258789,
+        65.01599999999999
       ]
     },
     "Rear_tenon": {
@@ -400,12 +455,12 @@
         ]
       ],
       "translation": [
-        -203.88999999552965,
-        145.0,
+        -185.61499999552964,
+        130.32500152587892,
         3.5
       ]
     },
-    "Middle_tenon": {
+    "Front_key": {
       "rotation": [
         [
           1.0,
@@ -414,47 +469,90 @@
         ],
         [
           0.0,
+          1.0,
+          0.0
+        ],
+        [
           0.0,
-          -1.0
+          0.0,
+          1.0
+        ]
+      ],
+      "translation": [
+        71.90000000596046,
+        99.30784143258444,
+        1.2
+      ]
+    },
+    "Middle_key": {
+      "rotation": [
+        [
+          1.0,
+          0.0,
+          0.0
         ],
         [
           0.0,
           1.0,
           0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
         ]
       ],
       "translation": [
-        -14.115999994039527,
-        135.60000000149012,
-        19.133
+        25.484000005960475,
+        98.4170015258789,
+        -9.8
+      ]
+    },
+    "Rear_key": {
+      "rotation": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "translation": [
+        -126.38999999403953,
+        97.8250015258789,
+        1.2
       ]
     }
   },
   "plate_max_mm": [
-    294.89,
-    168.0,
-    38.266
+    296.89,
+    145.15,
+    25.9
   ],
   "intentional_interfaces": [
     "PCB bottom on ledges/pads Z=0",
-    "tray pin through PCB hole into cover-post socket; cover pad 0.20 above board",
-    "front/rear hourglass tenons across the tray/cover split; rear tenon blocks open tail",
-    "middle tenon across the front/rear cover seam, flat top and 45-degree notch"
+    "cover-post cone on the PCB hole mouth; post end 0.40 above board, cone 0.10 above the mouth"
   ],
   "nominal_clearances_mm": {
     "pcb_side": 0.35,
     "module_window": 0.35,
     "bank": 0.35,
-    "tenon_per_face": 0.2,
-    "pcb_top_play": 0.2,
-    "pcb_pin_in_hole_diametral": 0.19999999999999996,
-    "pin_in_socket_diametral": 0.30000000000000004,
-    "pin_tip_to_socket_bottom": 0.19999999999999996
+    "post_end_above_board": 0.4,
+    "cone_above_hole_mouth": 0.1
   },
   "source_sha256": {
     ".pcba-workflow\\pcb1_2-review-20261018\\PCB1_2_review.step": "142a1a8318d4d0ab775b2379cd5d0310eadcb633db745d7d33cd97ecf02daf72",
-    "3mf\\Handle_NewPCB_2026-10-20\\references\\Braille_Module_Reference.pdf": "1023de23891d9c1ee49d44fdf72487f79399e4074987c87cec90a39941b0b1b0",
-    "3mf\\Handle_NewPCB_2026-10-20\\references\\PCB1_2_module_socket_measurements.json": "c24e1b8a5cb285ced754bc098ea2c2f24341beef31a93c000747671ab3267071",
+    "hardware\\models\\3mf\\Handle_NewPCB_2026-10-20\\references\\Braille_Module_Reference.pdf": "1023de23891d9c1ee49d44fdf72487f79399e4074987c87cec90a39941b0b1b0",
+    "hardware\\models\\3mf\\Handle_NewPCB_2026-10-20\\references\\PCB1_2_module_socket_measurements.json": "c24e1b8a5cb285ced754bc098ea2c2f24341beef31a93c000747671ab3267071",
     ".pcba-workflow\\pcb1_2-recheck-20261018\\live-check-evidence.json": "94579274c389a6632ea570b538c30b78dba9d7f5f38b7448a9f4002744356678"
   }
 }

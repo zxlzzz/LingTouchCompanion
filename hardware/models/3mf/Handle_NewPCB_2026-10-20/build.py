@@ -1,6 +1,6 @@
-"""Parametric PCB1_2 / PB503 coaxial handle: lower tray, front cover (cane
-mouth + module area + 45-degree slope), rear cover (grip + tail), and three
-separately printed tenons. Units mm; X cane-to-tail, Y board width, Z PCB
+"""Parametric PCB1_2 / Lenovo LD90-05 coaxial handle: lower tray, front cover
+(cane mouth + module area + 45-degree slope), rear cover (grip + tail). The
+tenons and how the shells stay shut come later (Hsinlung, 2026-11-05). Units mm; X cane-to-tail, Y board width, Z PCB
 normal. Run with ../.runtime/structural-runtime/Scripts/python.exe -B.
 Only writes to this directory. build.py also validates and exports both 3MFs.
 """
@@ -17,27 +17,47 @@ SOCKET_HEIGHT, MODULE_BASE_HEIGHT = 4.30, 3.40
 ESP_LENGTH, ESP_WIDTH = 57.15, 27.94
 ESP_FEMALE_HEIGHT, ESP_MALE_SPACER, ESP_PCB_THICKNESS = 8.50, 2.50, 1.60
 ESP_TOP_HEIGHT = 4.0
-PB_LENGTH, PB_WIDTH, PB_THICKNESS = 79.0, 38.5, 26.5
-CONNECTOR_GAP, TAIL_LENGTH = 13.5, 8.5
+PB_LENGTH, PB_WIDTH, PB_THICKNESS = 79.0, 36.0, 28.0  # Lenovo LD90-05 listing, nominal
+# Capsule section: the long edges are rounded. From product photos only, so the
+# reference takes a small radius; the shell follows it with PB_CLEAR all round.
+PB_CORNER_R = 6.0
+# Fold-out USB-C plug, flipped out through a side window to charge. The flip
+# part sweeps through the wall, so the window is its folded outline: Hsinlung
+# measured ~20 (along X) x 12 (along Z), plus 1 mm each side. Hsinlung: the
+# window sits at the middle of the bank (both length and thickness), so it
+# straddles the tray/cover split and is cut from both.
+# Bank goes in display face up, plug at -Y.
+PLUG_FLIP_LEN, PLUG_FLIP_W, PLUG_WIN_GAP = 20.0, 12.0, 1.0
+PLUG_WIN_LEN, PLUG_WIN_H = PLUG_FLIP_LEN+2*PLUG_WIN_GAP, PLUG_FLIP_W+2*PLUG_WIN_GAP
+PLUG_X_OFFSET, PLUG_Z_OFFSET, PLUG_WIN_R = 0.0, 0.0, 1.5
+CONNECTOR_GAP, TAIL_LENGTH = 13.5, 10.5  # tail holds the rear lock behind the bank
 FRONT_WALL_EXTENSION = 2.0
 BOARD_SIDE_CLEAR, WINDOW_CLEAR, PB_CLEAR = .35, .35, .35
 WALL, CANE_BORE_DIAMETER, CANE_INSERTION = 2.40, 25.0, 28.0
+# Cane retention (Hsinlung 11/11): the cane's top cap is wider than the tube.
+# The cap sits in a CANE_BORE_DIAMETER pocket at the bore bottom; the mouth
+# narrows to NECK_D, so the closed shells trap the cap. In the cane section the
+# tray/cover split rises to the cane axis so each shell holds half the cap.
+# PLACEHOLDERS from a product photo; Hsinlung will measure cap length and tube
+# diameter (25 is known to be larger than the cap).
+CAP_POCKET_LEN = 16.0   # cap ~15 long + 1
+NECK_D = 21.7           # tube ~21 + 0.7
+STRAP_HOLE_R = 3.0      # one strap exit at the cap, on the split, -Y side
 SW1_ACCESS_RADIUS = 2.5
 FPC_SIZE = (20., 8., .15)
 LEDGE_INNER_Y, LEDGE_DEPTH = 15.80, 1.30
 SEAT_RADIUS, BOSS_RADIUS = 1.10, 1.10
-BOARD_TOP_PLAY = .20
-# PCB hole locating: 1.0 mm tray pin through the 1.2 mm hole, 1.8 mm above
-# the board top, into a 1.3 mm x 1.8 mm deep socket in the cover post.
-PIN_RADIUS, PIN_ABOVE_BOARD = .50, 1.80
-SOCKET_RADIUS, SOCKET_DEPTH = .65, 1.80
+# PCB hole locating: tray pad below the hole; the cover post ends in a short
+# 45-degree cone whose surface meets the hole mouth, pressing the board onto
+# the pad and centring the hole. The cone spans CONE_GAP either side of the
+# board top; the post's flat end stays CONE_GAP above the board. CONE_PLAY lifts
+# the whole post so board thickness and print error don't hold the cover open.
+CONE_GAP, CONE_PLAY = .30, .10
 SOLDER_RADIUS, TAIL_BELOW_PCB = .50, 1.80
-SPLINE_HEIGHT = 7.0
-TENON_CLEAR = .20  # per face, whole length; tenons slide in, nothing is tight
 FRONT_CAVITY_START = -.35
 
-H=Path(__file__).resolve().parent; ROOT=H.parents[1]; M=H/'models'; M.mkdir(exist_ok=True)
-PCB_TOP=2.204; BOARD_L=135.89; BOARD_W=32.766
+H=Path(__file__).resolve().parent; ROOT=H.parents[3]; M=H/'models'; M.mkdir(exist_ok=True)
+PCB_TOP=1.6; STEP_BOARD_TOP=2.204; BOARD_L=135.89; BOARD_W=32.766
 T=np.array([128.397,43.053,0.0])
 FACE=PCB_TOP+MODULE_SEATED_HEIGHT
 PB_X=BOARD_L+CONNECTOR_GAP
@@ -47,9 +67,10 @@ GRIP_BOTTOM = -7.75-HARDWARE_CLEAR-WALL  # C76 unchanged
 GRIP_TOP = PCB_TOP+ESP_FEMALE_HEIGHT+ESP_MALE_SPACER+ESP_PCB_THICKNESS+ESP_TOP_HEIGHT+HARDWARE_CLEAR+WALL
 AXIS=(GRIP_TOP+GRIP_BOTTOM)/2
 PB_Z=AXIS
-# The PB section needs 21.527 / -10.473; the 0.027 mm difference to the grip is
-# taken as extra PB clearance so each cover top and the tray floor is one plane.
-assert PB_Z+PB_THICKNESS/2+PB_CLEAR+WALL<=GRIP_TOP and PB_Z-PB_THICKNESS/2-PB_CLEAR-WALL>=GRIP_BOTTOM
+# The tail keeps the grip's height so each cover top and the tray floor stay
+# one plane; the bank fits by thinning the tail wall instead.
+BANK_WALL=(GRIP_TOP-GRIP_BOTTOM-PB_THICKNESS)/2-PB_CLEAR
+assert BANK_WALL>=1.2,BANK_WALL
 BANK_TOP=GRIP_TOP
 BOTTOM=GRIP_BOTTOM
 FPC_TOP=AXIS+18-WALL
@@ -58,10 +79,6 @@ FPC_TOP=AXIS+18-WALL
 U48_WINDOW_END=54.166  # asserted against window_specs() in build()
 SLOPE_START=U48_WINDOW_END+WALL
 SEAM=SLOPE_START+(FACE-GRIP_TOP)
-# Middle tenon joining the two covers above the PCB (local parts <= Z 4.105):
-# a chevron, both 45-degree arms dipping to the seam. In each cover printed
-# top down, the slot ceiling then rises from the far end wall to the seam.
-MID_HALF=4.0; MID_LOW=5.0; MID_THICK=5.0; MID_TIP=.4
 ARRAY_W=BOARD_W+2*(.85+WALL)
 # Existing manufactured holes, read directly from recorded EDA evidence.
 EVIDENCE=ROOT/'.pcba-workflow/pcb1_2-recheck-20261018/live-check-evidence.json'
@@ -76,7 +93,7 @@ HOLE_RADIUS=.6 # Hsinlung confirmed 10/21
 TAIL=PB_X+PB_LENGTH+TAIL_LENGTH
 FRONT=-34.0-FRONT_WALL_EXTENSION
 GRIP_W=BOARD_W+2*(BOARD_SIDE_CLEAR+WALL)
-BAT_W=2*max(abs(PB_Y-PB_WIDTH/2),abs(PB_Y+PB_WIDTH/2))+2*(PB_CLEAR+WALL)
+BAT_W=PB_WIDTH+2*(PB_CLEAR+BANK_WALL)
 
 def box(a,b):
     a=np.array(a,float); b=np.array(b,float)
@@ -89,7 +106,9 @@ def cx(x0,x1,y,z,r,n=128):
 ARC_STEPS=64
 ARRAY_RADII=(13.47,3.21) # bottom, top; flat array face includes 0.80 mm window land
 GRIP_RADII=(10.87,5.33)
-BANK_RADII=(3.02,3.02)
+# Bottom: inner corner = bank corner + PB_CLEAR. Top: capped at 7.4 so the cover's
+# top-edge support ring stays under 1 mm tall (R(1-cos30)); corner gap still ~0.2.
+BANK_RADII=(PB_CORNER_R+PB_CLEAR+BANK_WALL,7.4)
 
 def rounded_section(w,h,z0,rb,rt=None):
     rt=rb if rt is None else rt
@@ -139,7 +158,10 @@ def section_params(x,inner=False):
     elif x<PB_X: w,bot,top,rb,rt=blend(GRIP,BANK,(x-122)/(PB_X-122))
     else: w,bot,top,rb,rt=BANK
     if not inner: return w,bot,top,rb,rt
-    d=WALL; itop=top-d
+    d=WALL
+    if x>=PB_X: d=BANK_WALL
+    elif x>122: d=blend((WALL,),(BANK_WALL,),(x-122)/(PB_X-122))[0]
+    itop=top-d
     if SLOPE_START-INNER_CREASE-1e-9<=x<=SEAM:
         # Normal offset of the 45-degree roof keeps the full wall thickness.
         itop=min(FACE-d,max(GRIP_TOP-d,FACE-(x-SLOPE_START)-d*math.sqrt(2)))
@@ -183,6 +205,10 @@ def native_references():
         name=p['short']
         if name in ['J_ESP_R','J_ESP_L']: continue
         v=raw[p['key']+'_v'].astype(float)+T; f=raw[p['key']+'_f']
+        # STEP stack-up is 2.204 thick, the ordered board 1.6: squash the board,
+        # lower everything above it, leave the bottom side where it is.
+        if name=='Board': v[:,2]*=PCB_TOP/STEP_BOARD_TOP
+        else: v[v[:,2]>=1,2]-=STEP_BOARD_TOP-PCB_TOP
         # Reconcile the two moved components using the actual recorded centre and rotation.
         if name in ['C33','D3']:
             nc=np.array([-34.036,-43.180]) if name=='C33' else np.array([5.715,-29.845])
@@ -194,12 +220,12 @@ def native_references():
             # Add only the two already-manufactured holes to the older STEP reference.
             tm=trimesh.Trimesh(v,f,process=True)
             board=md.Manifold(md.Mesh(tm.vertices.astype(np.float32),tm.faces.astype(np.uint32)))
-            assert board.status()==md.Error.NoError and board.volume()>9000
+            assert board.status()==md.Error.NoError and board.volume()>6500
             for x,y in HOLES: board-=cylinder(x,y,-1,HOLE_RADIUS,PCB_TOP+2,96)
             refs[name]=board; visual[name]=arrays(board)
         elif name=='SW2':
             # Exact actuator instead of convex-hulling the empty space around it.
-            refs[name]=md.Manifold.hull_points(v[v[:,0]<132.0])+box([133.89,3.438,4.704],[135.894,5.438,6.704])
+            refs[name]=md.Manifold.hull_points(v[v[:,0]<132.0])+box([133.89,3.438,PCB_TOP+2.5],[135.894,5.438,PCB_TOP+4.5])
         else: refs[name]=md.Manifold.hull_points(v)
     modbounds=[]
     for name in ['U31','U32','U33','U34','U35','U36','U37','U38','U39','U48']:
@@ -240,56 +266,132 @@ def native_references():
             px,py=pad['centerX']*.0254,pad['centerY']*.0254
             a,b=transform_body((px,py,px,py),d);x,y=a
             refs[f'{name}_tail{pad["num"]}']=cylinder(x,y,-TAIL_BELOW_PCB,SOLDER_RADIUS,TAIL_BELOW_PCB)
-    refs['PB503']=box([PB_X,PB_Y-PB_WIDTH/2,PB_Z-PB_THICKNESS/2],[PB_X+PB_LENGTH,PB_Y+PB_WIDTH/2,PB_Z+PB_THICKNESS/2])
+    # SW1 is the 25 mm TSA06131-250B532CA (maker drawing): 6.1 square body 3.5 high,
+    # stem dia 3.2 up to 25 above the board. The STEP placeholder is a shorter switch.
+    sx,sy=switch_center()
+    refs['SW1']=box([sx-3.05,sy-3.05,PCB_TOP],[sx+3.05,sy+3.05,PCB_TOP+3.5])+cylinder(sx,sy,PCB_TOP+3.5-.01,1.6,21.51)
+    visual['SW1']=arrays(refs['SW1'])
+    pb=md.CrossSection([rounded_section(PB_WIDTH,PB_THICKNESS,-PB_THICKNESS/2,PB_CORNER_R)])
+    refs['PowerBank']=pb.extrude(PB_LENGTH).rotate((90,0,90)).translate((PB_X,PB_Y,PB_Z))
     refs['FPC_antenna']=box([-4-FPC_SIZE[0],-FPC_SIZE[1]/2,FPC_TOP-FPC_SIZE[2]],[-4,FPC_SIZE[1]/2,FPC_TOP])
     for n,m in refs.items():
         if n not in visual: visual[n]=arrays(m)
     return refs,visual,modbounds
 
-def prism_y(x, y0, y1, profile):
-    # profile = X offset / Z, CCW in XZ. Orient a native XY extrusion into Y.
-    return md.CrossSection([profile]).extrude(y1-y0).rotate((90,0,0)).translate((x,y1,0))
+# ---- Twist-key joints (tested coupon: Handle_TwistKey_2026-10-27). A separate
+# tenon slides along Y from the +Y side into a slot blind at the far side; a key
+# goes in behind it and turns 90 degrees behind the lip. Key out hits the lip,
+# tenon out hits the key, tenon in hits the blind end.
+TENON_GAP=.10                # printed coupon: 0.1 per face "挺紧的", kept
+FAR_SKIN,END_PLAY=2.0,.30
+PUSH_HOLE_R,PUSH_HOLE_Z=2.0,1.4  # push-out hole; Z centres it on the middle V band
+KEY_T,BAR_HALF,BAR_T,SHAFT_HALF,KNOB_HALF,KNOB_T=2.4,3.40,1.20,1.10,4.20,1.00
+RECESS_R,RECESS_D,LIP_T,CHAMBER_R,CHAMBER_D,RELIEF_R=4.40,1.80,1.50,3.75,1.60,1.85
+KNOB_SINK=.8
+# Stop the key turning by itself without jamming it: its ridges run free in a
+# floor groove and only ride over a short bump just before the locked angle.
+AXIAL_GAP,RIDGE_R,RIDGE_H,GROOVE_D,GROOVE_W=.15,3.80,.25,.30,.80
+RIDGE_W,BUMP_FROM,BUMP_TO=1.0,9.,20.
+FRONT_J=dict(name='Front',x=-5.3,z=0.,kind='hourglass',lock=0.)
+REAR_J=dict(name='Rear',x=PB_X+PB_LENGTH+5.4,z=0.,kind='hourglass',lock=0.)
+MID_J=dict(name='Middle',x=SEAM,z=11.,kind='chevron',lock=0.)
+JOINTS=[FRONT_J,MID_J,REAR_J]
 
-TENONS=['Front_tenon','Rear_tenon','Middle_tenon']
+def joint_profile(j,grow=0.):
+    """Tenon section (local X,Z about the joint centre). Hourglass waist on the
+    tray/cover split. Middle: a 45-degree V band across the cover seam, lowest at the
+    seam: the covers print top down, so each slot roof must rise toward the seam."""
+    if j['kind']=='hourglass':
+        a,b,h=2.225,1.425,3.5
+        pts=[(-a,-h),(a,-h),(b,0),(a,h),(-a,h),(-b,0)]
+    else:
+        a,lo,t=3.5,-.6,4.
+        pts=[(-a,lo+a),(0,lo),(a,lo+a),(a,lo+t+a),(0,lo+t),(-a,lo+t+a)]
+    cs=md.CrossSection([pts])
+    return cs.offset(grow,md.JoinType.Miter,3.0) if grow else cs
 
-def pin_spec(name):
-    """Front/rear: hourglass across the cover/tray split Z=0, removable.
-    Middle: 45-degree chevron across the vertical cover seam; with both covers
-    held down by the tray, each arm blocks the covers from parting along X."""
-    common=dict(clearance_per_face=TENON_CLEAR)
-    if name=='Middle_tenon':
-        half=section_dimensions(SEAM)['width']/2
-        return dict(common,x=SEAM,half=half,width=2*MID_HALF,seam_bottom=MID_LOW,
-                    vertical_thickness=MID_THICK,end_top=MID_LOW+MID_HALF+MID_THICK,
-                    length=2*half,direction=1)
-    front=name=='Front_tenon'
-    x=(FRONT+CANE_INSERTION+FRONT_CAVITY_START)/2 if front else PB_X+PB_LENGTH+4.425
-    half=section_dimensions(x)['width']/2
-    return dict(common,x=x,half=half,width=4.45 if front else 4.95,
-                waist=2.85 if front else 3.35,height=SPLINE_HEIGHT,
-                length=2*half+2.,direction=1 if front else -1)
+def along_y(cs,x,z,y0,y1):
+    return cs.extrude(y1-y0).rotate((90,0,0)).translate((x,y1,z))
 
-def pin_profile(name,channel=True):
-    s=pin_spec(name)
-    if name=='Middle_tenon':
-        a,b,t=MID_HALF,MID_LOW,MID_THICK
-        if channel: return [(-a,b+a),(0,b),(a,b+a),(a,b+a+t),(0,b+t),(-a,b+a+t)]
-        # The tenon alone blunts its two acute upper tips; the slot keeps them.
-        k=MID_TIP
-        return [(-a,b+a),(0,b),(a,b+a),(a,b+a+t-k),(a-k,b+a+t-k),(0,b+t),(-a+k,b+a+t-k),(-a,b+a+t-k)]
-    w=s['width']/2;n=s['waist']/2;h=s['height']/2
-    return [(-w,-h),(w,-h),(n,0),(w,h),(-w,h),(-n,0)]
+def disc(r,teardrop=False):
+    pts=[(r*math.cos(a),r*math.sin(a)) for a in np.linspace(0,2*math.pi,96,endpoint=False)]
+    cs=md.CrossSection([pts])
+    if teardrop:  # covers print top down: the roof of a hole is its -Z side
+        cs=cs+md.CrossSection([[(-r/math.sqrt(2),-r/math.sqrt(2)),(r/math.sqrt(2),-r/math.sqrt(2)),(0,-r*math.sqrt(2))]])
+    return cs
 
-def make_pin(name):
-    s=pin_spec(name);extra=0 if name=='Middle_tenon' else 1
-    return prism_y(s['x'],-s['half']-extra,s['half']+extra,pin_profile(name,False))
+def joint_y(j):
+    w=section_params(j['x'])[0]/2
+    return dict(w=w,recess=w-RECESS_D,lip=w-RECESS_D-LIP_T,floor=w-RECESS_D-LIP_T-CHAMBER_D,far=-w+FAR_SKIN)
 
-def pin_cut(name):
-    s=pin_spec(name)
-    # One straight channel, uniform clearance; miter limit 3 keeps the
-    # 45-degree slot corners sharp (no flat bevel).
-    section=md.CrossSection([pin_profile(name)]).offset(TENON_CLEAR,md.JoinType.Miter,3.0)
-    return section.extrude(2*s['half']+4).rotate((90,0,0)).translate((s['x'],s['half']+2,0))
+def joint_cut(j):
+    y=joint_y(j);x,z=j['x'],j['z'];t=j['kind']=='chevron'
+    cut=along_y(joint_profile(j,TENON_GAP),x,z,y['far'],y['w']+1)
+    if t:  # the V band alone will not pass the bar upright: add a pointed entry
+        h=BAR_HALF+.1;w=SHAFT_HALF+.2+.0
+        w=KEY_T/2+.1
+        cut+=along_y(md.CrossSection([[(-w,-h),(0,-h-w),(w,-h),(w,h),(-w,h)]]),x,z,y['lip']-.01,y['w']+1)
+    cut+=along_y(disc(CHAMBER_R,t),x,z,y['floor'],y['lip'])
+    cut+=along_y(disc(RELIEF_R,t),x,z,y['lip']-.01,y['w']+1)
+    cut+=along_y(disc(RECESS_R,t),x,z,y['recess'],y['w']+1)
+    # Ridge groove in the recess floor, with the bumps left standing.
+    ring=disc(RIDGE_R+GROOVE_W/2)-disc(RIDGE_R-GROOVE_W/2)
+    wedge=[]
+    for mid in (j['lock'],j['lock']+180):
+        for s in (1,-1):
+            a0,a1=[math.radians(mid+s*d) for d in (BUMP_FROM,BUMP_TO)]
+            if s<0:a0,a1=a1,a0
+            wedge.append(md.CrossSection([[(0,0),(9*math.cos(a0),9*math.sin(a0)),(9*math.cos(a1),9*math.sin(a1))]]))
+    bump=wedge[0]
+    for k in wedge[1:]:bump=bump+k
+    ring=ring-bump
+    cut+=along_y(ring,x,z,y['recess']-GROOVE_D,y['recess']+.01)
+    # Push-out hole through the closed end (Hsinlung 11/11): key out, then a pin
+    # or anything round pushes the tenon back out of the open end. Smaller than
+    # the tenon section, so the tenon still cannot leave this way.
+    pc=disc(PUSH_HOLE_R,t).translate((0,PUSH_HOLE_Z if t else 0.))
+    cut+=along_y(pc,x,z,-y['w']-1,y['far']+.01)
+    return cut
+
+def joint_bosses(j,outer):
+    """Material for the slot and key where the wall is thin. Tray bosses run to the
+    floor and cover bosses to the roof with 45-degree undersides: no support."""
+    y=joint_y(j);x,z=j['x'],j['z'];out=[]
+    near=y['floor']-4.0;far=abs(y['far'])-4.0
+    if j['kind']=='hourglass':
+        x0,x1=PB_X+PB_LENGTH+PB_CLEAR,TAIL
+        for sign,yin in ((1,near),(-1,far)):
+            for k in (1,-1):  # k=-1 tray, k=1 cover
+                r=RECESS_R+.3;wy=y['w']+1
+                poly=[(yin,0),(wy,0),(wy,k*(r+wy-yin)),(yin,k*r)]
+                if k<0:poly=poly[::-1]
+                cs=md.CrossSection([[(p,q) for p,q in poly]])
+                m=cs.extrude(x1-x0).rotate((90,0,90)).translate((x0,0,0))
+                if sign<0:m=m.mirror((0,1,0))
+                out.append(m^outer)
+    else:
+        x0,x1=x-RECESS_R-.6,x+RECESS_R+.6
+        for yy in ((near,y['w']+1),(-y['w']-1,-far)):
+            out.append(box([x0,yy[0],z-RECESS_R*math.sqrt(2)-.4],[x1,yy[1],FACE+1])^outer)
+    return out
+
+def make_tenon(j):
+    y=joint_y(j)
+    return along_y(joint_profile(j),j['x'],j['z'],y['far']+END_PLAY,y['floor'])
+
+def make_key(j,angle=None,seat=0.,ridges=True):
+    """Key in place; angle is measured from the locked position."""
+    y=joint_y(j);angle=0. if angle is None else angle
+    r=lambda a,b:md.CrossSection.square((2*a,2*b),center=True)
+    bar1=y['lip']-AXIAL_GAP
+    knob0=y['recess']
+    def piece(a,b,y0,y1): return r(a,b).extrude(y1-y0).rotate((90,0,0)).translate((0,y1,0))
+    m=piece(BAR_HALF,KEY_T/2,bar1-BAR_T,bar1)+piece(SHAFT_HALF,KEY_T/2,bar1-.01,knob0+.01)+piece(KNOB_HALF,KEY_T/2,knob0,knob0+KNOB_T)
+    if ridges:
+        for s in (1,-1):
+            q=md.CrossSection([[(RIDGE_R-.1,-RIDGE_H),(RIDGE_R+.1,-RIDGE_H),(RIDGE_R+.25,.05),(RIDGE_R-.25,.05)]]).extrude(RIDGE_W).translate((0,knob0,-RIDGE_W/2))
+            m+=q if s>0 else q.mirror((1,0,0))
+    return m.rotate((0,-(j['lock']+angle),0)).translate((j['x'],seat,j['z']))
 
 def window_specs(mb):
     regular=[v for v in mb if v[0]!='U48']
@@ -310,11 +412,16 @@ def build():
     outer=tube_envelope(); cavity=tube_envelope(True)
     cavity=cavity^box([FRONT_CAVITY_START,-100,-100],[TAIL+3,100,100])
     # PB is directly surrounded by the shell, with 0.35 mm nominal assembly clearance.
-    # Plain circular 25 mm cane bore, symmetric in both halves.
-    cane=cx(FRONT-1,FRONT+CANE_INSERTION,0,AXIS,CANE_BORE_DIAMETER/2)
+    # Cane bore: neck at the mouth, cap pocket at the bottom.
+    xb=FRONT+CANE_INSERTION; xp=xb-CAP_POCKET_LEN
+    cane=cx(FRONT-1,xp+.01,0,AXIS,NECK_D/2)+cx(xp,xb,0,AXIS,CANE_BORE_DIAMETER/2)
     shell=outer-cavity-cane
-    low=shell^box([-100,-100,-100],[400,100,0])
-    up=shell^box([-100,-100,0],[400,100,100])
+    # Strap exit: one hole through the -Y wall at the cap, centred on the split.
+    shell=shell-md.Manifold.cylinder(30,STRAP_HOLE_R,circular_segments=64).rotate((90,0,0)).translate(((xp+xb)/2,0,AXIS))
+    # Split at the cane axis ahead of the bore bottom, at Z=0 behind it.
+    lowbox=box([-100,-100,-100],[400,100,0])+box([-100,-100,-1],[xb,100,AXIS])
+    low=shell^lowbox
+    up=shell-lowbox
 
     # Continuous long-edge ledges at PCB bottom Z=0; the underside runs back
     # into the wall at 45 degrees instead of overhanging flat.
@@ -326,11 +433,10 @@ def build():
         low+=cylinder(x,y,GRIP_BOTTOM+1,SEAT_RADIUS,-GRIP_BOTTOM-1)
         yy=sorted([y,math.copysign(25,y)])
         low+=box([x-.65,yy[0],GRIP_BOTTOM+1],[x+.65,yy[1],0])^outer
-        # Tray post carries a pin through the 1.2 mm PCB hole; the cover post
-        # stops 0.2 mm above the board and its socket takes the pin tip.
-        stop_z=PCB_TOP+BOARD_TOP_PLAY
-        low+=cylinder(x,y,-.05,PIN_RADIUS,PCB_TOP+PIN_ABOVE_BOARD+.05)
+        # Tray pad carries the board; the cover post ends in a cone at the hole.
+        stop_z=PCB_TOP+CONE_PLAY+CONE_GAP
         up+=cylinder(x,y,stop_z,BOSS_RADIUS,FACE-stop_z)
+        up+=md.Manifold.cylinder(2*CONE_GAP+.05,HOLE_RADIUS-CONE_GAP,HOLE_RADIUS+CONE_GAP+.05,circular_segments=64).translate((x,y,PCB_TOP+CONE_PLAY-CONE_GAP))  # .05 runs into the post so they fuse
         up+=box([x-.65,yy[0],stop_z],[x+.65,yy[1],FACE])^outer
         if x<FRONT_CAVITY_START+BOSS_RADIUS+1:
             # Front hole: the posts sit next to the wall behind the cane bore;
@@ -345,40 +451,49 @@ def build():
             web=web^outer
             low+=web^box([-100,-100,-100],[400,100,0])
             up+=web^box([-100,-100,stop_z],[400,100,100])
-    for x,y in HOLES:
-        up-=cylinder(x,y,PCB_TOP+BOARD_TOP_PLAY-.01,SOCKET_RADIUS,SOCKET_DEPTH+.01)
 
     # Two compact side stops retain the PB front end without a full cross-wall.
     for sign in [-1,1]:
-        stop=md.CrossSection([[(PB_X-4.,-20.5),(PB_X-PB_CLEAR,-20.5),(PB_X-PB_CLEAR,-18.25)]]).extrude(BANK_TOP-BOTTOM).translate((0,0,BOTTOM))
+        stop=md.CrossSection([[(PB_X-4.,-PB_WIDTH/2-1.25),(PB_X-PB_CLEAR,-PB_WIDTH/2-1.25),(PB_X-PB_CLEAR,-PB_WIDTH/2+1.)]]).extrude(BANK_TOP-BOTTOM).translate((0,0,BOTTOM))
         if sign>0:stop=stop.mirror((0,1,0))
         stop=stop^outer
         low+=stop^box([-100,-100,-100],[400,100,0])
         up+=stop^box([-100,-100,0],[400,100,100])
+    for j in JOINTS:
+        if j['name']=='Front':continue
+        for m in joint_bosses(j,outer):
+            if j['name']=='Rear' and m.bounding_box()[2]<-.01: low+=m
+            else: up+=m
     windows=window_specs(mb)
     assert abs(windows[-1]['b'][0]-U48_WINDOW_END)<.001 and windows[-1]['names']==['U48']
     for opening in windows:
         up-=box([*opening['a'],PCB_TOP+SOCKET_HEIGHT],[*opening['b'],FACE+2])
     sx,sy=switch_center()
-    up-=cylinder(sx,sy,11.6,SW1_ACCESS_RADIUS,FACE-11.6+2)
+    up-=cylinder(sx,sy,PCB_TOP+9.396,SW1_ACCESS_RADIUS,FACE-PCB_TOP-9.396+2)
     # Antenna recess, no external opening: flat face for the FPC at FPC_TOP,
     # two 45-degree sides meeting below, opening into the cane bore and the cavity.
     up-=md.CrossSection([[(0,FPC_TOP-5),(5,FPC_TOP),(-5,FPC_TOP)]]).extrude(24.8).rotate((90,0,90)).translate((-25,0,0))
     low=low^outer;up=up^outer
-    # Front/rear: hourglass across Z=0; the rear one spans the open tail behind
-    # the power bank. Middle: across the vertical cover seam, above the PCB.
-    for name in TENONS:
-        cut=pin_cut(name);low-=cut;up-=cut
+    # Charging window for the bank's fold-out plug, through the -Y tail wall.
+    xc=PB_X+PB_LENGTH/2+PLUG_X_OFFSET
+    zc=PB_Z+PLUG_Z_OFFSET
+    assert BOTTOM+WALL<zc-PLUG_WIN_H/2 and zc+PLUG_WIN_H/2<BANK_TOP-WALL
+    win=md.CrossSection([rounded_section(PLUG_WIN_LEN,PLUG_WIN_H,zc-PLUG_WIN_H/2,PLUG_WIN_R)])
+    win=win.extrude(BAT_W).rotate((90,0,0)).translate((xc,-PB_WIDTH/2+1,0))
+    up-=win;low-=win
+    for j in JOINTS:
+        c=joint_cut(j);low-=c;up-=c
     printed={'Tray':low,'Front_cover':up^box([-100,-100,-1],[SEAM,100,100]),
-             'Rear_cover':up^box([SEAM,-100,-1],[400,100,100]),
-             **{n:make_pin(n) for n in TENONS}}
+             'Rear_cover':up^box([SEAM,-100,-1],[400,100,100])}
+    for j in JOINTS:
+        printed[j['name']+'_tenon']=make_tenon(j);printed[j['name']+'_key']=make_key(j)
     printed={n:m.as_original().simplify(.00001) for n,m in printed.items()}
     # Regularize coincident boolean vertices before exchange-file round trips.
     # Removing the resulting zero-area triangles preserves the solid boundary.
     for name,m in printed.items():
         vertices,faces=arrays(m)
         mesh=trimesh.Trimesh(vertices,faces,process=False)
-        mesh.merge_vertices(digits_vertex=7)
+        mesh.merge_vertices(digits_vertex=5)
         mesh.update_faces(mesh.nondegenerate_faces());mesh.update_faces(mesh.unique_faces())
         mesh.remove_unreferenced_vertices()
         assert mesh.is_watertight and mesh.is_winding_consistent,name
@@ -386,12 +501,11 @@ def build():
         assert repaired.status()==md.Error.NoError and abs(repaired.volume()-m.volume())<.00001
         printed[name]=repaired
 
-    pin_dimensions={n:pin_spec(n) for n in TENONS}
     dims=dict(axis_z=AXIS,split_z=0,cover_seam_x=SEAM,slope_x=[SLOPE_START,SEAM],
               slope_z=[FACE,GRIP_TOP],body_length=TAIL-FRONT,
               grip_section=[GRIP_W,GRIP_TOP-GRIP_BOTTOM],tail_section=[BAT_W,BANK_TOP-BOTTOM],
               sections={n:section_dimensions(x) for n,x in [('array',34),('grip',90),('power_bank',175)]},
-              pb_body_x=[PB_X,PB_X+PB_LENGTH],pins=pin_dimensions,windows=windows,
+              pb_body_x=[PB_X,PB_X+PB_LENGTH],bank_wall=BANK_WALL,windows=windows,
               switch_center=switch_center().tolist(),switch_diameter=2*SW1_ACCESS_RADIUS)
     return printed,refs,visual,dims
 
@@ -399,7 +513,7 @@ def build():
 def write3mf(path,objects,transforms=None):
     ns='http://schemas.microsoft.com/3dmanufacturing/core/2015/02'; q='{'+ns+'}'; ET.register_namespace('',ns)
     root=ET.Element(q+'model',unit='millimeter',**{'xml:lang':'en-US'})
-    ET.SubElement(root,q+'metadata',name='Title').text='PCB1_2 handle / tray, front cover, rear cover / three tenons'
+    ET.SubElement(root,q+'metadata',name='Title').text='PCB1_2 handle / tray, covers, tenons, keys'
     resources=ET.SubElement(root,q+'resources'); build=ET.SubElement(root,q+'build')
     config=ET.Element('config')
     if transforms:
@@ -439,13 +553,14 @@ def write3mf(path,objects,transforms=None):
         z.writestr('3D/3dmodel.model',ET.tostring(root,encoding='utf-8',xml_declaration=True))
 
 # Specified bed faces: tray floor down; both covers top face down (half turn
-# about the long axis, no tilt); front/rear tenons as built (broad flat end
-# down); middle chevron tenon stands on its end, so its constant profile is
-# the bed footprint. Rows: tray / two covers / three tenons.
+# about the long axis, no tilt). Rows: tray / two covers.
+# Tenons lie on a flat side; the middle one stands on its end face.
+FLAT_MID=np.array([[0.,0,1],[0,1,0],[-1,0,0]])
 PRINT_ROTATION={'Tray':np.eye(3),'Front_cover':np.diag([1.,-1,-1]),'Rear_cover':np.diag([1.,-1,-1]),
-                'Front_tenon':np.eye(3),'Rear_tenon':np.eye(3),'Middle_tenon':np.array([[1.,0,0],[0,0,-1],[0,1,0]])}
-PRINT_ROWS=[['Tray'],['Front_cover','Rear_cover'],TENONS]
-COLOR={'Tray':0,'Front_cover':1,'Rear_cover':1,**{n:2 for n in TENONS}}
+                'Front_tenon':np.eye(3),'Rear_tenon':np.eye(3),'Middle_tenon':FLAT_MID,
+                'Front_key':np.eye(3),'Rear_key':np.eye(3),'Middle_key':np.eye(3)}
+PRINT_ROWS=[['Tray'],['Front_cover','Rear_cover'],['Front_tenon','Middle_tenon','Rear_tenon','Front_key','Middle_key','Rear_key']]
+COLOR={'Tray':0,'Front_cover':1,'Rear_cover':1,'Front_tenon':2,'Middle_tenon':2,'Rear_tenon':2,'Front_key':3,'Middle_key':3,'Rear_key':3}
 
 def main():
     parts,refs,visual,dims=build(); report={'dimensions_mm':dims,'print_parts':{},'collisions_mm3':[]}
@@ -468,7 +583,7 @@ def main():
     for name,m in parts.items():
         v,f=arrays(m);asmobjs.append((name,v,f,COLOR[name]))
     for n,(v,f) in visual.items():
-        c=4 if n in ['Board','ESP_PCB'] else 6 if n=='PB503' else 5
+        c=4 if n in ['Board','ESP_PCB'] else 6 if n=='PowerBank' else 5
         asmobjs.append((n,v,f,c))
     # All shell / hardware checks use conservative solids, not rendered images.
     for pn,p in parts.items():
@@ -482,11 +597,8 @@ def main():
     report['plate_max_mm']=np.vstack([x[1] for x in printobjs]).max(0).round(3).tolist()
     assert report['plate_max_mm'][0]<330 and report['plate_max_mm'][1]<320
     # Nominal contacts are zero-volume boundaries.
-    report['intentional_interfaces']=['PCB bottom on ledges/pads Z=0','tray pin through PCB hole into cover-post socket; cover pad 0.20 above board',
-        'front/rear hourglass tenons across the tray/cover split; rear tenon blocks open tail',
-        'middle tenon across the front/rear cover seam, flat top and 45-degree notch']
-    report['nominal_clearances_mm']={'pcb_side':BOARD_SIDE_CLEAR,'module_window':WINDOW_CLEAR,'bank':PB_CLEAR,'tenon_per_face':TENON_CLEAR,'pcb_top_play':BOARD_TOP_PLAY,'pcb_pin_in_hole_diametral':2*(HOLE_RADIUS-PIN_RADIUS),
-        'pin_in_socket_diametral':2*(SOCKET_RADIUS-PIN_RADIUS),'pin_tip_to_socket_bottom':BOARD_TOP_PLAY+SOCKET_DEPTH-PIN_ABOVE_BOARD}
+    report['intentional_interfaces']=['PCB bottom on ledges/pads Z=0','cover-post cone on the PCB hole mouth; post end 0.40 above board, cone 0.10 above the mouth']
+    report['nominal_clearances_mm']={'pcb_side':BOARD_SIDE_CLEAR,'module_window':WINDOW_CLEAR,'bank':PB_CLEAR,'post_end_above_board':CONE_GAP+CONE_PLAY,'cone_above_hole_mouth':CONE_PLAY}
     report['source_sha256']={str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in [ROOT/'.pcba-workflow/pcb1_2-review-20261018/PCB1_2_review.step',H/'references/Braille_Module_Reference.pdf',H/'references/PCB1_2_module_socket_measurements.json',EVIDENCE]}
     (M/'verification.json').write_text(json.dumps(report,indent=2),encoding='utf8')
     assert not report['collisions_mm3'],'Unwanted hardware/shell interference; see models/verification.json'

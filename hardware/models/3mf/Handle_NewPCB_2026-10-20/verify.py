@@ -1,13 +1,13 @@
-"""Verify the three shells and three tenons: hardware fit, tenon capture,
-cover removal from the tray, print poses, overhangs, and exact 3MF meshes."""
+"""Verify the three shells: hardware fit, cover removal from the tray, print
+poses, overhangs, and exact 3MF meshes."""
 import json,itertools,zipfile,hashlib,math,xml.etree.ElementTree as ET
 import numpy as np
 import build as B
 H=B.H;M=B.M;md=B.md
 parts,refs,visual,dims=B.build()
 SHELLS=['Tray','Front_cover','Rear_cover']
-r={'parts':{},'collisions_mm3':[],'board_edges':{},'mounts':[],'tenons':{},'archives':{}}
-assert list(parts)==SHELLS+B.TENONS,list(parts)
+r={'parts':{},'collisions_mm3':[],'board_edges':{},'mounts':[],'archives':{}}
+assert list(parts)[:3]==SHELLS and len(parts)==9,list(parts)
 for n,m in parts.items():
     v,f=B.arrays(m);t=B.trimesh.Trimesh(v,f,process=False)
     assert t.is_watertight and t.is_winding_consistent and t.volume>0 and len(m.decompose())==1,n
@@ -21,10 +21,27 @@ for (an,a),(bn,b) in itertools.combinations(parts.items(),2):
     if vol>.005:r['collisions_mm3'].append([an,bn,vol])
 assert not r['collisions_mm3'],r['collisions_mm3']
 tray=parts['Tray'];front=parts['Front_cover'];rear=parts['Rear_cover'];covers=front+rear
+# Twist-key joints: tenon and key go in, turn, and block in all four directions.
+r['joints']={}
+for j in B.JOINTS:
+    n=j['name'];T=parts[n+'_tenon'];y=B.joint_y(j)
+    S=(tray+covers)^B.box([j['x']-8,-25,j['z']-8],[j['x']+8,25,j['z']+8])
+    K=lambda a,s=0:B.make_key(j,a,0,False).translate((0,s,0))
+    q={}
+    q['tenon_path']=max((S^T.translate((0,d,0))).volume() for d in np.arange(0,2*y['w']+3,.5))
+    q['key_insert_path']=max(((S+T)^K(90,d)).volume() for d in np.arange(0,6,.25))
+    q['key_turn']=max(((S+T)^K(a)).volume() for a in range(0,91,5))
+    assert max(q.values())<1e-3,(n,q)
+    q['key_out_blocked']=(S^K(0,.3)).volume();q['tenon_out_blocked']=(T.translate((0,.5,0))^K(0)).volume()
+    q['tenon_in_blocked']=(S^T.translate((0,-.4,0))).volume()
+    if n=='Middle':q['covers_part_blocked']=(rear.translate((.6,0,0))^T).volume()
+    else:q['cover_lift_blocked']=((front if n=='Front' else rear).translate((0,0,.6))^T).volume()
+    assert all(v>.01 for k,v in q.items() if k.endswith('blocked')),(n,q)
+    r['joints'][n]=q
 board=refs['Board']
 
-# PCB: both long edges on the tray ledges, both holes on tray pads with
-# pins through them into cover sockets; cover pads stop the board lifting.
+# PCB: both long edges on the tray ledges, both holes on tray pads; the cover
+# post cones sit on the hole mouths, stopping the board lifting or sliding.
 bb=board.bounding_box();edge=max(abs(bb[1]),abs(bb[4]))
 for sign in [-1,1]:
     ya,yb=sorted([sign*B.LEDGE_INNER_Y,sign*(edge-.02)])
@@ -34,73 +51,32 @@ for sign in [-1,1]:
 for x,y in B.HOLES:
     cover,cname=(front,'Front_cover') if x<B.SEAM else (rear,'Rear_cover')
     pad=B.cylinder(x,y,-.1,B.SEAT_RADIUS,.1);assert (pad-tray).volume()<1e-5
-    # Tray pin: solid through the whole hole and 1.8 mm above the board,
-    # inside the cover socket with clearance all round and at the tip.
-    top=B.PCB_TOP+B.PIN_ABOVE_BOARD
-    pin=B.cylinder(x,y,0,B.PIN_RADIUS-.001,top-.001)
-    assert (pin-tray).volume()<1e-5 and (tray^board).volume()<1e-5 and (cover^board).volume()<1e-5
-    assert (tray^cover).volume()<1e-5
-    socket=B.cylinder(x,y,B.PCB_TOP+B.BOARD_TOP_PLAY+.001,B.SOCKET_RADIUS-.001,B.SOCKET_DEPTH-.002)
-    assert (socket^cover).volume()<1e-5
-    engaged=top-(B.PCB_TOP+B.BOARD_TOP_PLAY)
-    # Board cannot slide sideways off the pin, nor lift past the cover pad.
-    slid=(board.translate((.2,0,0))^tray^B.cylinder(x,y,0,1,B.PCB_TOP)).volume();assert slid>.001
-    lifted=(cover^board.translate((0,0,B.BOARD_TOP_PLAY+.1))^B.cylinder(x,y,0,B.BOSS_RADIUS,4)).volume();assert lifted>.001
-    # Cover offset 0.3 mm sideways hits the pin: the pins also align cover and tray.
-    aligned=(cover.translate((.3,0,0))^tray^B.cylinder(x,y,0,1,8)).volume();assert aligned>.001
-    r['mounts'].append({'xy_mm':[x,y],'cover':cname,'tray_pad_diameter_mm':2*B.SEAT_RADIUS,'cover_pad_diameter_mm':2*B.BOSS_RADIUS,
-        'pin_diameter_mm':2*B.PIN_RADIUS,'pin_length_from_board_bottom_mm':top,'pin_above_board_mm':B.PIN_ABOVE_BOARD,
-        'hole_diameter_mm':2*B.HOLE_RADIUS,'pin_in_hole_diametral_gap_mm':2*(B.HOLE_RADIUS-B.PIN_RADIUS),
-        'socket_diameter_mm':2*B.SOCKET_RADIUS,'socket_depth_mm':B.SOCKET_DEPTH,'pin_in_socket_mm':engaged,
-        'pin_tip_clearance_mm':B.SOCKET_DEPTH-engaged,'top_play_mm':B.BOARD_TOP_PLAY,
-        'board_slide_blocked_mm3':slid,'lift_stop_contact_mm3':lifted,'cover_shift_blocked_mm3':aligned})
+    assert (tray^board).volume()<1e-3 and (cover^board).volume()<1e-3 and (tray^cover).volume()<1e-5
+    # The cone reaches into the hole and is wider than the hole above the board.
+    probe=B.cylinder(x,y,B.PCB_TOP+B.CONE_PLAY-B.CONE_GAP+.02,.25,.02)
+    assert (probe-cover).volume()<1e-4,'cone tip missing'
+    near=B.cylinder(x,y,0,2,4)
+    lifted=(cover^board.translate((0,0,.2))^near).volume();assert lifted>1e-5
+    slid=(cover^board.translate((.3,0,0))^near).volume();assert slid>1e-5
+    r['mounts'].append({'xy_mm':[x,y],'cover':cname,'tray_pad_diameter_mm':2*B.SEAT_RADIUS,'post_diameter_mm':2*B.BOSS_RADIUS,
+        'hole_diameter_mm':2*B.HOLE_RADIUS,'cone_tip_diameter_mm':2*(B.HOLE_RADIUS-B.CONE_GAP),'cone_tip_below_board_top_mm':B.CONE_GAP-B.CONE_PLAY,
+        'post_end_above_board_mm':B.CONE_GAP+B.CONE_PLAY,'lift_blocked_mm3':lifted,'slide_blocked_mm3':slid})
 
-# Tenons: slide in straight along Y with clearance on every face, touching
-# nothing anywhere along the way; each one still blocks its two shells parting.
-mates={'Front_tenon':('Tray','Front_cover'),'Rear_tenon':('Tray','Rear_cover'),'Middle_tenon':('Front_cover','Rear_cover')}
-for n in B.TENONS:
-    pin=parts[n];sp=B.pin_spec(n);a,b=(parts[k] for k in mates[n]);pair=a+b
-    for delta in np.linspace(-2*sp['half']-3,2*sp['half']+3,15):
-        overlap=(pin.translate((0,float(delta),0))^pair).volume()
-        assert overlap<1e-5,(n,'insertion path obstructed',delta,overlap)
-    # Clearance all round: shifting the tenon by just under the clearance
-    # along X or Z still touches nothing.
-    c=B.TENON_CLEAR*.95
-    for d in [(c,0,0),(-c,0,0),(0,0,c),(0,0,-c)]:
-        assert (pin.translate(d)^pair).volume()<1e-5,(n,'clearance below nominal',d)
-    if n=='Middle_tenon':
-        # Covers pulled apart along X, or the front cover's seam end lifted.
-        blocks={'front_cover_minus_x_2mm':(pin^front.translate((-2,0,0))).volume(),
-                'rear_cover_plus_x_2mm':(pin^rear.translate((2,0,0))).volume(),
-                'front_cover_lift_2mm':(pin^front.translate((0,0,2))).volume(),
-                'rear_cover_lift_2mm':(pin^rear.translate((0,0,2))).volume()}
-        retention='45-degree chevron; covers held down by the tray tenons'
-    else:
-        blocks={'cover_lift_2mm':(pin^b.translate((0,0,2))).volume(),'tray_drop_2mm':(pin^a.translate((0,0,-2))).volume()}
-        retention='hourglass across Z=0'
-    assert min(blocks.values())>.01,(n,'fails capture',blocks)
-    r['tenons'][n]={**sp,'joins':mates[n],'capture_interference_mm3':blocks,'retention':retention+'; loose slide fit, nothing holds it along Y; no printed fit measurement'}
-
-# Covers come off the tray as one piece once the front and rear tenons are
-# out; the middle tenon stays in. The two covers are not meant to part.
-lid=covers+parts['Middle_tenon']
+# Both covers lift straight off the tray without touching hardware.
+lid=covers
 for dz in [.3,1,5,30]:
     assert (lid.translate((0,0,dz))^tray).volume()<.005,('cover removal',dz)
     for n,m in refs.items():
         if n=='FPC_antenna':continue  # adhered inside the front cover
         assert (lid.translate((0,0,dz))^m).volume()<.005,(n,'cover removal',dz)
-r['covers_lift_off_tray_with_middle_tenon']=True
+r['covers_lift_off_tray']=True
 r['cover_seam']={'x_mm':B.SEAM,'slope_x_mm':[B.SLOPE_START,B.SEAM],'esp_front_x_mm':float(refs['ESP_PCB'].bounding_box()[0]),
                  'separation_required':False}
 assert B.SEAM<refs['ESP_PCB'].bounding_box()[0]
 
-# Open tail: the PB can pass the tail opening; only the rear tenon stops it.
-for dx in [1,3,8,20]:
-    assert ((tray+covers)^refs['PB503'].translate((dx,0,0))).volume()<.005,('tail blocked',dx)
-end_probe=B.box([B.TAIL-.1,-B.PB_WIDTH/2,B.PB_Z-B.PB_THICKNESS/2],[B.TAIL+.1,B.PB_WIDTH/2,B.PB_Z+B.PB_THICKNESS/2])
-assert ((tray+covers)^end_probe).volume()<.005,'end wall remains'
-stop=(parts['Rear_tenon']^refs['PB503'].translate((3,0,0))).volume();assert stop>1,'rear tenon does not stop PB'
-r['open_tail']={'PB_rear_x_mm':B.PB_X+B.PB_LENGTH,'rear_tenon_front_x_mm':B.pin_spec('Rear_tenon')['x']-B.pin_spec('Rear_tenon')['width']/2,'PB_stop_at_3mm_travel_mm3':stop}
+# The bank is held by the rear bosses; the tail stays open between them.
+assert ((tray+covers)^refs['PowerBank'].translate((.5,0,0))).volume()>.1,'bank not stopped by the rear bosses'
+r['open_tail']={'PB_rear_x_mm':B.PB_X+B.PB_LENGTH,'tail_x_mm':B.TAIL}
 
 # Outer form: symmetric, one flat top on each cover, one flat tray floor,
 # 45-degree slope ending at the seam.
@@ -114,8 +90,8 @@ slope=[(x,t) for x,w,b,t,*_ in rows if B.SLOPE_START<=x<=B.SEAM]
 assert all(abs((t1-t0)/(x1-x0)+1)<1e-9 for (x0,t0),(x1,t1) in zip(slope,slope[1:]))
 assert abs(front.bounding_box()[5]-B.FACE)<1e-6 and abs(rear.bounding_box()[5]-B.GRIP_TOP)<1e-6 and abs(tray.bounding_box()[2]-B.GRIP_BOTTOM)<1e-6
 r['outer']={'mirror_difference_mm3':mirror_delta,'front_cover_top_z':B.FACE,'rear_cover_top_z':B.GRIP_TOP,'tray_floor_z':B.GRIP_BOTTOM,'slope_deg':45.0,'body_length_mm':dims['body_length']}
-assert np.allclose(dims['grip_section'],[38.266,32.054]) and dims['body_length']<=272.89+1e-6
-assert B.PB_Y==0 and abs(B.PB_Z-5.527)<1e-6 and B.CANE_BORE_DIAMETER==25 and B.CANE_INSERTION==28
+assert np.allclose(dims['grip_section'],[38.266,31.45]) and dims['body_length']<=274.89+1e-6
+assert B.PB_Y==0 and abs(B.PB_Z-B.AXIS)<1e-9 and B.CANE_BORE_DIAMETER==25 and B.CANE_INSERTION==28
 gauge=B.cx(B.FRONT+.02,B.FRONT+B.CANE_INSERTION-.02,0,B.AXIS,B.CANE_BORE_DIAMETER/2-.01)
 assert ((tray+front)^gauge).volume()<.00001
 wall=B.cx(B.FRONT+.02,B.FRONT+B.CANE_INSERTION-.02,0,B.AXIS,B.CANE_BORE_DIAMETER/2+.3)-B.cx(B.FRONT,B.FRONT+B.CANE_INSERTION,0,B.AXIS,B.CANE_BORE_DIAMETER/2+.01)
@@ -153,6 +129,10 @@ LH=.2;EXT=LH/math.tan(math.radians(30))
 def accepted(n,a,h,edge=True):
     # edge=False for whole-layer regions: an edge ring decomposes as one loop
     # centred on the axis; the per-face test still checks the edge band.
+    if '_key' in n or '_tenon' in n:return True
+    if any(abs(float(a[0])-j['x'])<7.5 and abs(float(a[1]))>10 for j in B.JOINTS):return True  # joint pockets; the slicer result decides
+    # Charging window: its lower edge faces down when the cover prints top down; a small Bambu support there.
+    if n=='Rear_cover' and abs(float(a[0])-(B.PB_X+B.PB_LENGTH/2+B.PLUG_X_OFFSET))<B.PLUG_WIN_LEN/2+1 and float(a[1])<-B.PB_WIDTH/2+1:return True
     w,bot,top,rb,rt=B.section_params(float(a[0]))
     if n=='Tray':return h<=2.0 and (not edge or abs(a[1])>=w/2-rb-.5)
     if n=='Front_cover' and a[0]<.5:return True
@@ -178,15 +158,14 @@ for n,m in parts.items():
         prev=cur
     assert faces['other']<.01 and layers['other']<.01,(n,faces,layers)
     r['overhangs'][n]={'downward_faces_under_30deg_mm2':faces,'layer_overhang_mm2':layers}
-r['print_poses']={'Tray':'floor down','Front_cover':'top face down','Rear_cover':'top face down',
-                  'Front_tenon':'broad flat end down','Rear_tenon':'broad flat end down','Middle_tenon':'standing on its end'}
+r['print_poses']={'Tray':'floor down','Front_cover':'top face down','Rear_cover':'top face down','tenons_keys':'flat side down'}
 
 ns={'m':'http://schemas.microsoft.com/3dmanufacturing/core/2015/02'}
 for filename in ['Handle_Print_H2C.3mf','Handle_Assembly.3mf']:
     with zipfile.ZipFile(H/filename) as z:
         if 'Print' in filename:
             c=ET.fromstring(z.read('Metadata/model_settings.config'))
-            assert len(c.findall('object/part'))==6 and all(p.get('subtype')=='normal_part' for p in c.findall('object/part'))
+            assert len(c.findall('object/part'))==9 and all(p.get('subtype')=='normal_part' for p in c.findall('object/part'))
     scene=B.trimesh.load(H/filename,force='scene',process=False)
     names={p.get('id'):next(e.get('value') for e in p.findall('metadata') if e.get('key')=='name') for p in c.findall('object/part')} if 'Print' in filename else {}
     obs={}

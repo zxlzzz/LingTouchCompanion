@@ -105,6 +105,8 @@ def audit():
         # underside of the lower cane-mouth top (including its rise to the module face).
         x,y,_=to_assembly(name,mid);h=mid[2]
         w,bot,top,rb,rt=B.section_params(float(x))
+        if '_key' in name or '_tenon' in name:return 'NOT accepted'
+        if any(abs(x-j['x'])<7.5 and abs(y)>10 for j in B.JOINTS):return 'joint pocket'
         if name=='Tray' and h<=2.2 and abs(y)>=w/2-rb-1:return 'accepted: tray bottom-edge ring'
         if name=='Front_cover' and x<.5:return 'accepted: under cane-mouth top'
         if name in ['Front_cover','Rear_cover'] and h<=1.2 and abs(y)>=w/2-rt-1:return 'accepted: cover top-edge ring'
@@ -129,7 +131,7 @@ def audit():
     assert abs(sum(v['support_g'] for v in result['parts'].values())-support)<.001
     fig,axes=plt.subplots(len(names),1,figsize=(14,3.2*len(names)),dpi=150)
     for ax,name in zip(axes,names):
-        bbox=boxes[name];horizontal=1 if name in B.TENONS else 0
+        bbox=boxes[name];horizontal=0
         for segments,color,lw in [(object_segments,'#8c9da4',.18),(support_segments,'#e77f16',.45)]:
             a=np.array([v for v in segments if owner(np.mean(v,axis=0))==name])
             if len(a):ax.add_collection(LineCollection(a[:,:,[horizontal,2]],colors=color,linewidths=lw,rasterized=True))

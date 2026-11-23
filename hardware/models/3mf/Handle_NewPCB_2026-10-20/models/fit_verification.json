@@ -2,27 +2,39 @@
   "parts": {
     "Tray": {
       "connected_watertight": true,
-      "volume_mm3": 37811.94212721546
+      "volume_mm3": 31279.385550571165
     },
     "Front_cover": {
       "connected_watertight": true,
-      "volume_mm3": 28362.550935315732
+      "volume_mm3": 28620.65694816726
     },
     "Rear_cover": {
       "connected_watertight": true,
-      "volume_mm3": 32701.389375349885
+      "volume_mm3": 24139.02772782301
     },
     "Front_tenon": {
       "connected_watertight": true,
-      "volume_mm3": 1000.7028806084901
+      "volume_mm3": 748.2143804618877
     },
-    "Rear_tenon": {
+    "Front_key": {
       "connected_watertight": true,
-      "volume_mm3": 1336.2999995201849
+      "volume_mm3": 48.61849999931705
     },
     "Middle_tenon": {
       "connected_watertight": true,
-      "volume_mm3": 1524.5174400456171
+      "volume_mm3": 869.847999999999
+    },
+    "Middle_key": {
+      "connected_watertight": true,
+      "volume_mm3": 48.618499999317
+    },
+    "Rear_tenon": {
+      "connected_watertight": true,
+      "volume_mm3": 823.9874996636063
+    },
+    "Rear_key": {
+      "connected_watertight": true,
+      "volume_mm3": 48.61849999931696
     }
   },
   "collisions_mm3": [],
@@ -44,20 +56,13 @@
       ],
       "cover": "Front_cover",
       "tray_pad_diameter_mm": 2.2,
-      "cover_pad_diameter_mm": 2.2,
-      "pin_diameter_mm": 1.0,
-      "pin_length_from_board_bottom_mm": 4.0040000000000004,
-      "pin_above_board_mm": 1.8,
+      "post_diameter_mm": 2.2,
       "hole_diameter_mm": 1.2,
-      "pin_in_hole_diametral_gap_mm": 0.19999999999999996,
-      "socket_diameter_mm": 1.3,
-      "socket_depth_mm": 1.8,
-      "pin_in_socket_mm": 1.6,
-      "pin_tip_clearance_mm": 0.19999999999999996,
-      "top_play_mm": 0.2,
-      "board_slide_blocked_mm3": 0.1637333823736684,
-      "lift_stop_contact_mm3": 0.247349458292766,
-      "cover_shift_blocked_mm3": 0.1849819259740881
+      "cone_tip_diameter_mm": 0.6,
+      "cone_tip_below_board_top_mm": 0.19999999999999998,
+      "post_end_above_board_mm": 0.4,
+      "lift_blocked_mm3": 0.019805575563719934,
+      "slide_blocked_mm3": 0.012811046441406885
     },
     {
       "xy_mm": [
@@ -66,110 +71,69 @@
       ],
       "cover": "Rear_cover",
       "tray_pad_diameter_mm": 2.2,
-      "cover_pad_diameter_mm": 2.2,
-      "pin_diameter_mm": 1.0,
-      "pin_length_from_board_bottom_mm": 4.0040000000000004,
-      "pin_above_board_mm": 1.8,
+      "post_diameter_mm": 2.2,
       "hole_diameter_mm": 1.2,
-      "pin_in_hole_diametral_gap_mm": 0.19999999999999996,
-      "socket_diameter_mm": 1.3,
-      "socket_depth_mm": 1.8,
-      "pin_in_socket_mm": 1.6,
-      "pin_tip_clearance_mm": 0.19999999999999996,
-      "top_play_mm": 0.2,
-      "board_slide_blocked_mm3": 0.16373338237365329,
-      "lift_stop_contact_mm3": 0.24734945827929375,
-      "cover_shift_blocked_mm3": 0.18498192597411017
+      "cone_tip_diameter_mm": 0.6,
+      "cone_tip_below_board_top_mm": 0.19999999999999998,
+      "post_end_above_board_mm": 0.4,
+      "lift_blocked_mm3": 0.019805575563719566,
+      "slide_blocked_mm3": 0.012811046441408444
     }
   ],
-  "tenons": {
-    "Front_tenon": {
-      "clearance_per_face": 0.2,
-      "x": -4.175,
-      "half": 18.58322663438411,
-      "width": 4.45,
-      "waist": 2.85,
-      "height": 7.0,
-      "length": 39.16645326876822,
-      "direction": 1,
-      "joins": [
-        "Tray",
-        "Front_cover"
-      ],
-      "capture_interference_mm3": {
-        "cover_lift_2mm": 28.143755504765014,
-        "tray_drop_2mm": 27.93415924760913
-      },
-      "retention": "hourglass across Z=0; loose slide fit, nothing holds it along Y; no printed fit measurement"
-    },
-    "Rear_tenon": {
-      "clearance_per_face": 0.2,
-      "x": 232.815,
-      "half": 22.0,
-      "width": 4.95,
-      "waist": 3.35,
-      "height": 7.0,
-      "length": 46.0,
-      "direction": -1,
-      "joins": [
-        "Tray",
-        "Rear_cover"
-      ],
-      "capture_interference_mm3": {
-        "cover_lift_2mm": 3.6285817932632214,
-        "tray_drop_2mm": 3.628581793263299
-      },
-      "retention": "hourglass across Z=0; loose slide fit, nothing holds it along Y; no printed fit measurement"
-    },
-    "Middle_tenon": {
-      "clearance_per_face": 0.2,
-      "x": 61.51599999999999,
-      "half": 19.133,
-      "width": 8.0,
-      "seam_bottom": 5.0,
-      "vertical_thickness": 5.0,
-      "end_top": 14.0,
-      "length": 38.266,
-      "direction": 1,
-      "joins": [
-        "Front_cover",
-        "Rear_cover"
-      ],
-      "capture_interference_mm3": {
-        "front_cover_minus_x_2mm": 15.677208905125509,
-        "rear_cover_plus_x_2mm": 16.10070742772206,
-        "front_cover_lift_2mm": 30.295357050616502,
-        "rear_cover_lift_2mm": 32.96941472765184
-      },
-      "retention": "45-degree chevron; covers held down by the tray tenons; loose slide fit, nothing holds it along Y; no printed fit measurement"
-    }
-  },
   "archives": {
     "Handle_Print_H2C.3mf": "mesh triangles and pose readback passed; native coordinate tolerance 0.00005 mm",
     "Handle_Assembly.3mf": "mesh triangles and pose readback passed; native coordinate tolerance 0.00005 mm"
   },
-  "covers_lift_off_tray_with_middle_tenon": true,
+  "joints": {
+    "Front": {
+      "tenon_path": 0.0,
+      "key_insert_path": 0.0,
+      "key_turn": 1.2911763672129872e-15,
+      "key_out_blocked": 1.1665530096616783,
+      "tenon_out_blocked": 1.8745714259147668,
+      "tenon_in_blocked": 1.4499842992972352,
+      "cover_lift_blocked": 5.870641391700906
+    },
+    "Middle": {
+      "tenon_path": 0.0,
+      "key_insert_path": 0.0,
+      "key_turn": 7.305354238207329e-16,
+      "key_out_blocked": 1.1923388677165074,
+      "tenon_out_blocked": 0.8100000013411042,
+      "tenon_in_blocked": 1.7721299584679344,
+      "covers_part_blocked": 10.240060997925697
+    },
+    "Rear": {
+      "tenon_path": 0.0,
+      "key_insert_path": 4.163336342344337e-17,
+      "key_turn": 4.414871246360974e-16,
+      "key_out_blocked": 1.1665530096617054,
+      "tenon_out_blocked": 1.8745714259147608,
+      "tenon_in_blocked": 1.4499842992971765,
+      "cover_lift_blocked": 1.5436226076557233
+    }
+  },
+  "covers_lift_off_tray": true,
   "cover_seam": {
-    "x_mm": 61.51599999999999,
+    "x_mm": 61.516,
     "slope_x_mm": [
       56.565999999999995,
-      61.51599999999999
+      61.516
     ],
     "esp_front_x_mm": 72.42999991999999,
     "separation_required": false
   },
   "open_tail": {
     "PB_rear_x_mm": 228.39,
-    "rear_tenon_front_x_mm": 230.34,
-    "PB_stop_at_3mm_travel_mm3": 175.17499979920507
+    "tail_x_mm": 238.89
   },
   "outer": {
-    "mirror_difference_mm3": 0.0001989462987098795,
-    "front_cover_top_z": 26.504,
-    "rear_cover_top_z": 21.554000000000002,
+    "mirror_difference_mm3": 0.00024249006805798605,
+    "front_cover_top_z": 25.900000000000002,
+    "rear_cover_top_z": 20.95,
     "tray_floor_z": -10.5,
     "slope_deg": 45.0,
-    "body_length_mm": 272.89
+    "body_length_mm": 274.89
   },
   "cane_bore": "full 25 mm circle in tray and front cover, 28 mm deep",
   "top_face_bounded_openings": 5,
@@ -242,37 +206,67 @@
   "overhangs": {
     "Tray": {
       "downward_faces_under_30deg_mm2": {
-        "accepted": 2115.6303804415725,
+        "accepted": 2609.4356718063427,
         "other": 0.0
       },
       "layer_overhang_mm2": {
-        "accepted": 642.0100371149721,
+        "accepted": 814.1488703674581,
         "other": 0.0
       }
     },
     "Front_cover": {
       "downward_faces_under_30deg_mm2": {
-        "accepted": 976.4424099445567,
+        "accepted": 1047.306923746154,
         "other": 0.0
       },
       "layer_overhang_mm2": {
-        "accepted": 599.9758173304571,
+        "accepted": 603.0145625398542,
         "other": 0.0
       }
     },
     "Rear_cover": {
       "downward_faces_under_30deg_mm2": {
-        "accepted": 604.3531200133596,
+        "accepted": 1067.3355440641783,
         "other": 0.0
       },
       "layer_overhang_mm2": {
-        "accepted": 124.98388883730323,
+        "accepted": 281.7787925647676,
         "other": 0.0
       }
     },
     "Front_tenon": {
       "downward_faces_under_30deg_mm2": {
         "accepted": 0.0,
+        "other": 0.0
+      },
+      "layer_overhang_mm2": {
+        "accepted": 0.0,
+        "other": 0.0
+      }
+    },
+    "Front_key": {
+      "downward_faces_under_30deg_mm2": {
+        "accepted": 0.1624999993170304,
+        "other": 0.0
+      },
+      "layer_overhang_mm2": {
+        "accepted": 0.0,
+        "other": 0.0
+      }
+    },
+    "Middle_tenon": {
+      "downward_faces_under_30deg_mm2": {
+        "accepted": 0.0,
+        "other": 0.0
+      },
+      "layer_overhang_mm2": {
+        "accepted": 0.0,
+        "other": 0.0
+      }
+    },
+    "Middle_key": {
+      "downward_faces_under_30deg_mm2": {
+        "accepted": 0.16249999931702952,
         "other": 0.0
       },
       "layer_overhang_mm2": {
@@ -290,9 +284,9 @@
         "other": 0.0
       }
     },
-    "Middle_tenon": {
+    "Rear_key": {
       "downward_faces_under_30deg_mm2": {
-        "accepted": 0.0,
+        "accepted": 0.16249999931702774,
         "other": 0.0
       },
       "layer_overhang_mm2": {
@@ -305,15 +299,15 @@
     "Tray": "floor down",
     "Front_cover": "top face down",
     "Rear_cover": "top face down",
-    "Front_tenon": "broad flat end down",
-    "Rear_tenon": "broad flat end down",
-    "Middle_tenon": "standing on its end"
+    "tenons_keys": "flat side down"
   },
   "native_slice": {
-    "support_g": 2.254164336253779,
+    "support_g": 3.16347359522227,
     "support_by_category_g": {
-      "accepted: tray bottom-edge ring": 1.1424049181786637,
-      "accepted: under cane-mouth top": 1.1117594180751214
+      "accepted: tray bottom-edge ring": 1.2888573284662705,
+      "joint pocket": 0.36994519616139865,
+      "accepted: under cane-mouth top": 1.0444019554282677,
+      "accepted: cover top-edge ring": 0.4602691151663103
     },
     "system_process_differences": {}
   }

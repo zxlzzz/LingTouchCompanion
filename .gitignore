@@ -71,6 +71,7 @@ sth
 /hardware/models/3mf/**/checks/
 /hardware/models/3mf/**/views/
 /hardware/models/3mf/Headset_Inputs/Medium_Trial_Registered.npz
+/hardware/models/3mf/**/*.ply
 # Directory junction to the local root .pcba-workflow (created by docs/migrate_local_2026-10-28.ps1).
 /hardware/models/.pcba-workflow
 
@@ -106,3 +107,8 @@ sth
 /perception/cs30/packages/
 /perception/cs30/android_evidence/
 /perception/cs30/**/*.dll
+
+# Competition decks, video assets and their figure scripts; kept locally only.
+/deliverables/
+# Superseded model versions, backups and logs moved out of the tree; local only.
+/_local_archive/
