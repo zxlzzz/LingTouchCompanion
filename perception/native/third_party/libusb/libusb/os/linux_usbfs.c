@@ -358,6 +358,22 @@ static int op_init(struct libusb_context *ctx)
 	int r;
 	struct linux_context_priv *cpriv = usbi_get_context_priv(ctx);
 
+#if defined(LINGTOUCH_LIBUSB_HARMONY_FD_ONLY)
+	/* Local Harmony adaptation (2026-11-25): HongMeng release strings are
+	 * not Linux versions. FD-only callers already hold an authorized device;
+	 * neither uname-based Linux policy nor global /dev/sysfs enumeration is
+	 * a prerequisite for testing that fd's actual descriptor/ioctl support.
+	 * Keep the conservative USB2 packet ceiling; CS30 negotiates 3072 bytes.
+	 * Wrapped-fd descriptor reads, controls, claims and URBs remain checked.
+	 */
+	if (cpriv->no_device_discovery) {
+		if (!max_iso_packet_len)
+			max_iso_packet_len = 8192;
+		usbi_dbg(ctx, "Harmony FD-only init; device capabilities checked on authorized fd");
+		return LIBUSB_SUCCESS;
+	}
+#endif
+
 	if (get_kernel_version(ctx, &kversion) < 0)
 		return LIBUSB_ERROR_OTHER;
 

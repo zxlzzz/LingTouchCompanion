@@ -1,6 +1,23 @@
 # 报告：仓库按人重构 + 端侧工程骨架（2026-10-28）
 
-分支 `claude/trusting-brown-h7384r`，基于交接提交 `567b1be`。依据 [HANDOFF_2026-10-28.md](plans/HANDOFF_2026-10-28.md) 和 Hsinlung 对开工前分析的答复。下文把**实测/运行结果**、**计算**、**推断**分开写；“通过”只指真的跑过。
+## 记录概览
+
+| 字段 | 内容 |
+| --- | --- |
+| 记录类型 | 历史实施报告 |
+| 当时的时间 | 2026-10-28；具体操作时分未逐项记录 |
+| 依据/来源 | 原报告、原交接材料及报告中的 Git 提交；Git 作者时间只作为提交证据 |
+| 需求 | 按成员职责重组仓库，建立安卓/鸿蒙共用的 C++17 核心及原生外壳 |
+| 目的 | 明确工程归属，降低重复实现，并提供后续真机验证入口 |
+| 做了什么、修改了什么 | 目录迁移、引用修正、核心/平台工程骨架、标定/几何/输出接口和验收支持；详细文件与提交保留在正文 |
+| 解决了什么 | 形成分层工程与交接基线；实际通过与未完成项按当时报告分别记录 |
+| 验证与结论 | 以正文当时执行的主机测试为准；历史架构描述不能替代 2026-11-24 的现状 |
+| 说明与边界 | 历史一次性迁移脚本已于本次整理退役删除；不再按旧说明执行迁移。原技术结论和提交号保留 |
+| 本次文档整理 | 2026-11-24（Asia/Shanghai）；这是整理日期，不替代原始事件时间 |
+
+---
+
+分支 `claude/trusting-brown-h7384r`，基于交接提交 `567b1be`。依据 [2026-10-28_project_handoff.md](plans/2026-10-28_project_handoff.md) 和 Hsinlung 对开工前分析的答复。下文把**实测/运行结果**、**计算**、**推断**分开写；“通过”只指真的跑过。
 
 ## 1. 提交列表
 
@@ -9,7 +26,7 @@
 | `d9cdf4e` | 按人重构，只做 `git mv`：316 个文件全部是 100% 相同内容的重命名 |
 | `446386c` | 只修引用：README 相对链接（含 archive 里的）、Python 定位仓库根（`LINGTOUCH_ROOT` 优先，否则向上找 `.git`）、`archive/vision` 的数据目录、`.gitignore` 新旧路径都保留 |
 | `3b88ac0` | 交接文档更正：鸿蒙等时传输要求 API 18 / 5.1.0(18)，不是 16 |
-| `4c9b306` | 本机迁移 PowerShell 脚本 `docs/migrate_local_2026-10-28.ps1` |
+| `4c9b306` | 当时新增本机迁移 PowerShell 脚本 `docs/migrate_local_2026-10-28.ps1`；该一次性工具已于 2026-11-24 退役删除 |
 | `43ad9ec` | C++17 核心骨架（core、perception/native、agent/native）与主机测试 |
 | `2146edb` | 安卓外壳进行中（停下来换模型时为防容器回收先提交）：libusb、libusb 取流、JNI、Kotlin 主体 |
 | `2356e43` | 安卓外壳收尾：Gradle、Manifest、资源、README；修正一个空值判断 bug |
@@ -29,8 +46,8 @@
 - 3mf 里有两类问题是移动前就有的，原样保留：断链（`../../Handle/Coaxial_v1/README.md`、`build.py:255` 这类带行号的链接），以及 `PCB_PREPOWER_REVIEW_2026-10-07.md` 里指向 `C:/Users/Hsinlung/Desktop/LingTouchCompanion/firmware/…` 的绝对路径。合并后这个绝对路径会指向旧位置。
 
 **本机被忽略的文件不会跟着合并移动。** 例如 `3mf/.runtime/`、`geometry/checks/views`、`BrailleModule_Video/Archives/`、`app/backend/.env` 与 `node_modules/`、实验服务的证书、`data/` 等。处理分两部分：
-- 迁移脚本按移动表逐项挪：只移动，缺的跳过，不删除，不覆盖，每一步都打印，支持 `-DryRun`。
-- `.pcba-workflow/` 留在仓库根，脚本在 `hardware/models/` 下用 `mklink /J` 建目录联接。原因是 `Handle_NewPCB_2026-10-20` 的 `build.py`、`measure_sources.py` 用 `parents[1]` 找它，而 3mf 里的代码不能改。
+- 当时的迁移工具按移动表逐项移动：缺的跳过，不删除、不覆盖，每一步打印，并支持演练模式。本条保留历史实现方法；工具已于 2026-11-24 退役，不再作为当前执行步骤。
+- `.pcba-workflow/` 当时保留在仓库根，迁移工具在 `hardware/models/` 下建立目录联接。原因是 `Handle_NewPCB_2026-10-20` 的 `build.py`、`measure_sources.py` 用 `parents[1]` 找它，而 3mf 里的代码不能改。此次文档整理未创建、移动或删除这些本地资源。
 
 `.gitignore` 同时保留旧路径，免得残留的运行时显示为未跟踪而被误提交。
 

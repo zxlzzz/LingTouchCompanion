@@ -56,6 +56,7 @@ export const latestImu: () => string;
 export interface CameraUsbDevice { id: string; authorized: boolean; }
 export interface CameraResult { code: number; message: string; }
 export interface CameraState extends CameraResult {
+  transport?: string;
   receiving: boolean;
   diagnostics: string;
   previewEpoch: number;
@@ -63,6 +64,23 @@ export interface CameraState extends CameraResult {
   captureFrameId: number;
   previewCopies: number;
   lastFrameAgeMs: number;
+}
+// Parsed uint16 millimetres (the capture parser already maps <=10 to zero).
+// Sampled at most once per five seconds, independently of Image load success.
+export interface CameraDepthDiagnostics {
+  pixels: number;
+  zeroPixels: number;
+  belowPreviewPixels: number;
+  inPreviewPixels: number;
+  abovePreviewPixels: number;
+  minNonZeroMm: number;
+  maxMm: number;
+  samplesMm: number[];
+  previewPixels: number;
+  previewNonBlackPixels: number;
+  previewMinGray: number;
+  previewMaxGray: number;
+  previewGrayHash: number;
 }
 export interface CameraPreviewFrame {
   epoch: number;
@@ -73,32 +91,23 @@ export interface CameraPreviewFrame {
   depthWidth: number;
   depthHeight: number;
   depthRgba: ArrayBuffer;
+  depthDiagnostics?: CameraDepthDiagnostics;
+  captureAgeMs?: number; // Complete native frame -> native preview return.
+  nativePreviewMs?: number;
+  workerSentAtMs?: number;
 }
 export interface CameraUsbCommand {
   requestId: number;
-  epoch: number;
-  operation: number;
+  operation: number; // 0=enumerate, 1=open, 7=close, 8=get borrowed FD (Int32 reply).
   deviceId: string;
-  interfaceNumber: number;
-  alternate: number;
-  requestType: number;
-  request: number;
-  value: number;
-  index: number;
-  length: number;
-  timeoutMs: number;
-  data: ArrayBuffer;
-  endpoint: number;
-  transfers: number;
-  packets: number;
-  packetBytes: number;
-  isoTimeoutMs: number;
+  nativeReleased: boolean; // CLOSE only, after native drain and local release.
+  deviceRemoved: boolean; // Native libusb has positively reported NO_DEVICE.
 }
 export const cameraSetUsbHandler: (handler: (command: CameraUsbCommand) => void) => void;
+// USB/camera APIs below belong to CameraWorker only; UI uses Cs30Usb's cache.
 export const cameraCompleteUsb: (id: number, code: number, message: string, data: ArrayBuffer, devices: CameraUsbDevice[]) => void;
-export const cameraPushIso: (epoch: number, buffer: ArrayBuffer, descs: ArrayBuffer | Int32Array) => void;
-export const cameraPushEvent: (epoch: number, code: number, message: string) => void;
 export const cameraOperation: (operation: string, deviceId: string, color: boolean) => Promise<CameraResult>;
+// connect/connectFd both use the complete FD dual-stream SensorAdapter.
 export const cameraStatus: () => CameraState;
 // Demand-driven preview snapshot; 1=color, 2=depth, 3=both (default).
 // Undefined after stop/reset/disconnect or while waiting for a newer snapshot.

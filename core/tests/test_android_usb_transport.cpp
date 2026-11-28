@@ -5,11 +5,13 @@
 #include "test_harness.h"
 #include <libusb.h>
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdlib>
 #include <deque>
 #include <future>
 #include <set>
+#include <thread>
 
 struct libusb_context {};
 struct libusb_device {};
@@ -27,12 +29,15 @@ struct MockUsb {
   int submit_error=LIBUSB_ERROR_IO,max_bytes=400000;
   std::vector<int> submitted_packets;
   int speed=LIBUSB_SPEED_HIGH;
+  int init_error=0,wrap_error=0,descriptor_error=0,completed=0;
+  bool hold_cancel=false;
   void reset() {
     std::lock_guard<std::mutex> lock(mutex);
     LT_CHECK(submitted.empty() && callbacks.empty() && ready.empty());
     interrupted=false;fd_open=false;device_open=false;
     submit_calls=fail_submit=allocations=frees=control_error=0;speed=LIBUSB_SPEED_HIGH;
     submit_error=LIBUSB_ERROR_IO;max_bytes=400000;submitted_packets.clear();
+    init_error=wrap_error=descriptor_error=completed=0;hold_cancel=false;
   }
   void complete_one(bool bad_packet=false,bool bad_count=false) {
     std::lock_guard<std::mutex> lock(mutex);
@@ -42,6 +47,21 @@ struct MockUsb {
     if(bad_count)++t->num_iso_packets;
     ready.push_back(t);cv.notify_all();
   }
+  bool wait_completed(int n) {
+    std::unique_lock<std::mutex> lock(mutex);
+    return cv.wait_for(lock,2s,[&]{return completed>=n;});
+  }
+  void finish_cancel() {
+    std::lock_guard<std::mutex> lock(mutex);hold_cancel=false;
+    for(auto* t:submitted)if(std::find(ready.begin(),ready.end(),t)==ready.end()) {
+      t->status=LIBUSB_TRANSFER_CANCELLED;ready.push_back(t);
+    }
+    cv.notify_all();
+  }
+  bool wait_empty() {
+    std::unique_lock<std::mutex> lock(mutex);
+    return cv.wait_for(lock,2s,[&]{return submitted.empty() && callbacks.empty();});
+  }
 } mock;
 libusb_context context;
 libusb_device device;
@@ -49,11 +69,11 @@ libusb_device_handle handle;
 AndroidUsbHost host() {
   AndroidUsbHost h;
   h.enumerate=[](auto& out){out={{"test",true}};return CameraStatus{};};
-  h.open_fd=[](const std::string&,int& fd){mock.fd_open=true;fd=7;return CameraStatus{};};
+  h.open_fd=[](const std::string&,int& fd){std::lock_guard<std::mutex> lock(mock.mutex);LT_CHECK(!mock.fd_open);mock.fd_open=true;fd=7;return CameraStatus{};};
   h.close_fd=[]{
     std::lock_guard<std::mutex> lock(mock.mutex);
     LT_CHECK(mock.submitted.empty() && mock.callbacks.empty() && !mock.device_open);
-    mock.fd_open=false;
+    mock.fd_open=false;mock.cv.notify_all();
   };
   return h;
 }
@@ -62,10 +82,14 @@ CameraIsoConfig config(){CameraIsoConfig c;c.transfers=4;c.packets=2;return c;}
 
 extern "C" {
 int LIBUSB_CALL libusb_init_context(libusb_context** ctx,const libusb_init_option options[],int count) {
-  LT_CHECK(count==1 && options[0].option==LIBUSB_OPTION_NO_DEVICE_DISCOVERY);
+  LT_CHECK(count==3 && options[0].option==LIBUSB_OPTION_NO_DEVICE_DISCOVERY);
+  LT_CHECK(options[1].option==LIBUSB_OPTION_LOG_LEVEL && options[1].value.ival==LIBUSB_LOG_LEVEL_WARNING);
+  LT_CHECK(options[2].option==LIBUSB_OPTION_LOG_CB);
+  if(mock.init_error){*ctx=nullptr;options[2].value.log_cbval(nullptr,LIBUSB_LOG_LEVEL_ERROR,"simulated init detail\n");return mock.init_error;}
   *ctx=&context;return 0;
 }
 int LIBUSB_CALL libusb_wrap_sys_device(libusb_context*,intptr_t fd,libusb_device_handle** out) {
+  if(mock.wrap_error){*out=nullptr;return mock.wrap_error;}
   LT_CHECK(fd==7 && mock.fd_open);*out=&handle;mock.device_open=true;return 0;
 }
 int LIBUSB_CALL libusb_set_auto_detach_kernel_driver(libusb_device_handle*,int enable) {
@@ -73,6 +97,7 @@ int LIBUSB_CALL libusb_set_auto_detach_kernel_driver(libusb_device_handle*,int e
 }
 libusb_device* LIBUSB_CALL libusb_get_device(libusb_device_handle*){return &device;}
 int LIBUSB_CALL libusb_get_device_descriptor(libusb_device*,libusb_device_descriptor* d) {
+  if(mock.descriptor_error)return mock.descriptor_error;
   *d={};d->idVendor=cs30::kVendorId;d->idProduct=cs30::kProductId;return 0;
 }
 int LIBUSB_CALL libusb_get_device_speed(libusb_device*){return mock.speed;}
@@ -101,6 +126,7 @@ int LIBUSB_CALL libusb_submit_transfer(libusb_transfer* t) {
 }
 int LIBUSB_CALL libusb_cancel_transfer(libusb_transfer* t) {
   std::lock_guard<std::mutex> lock(mock.mutex);
+  if(mock.hold_cancel)return 0;
   if(!mock.submitted.count(t) || std::find(mock.ready.begin(),mock.ready.end(),t)!=mock.ready.end())
     return LIBUSB_ERROR_NOT_FOUND;
   t->status=LIBUSB_TRANSFER_CANCELLED;mock.ready.push_back(t);mock.cv.notify_all();return 0;
@@ -115,7 +141,7 @@ int LIBUSB_CALL libusb_handle_events_timeout_completed(libusb_context*,timeval*,
     t=mock.ready.front();mock.ready.pop_front();mock.submitted.erase(t);mock.callbacks.insert(t);
   }
   t->callback(t);
-  {std::lock_guard<std::mutex> lock(mock.mutex);mock.callbacks.erase(t);}
+  {std::lock_guard<std::mutex> lock(mock.mutex);mock.callbacks.erase(t);++mock.completed;mock.cv.notify_all();}
   return 0;
 }
 void LIBUSB_CALL libusb_interrupt_event_handler(libusb_context*) {
@@ -201,5 +227,68 @@ LT_TEST(android_control_error_keeps_output_and_known_slow_connection_closes_fd) 
   mock.control_error=0;LT_CHECK(usb.control(request,out) && out==std::vector<uint8_t>(4,0x5a));
   LT_CHECK(usb.close());mock.speed=LIBUSB_SPEED_FULL;
   LT_CHECK(!usb.open("test") && !mock.fd_open);
+}
+LT_TEST(android_init_wrap_and_descriptor_failures_are_distinct_and_close_java_fd) {
+  mock.reset();AndroidUsbTransport usb(host());
+  mock.init_error=LIBUSB_ERROR_NOT_SUPPORTED;const auto init=usb.open("test");
+  LT_CHECK(init.code==CameraCode::kUnsupportedProfile && init.message.find("初始化 Android USB 库")!=std::string::npos);
+  LT_CHECK(init.message.find("simulated init detail")!=std::string::npos && !mock.fd_open && !mock.device_open);
+  mock.init_error=0;mock.wrap_error=LIBUSB_ERROR_ACCESS;const auto wrap=usb.open("test");
+  LT_CHECK(wrap.code==CameraCode::kPermissionDenied && wrap.message.find("接管 Android 授权 FD")!=std::string::npos && !mock.fd_open);
+  LT_CHECK(wrap.message.find("simulated init detail")==std::string::npos);
+  mock.wrap_error=0;mock.descriptor_error=LIBUSB_ERROR_NO_DEVICE;const auto desc=usb.open("test");
+  LT_CHECK(desc.code==CameraCode::kDisconnected && desc.message.find("读取 USB 描述符")!=std::string::npos && !mock.fd_open);
+  mock.descriptor_error=0;LT_CHECK(usb.open("test") && usb.close());
+}
+LT_TEST(android_cancel_timeout_retains_fd_and_buffers_until_late_completion) {
+  mock.reset();AndroidUsbTransport usb(host());LT_CHECK(usb.open("test"));
+  std::atomic<int> delivered{0};
+  LT_CHECK(usb.start_iso(config(),[&](const uint8_t*,size_t,const IsoPacketDesc*,size_t){++delivered;},{}));
+  {std::lock_guard<std::mutex> lock(mock.mutex);mock.hold_cancel=true;}
+  const auto started=std::chrono::steady_clock::now();const auto closed=usb.close();
+  const auto elapsed=std::chrono::steady_clock::now()-started;
+  LT_CHECK(!closed && elapsed>=2900ms && elapsed<5s && mock.fd_open && mock.frees==0);
+  CameraUsbControl control;std::vector<uint8_t> out{42};
+  LT_CHECK(!usb.open("test") && !usb.claim(0) && !usb.set_alt(0,0));
+  LT_CHECK(!usb.control(control,out) && out==std::vector<uint8_t>{42} && !usb.start_iso(config(),{},{}));
+  const auto retry=std::chrono::steady_clock::now();LT_CHECK(!usb.stop_iso());
+  LT_CHECK(std::chrono::steady_clock::now()-retry<500ms);
+  mock.finish_cancel();LT_CHECK(mock.wait_empty());
+  LT_CHECK(usb.close() && !mock.fd_open && mock.allocations==mock.frees && delivered==0);
+  LT_CHECK(usb.open("test") && usb.start_iso(config(),{},{}));LT_CHECK(usb.close());
+}
+LT_TEST(android_destroyed_owner_is_quarantined_and_reopen_waits_for_real_drain) {
+  mock.reset();auto old=std::make_unique<AndroidUsbTransport>(host());LT_CHECK(old->open("test"));
+  LT_CHECK(old->start_iso(config(),{},{}));
+  {std::lock_guard<std::mutex> lock(mock.mutex);mock.hold_cancel=true;}
+  LT_CHECK(!old->stop_iso());old.reset();
+  AndroidUsbTransport next(host());LT_CHECK(!next.open("test") && mock.fd_open && mock.frees==0);
+  mock.finish_cancel();
+  {std::unique_lock<std::mutex> lock(mock.mutex);LT_CHECK(mock.cv.wait_for(lock,2s,[]{return !mock.fd_open;}));}
+  // close_fd notification occurs at the end of cleanup; open waits/fences its
+  // tiny remaining epilogue rather than overlapping old native ownership.
+  CameraStatus opened{CameraCode::kInvalidState,""};
+  for(int i=0;i<100 && !opened;++i){opened=next.open("test");if(!opened)std::this_thread::sleep_for(1ms);}
+  LT_CHECK(opened && mock.allocations==mock.frees);LT_CHECK(next.close());
+}
+LT_TEST(android_slow_receiver_does_not_block_usb_and_overflow_is_terminal) {
+  mock.reset();AndroidUsbTransport usb(host());LT_CHECK(usb.open("test"));
+  std::promise<void> entered,release;auto started=entered.get_future(),released=release.get_future();
+  std::promise<CameraStatus> failed;auto error=failed.get_future();std::atomic<int> delivered{0};
+  LT_CHECK(usb.start_iso(config(),[&](const uint8_t*,size_t,const IsoPacketDesc*,size_t){
+    ++delivered;entered.set_value();released.wait();
+  },[&](const CameraStatus& status){failed.set_value(status);}));
+  mock.complete_one();LT_CHECK(started.wait_for(2s)==std::future_status::ready);
+  LT_CHECK(mock.wait_completed(1));
+  for(int i=2;i<=34;++i){mock.complete_one();LT_CHECK(mock.wait_completed(i));}
+  LT_CHECK(usb.diagnostics().find("溢出 1")!=std::string::npos);
+  release.set_value();const bool ready=error.wait_for(2s)==std::future_status::ready;LT_CHECK(ready);
+  if(ready)LT_CHECK(error.get().code==CameraCode::kStreamInterrupted);
+  LT_CHECK(usb.close() && delivered==1 && mock.allocations==mock.frees);
+  // Reusing the same transport cannot deliver batches or errors from that epoch.
+  LT_CHECK(usb.open("test"));std::promise<void> fresh;auto received=fresh.get_future();
+  LT_CHECK(usb.start_iso(config(),[&](const uint8_t*,size_t,const IsoPacketDesc*,size_t){fresh.set_value();},{}));
+  LT_CHECK(received.wait_for(30ms)==std::future_status::timeout);
+  mock.complete_one();LT_CHECK(received.wait_for(2s)==std::future_status::ready);LT_CHECK(usb.close());
 }
 LT_TEST_MAIN()

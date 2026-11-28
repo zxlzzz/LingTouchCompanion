@@ -1,5 +1,32 @@
 # CS30 手机端采集实现与验证边界
 
+## 记录概览
+
+| 字段 | 内容 |
+| --- | --- |
+| 记录类型 | 持续维护的采集技术说明与阶段记录 |
+| 当时的时间 | 覆盖 2026-11-17～2026-11-24；各阶段以正文标记日期为准 |
+| 依据/来源 | 共用采集实现、SDK 协议材料、历史测试与设备反馈 |
+| 需求 | 实现两个平台的 SensorAdapter 九个方法，第一阶段同时取得深度和彩色 |
+| 目的 | 统一协议、标定、状态和采集语义，让平台层专注 USB 授权与传输 |
+| 做了什么、修改了什么 | 平台具体适配器、Cs30CaptureSession、双流解析、标定和预览；最新鸿蒙 Worker/FD 路径见下方摘要 |
+| 解决了什么 | 形成可测试的双流采集路径，补齐预览及错误区分；旧固件与长期可靠性仍有验证边界 |
+| 验证与结论 | 正文的 14 项等数字是对应历史阶段；2026-11-24 本轮验证以当天复核记录为准 |
+| 说明与边界 | 参数、固件判断与标定推导都保留证据/未确认标记，不能把方案或推断写成所有设备实测通过 |
+| 本次文档整理 | 2026-11-24（Asia/Shanghai）；这是整理日期，不替代原始事件时间 |
+
+---
+
+## 2026-11-28 当前路径摘要
+
+- 鸿蒙生产路径仅保留完整的 `HarmonyFdUsbTransport` / Cs30CaptureSession；系统侧负责授权、打开、获取 FD 和关闭，逐批系统取流与通道切换已退役。
+- UI 仍通过 `Cs30Usb.ets` 发送命令和读取缓存，`CameraWorker.ets` 持有唯一采集 API；原生有界接收队列、FD 排空/保留所有权、自动重连、按需预览继续保留。
+- 11-27 晚同一平板的约 40 分钟连续日志中，实际通道为 fd，采集和处理约 9.7 帧/秒，未见先前的持续变慢；不等于多小时/多机型验证，清理版尚未部署。
+- 本次范围、数字、异常边界和检查结果见 [FD 采用与退役记录](2026-11-28_harmony_fd_adoption.md)。后文带日期的段落保留当时语境，不表示旧系统取流仍可启用。
+- SensorAdapter、FD 传输实现、相机输入分辨率/帧率、算法与阈值保持不变；历史修复和完整时间线分别见 [11-24 复核](2026-11-24_harmony_camera_review.md)和[总变更记录](change_log.md)。
+
+2026-11-28 掉线恢复补充：旧连接关闭 22 不再一律视为活动资源；仅在原生确认安全释放和 NO_DEVICE、系统列表确认旧设备消失时回收。其他失败仍保留隔离；新设备的授权规则不变。实现与验证见 [FD 重连记录](2026-11-28_harmony_fd_reconnect.md)。
+
 ## 结构与文件位置
 
 两个平台都实现 `core/include/lingtouch/modules.h` 的九个 `SensorAdapter` 方法，调用方串行操作设备。协议、标定与载荷解析共用代码，系统 USB 授权和传输分别实现。
@@ -11,10 +38,12 @@
 | 安卓 JNI 与采集服务 | `apps/android/app/src/main/cpp/jni_bridge.cpp`、`apps/android/app/src/main/java/com/lingtouch/companion/StreamService.kt` |
 | 安卓异步彩色/深度预览 | `apps/android/app/src/main/java/com/lingtouch/companion/CameraPreview.kt`、`apps/android/app/src/main/java/com/lingtouch/companion/MainActivity.kt` |
 | 鸿蒙具体适配器 | `apps/harmony/entry/src/main/cpp/cs30_sensor_adapter.h/.cpp` |
-| 鸿蒙系统 USB 请求桥 | `apps/harmony/entry/src/main/cpp/harmony_usb_transport.h/.cpp` |
+| 鸿蒙授权命令桥与原生有界接收队列 | `apps/harmony/entry/src/main/cpp/harmony_usb_transport.h/.cpp` |
 | 鸿蒙异步 Node-API | `apps/harmony/entry/src/main/cpp/camera_napi.h/.cpp` |
 | 鸿蒙/主机 Node-API 字节视图及边界检查 | `apps/harmony/entry/src/main/cpp/napi_bytes.h` |
-| 鸿蒙系统授权和接收队列 | `apps/harmony/entry/src/main/ets/usb/Cs30Usb.ets` |
+| 鸿蒙 UI 命令门面与状态缓存 | `apps/harmony/entry/src/main/ets/usb/Cs30Usb.ets` |
+| 鸿蒙 Worker 与 FD 授权控制 | `apps/harmony/entry/src/main/ets/workers/CameraWorker.ets`、`apps/harmony/entry/src/main/ets/usb/Cs30UsbController.ets` |
+| 鸿蒙完整原生 FD 传输 | `apps/harmony/entry/src/main/cpp/harmony_fd_usb_transport.h/.cpp` |
 | 鸿蒙异步彩色/深度预览 | `apps/harmony/entry/src/main/ets/camera/CameraPreview.ets`、`apps/harmony/entry/src/main/ets/pages/Index.ets` |
 | 共用采集会话、协议解析 | `perception/native/include/lingtouch/perception/cs30_capture.h`、`perception/native/src/cs30_capture.cpp` |
 | 计算入口与会话隔离 | `core/include/lingtouch/engine.h`、`core/src/engine.cpp` |
@@ -23,7 +52,7 @@
 
 鸿蒙长时路径（2026-11-20）：系统回调把小批次复制到固定容量的原生接收队列后即可补交接收，独立拼帧线程再执行上述完整帧交付。停止/切换会话会隔离旧队列并等待执行中的交付结束；队列溢出作为中断报告，不无声丢批次后继续组合图像。取消超时只结束等待并保留系统仍占用的缓冲，不把超时当作已取消。相机控制独立于共享异步线程池，预览对未完成的 SDK 任务实行每通道最多一个旧任务加一个当前任务的上限。全部 `SensorAdapter` 接口、采集分辨率和算法判定阈值保持不变。
 
-鸿蒙页面每 200 ms 拉取预览快照，不重复解码同一帧。彩色异步解码到 480×270，深度缩为 320×240 灰度图，固定 0.1–5 m，近亮远暗、无效黑色；只用于观察，不改变计算输入。原生层只保留一个按预览需求复制的完整采集组，后台无预览需求时不逐帧复制。彩色和深度独立处理，每路最多一个 SDK 任务在途，显示进度可以不同，原始采集组仍是配对的双流。停止、重连和切到后台会清除显示并丢弃旧会话的解码结果；USB 采集和后台任务保持原有行为。
+鸿蒙页面每 200 ms 拉取预览快照，不重复解码同一帧。彩色异步解码到 480×270，深度缩为 320×240 灰度图，固定 0.1–5 m，近亮远暗，无深度或超出显示范围的点为黑色；只用于观察，不改变计算输入。原生层只保留一个按预览需求复制的完整采集组，后台无预览需求时不逐帧复制。彩色和深度独立处理，每路最多一个 SDK 任务在途，显示进度可以不同，原始采集组仍是配对的双流。停止、重连和切到后台会清除显示并丢弃旧会话的解码结果；USB 采集和后台任务保持原有行为。
 
 2026-11-19 用户反馈约 10 分钟后两幅画面均停住，没有明显发热或息屏。代码确认旧预览串行等待彩色解码、ImageSource 释放后才生成深度；这些等待任一不返回，会阻塞两路预览。另有逐采集帧复制完整图像、每次 USB 回调分配描述数组、每次页面轮询重建未变化栅格等额外开销。现将两路 SDK 工作分离，每路等待超过 2 秒给出具体提示；不通过持续提交新任务来替代仍未结束的 SDK 操作。旧 PixelMap 释放完成前按每路最多两个待释放任务限流；缺失 Image 显示回调超过 2 秒时清除图像并重置该路显示，避免队列无限增长。SDK 永久不返回时对应通道仍需系统操作结束或重启应用，不能承诺在同一进程中取消该 SDK 任务。
 

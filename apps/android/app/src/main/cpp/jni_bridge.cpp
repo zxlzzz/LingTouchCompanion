@@ -1,11 +1,13 @@
 // Kotlin（com.lingtouch.companion.NativeCore）↔ 核心。只做转换，不放业务逻辑。
 #include <jni.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <deque>
 #include <memory>
 #include <mutex>
 #include <string>
+#include <sstream>
 
 #ifdef __ANDROID__
 #include <android/log.h>
@@ -45,11 +47,13 @@ struct NativeState {
   ImuInput imu;
   std::mutex camera_mutex;
   std::unique_ptr<AndroidCs30SensorAdapter> camera;
+  AndroidUsbTransport* transport=nullptr; // Valid only while camera_mutex owns camera.
   CameraStreamProfile camera_profile;
   CameraStatus camera_status;
   bool camera_receiving=false;
-  std::shared_ptr<const FrameBundle> preview_frame;
   uint64_t preview_epoch=0;
+  uint64_t received_frames=0,capture_frame=0,preview_copies=0;
+  int64_t last_capture_ns=0,last_depth_sample_ns=0;
   std::string camera_diagnostics="相机未连接";
   std::mutex error_mutex;
   std::string last_error;
@@ -60,12 +64,13 @@ struct NativeState {
   }
   void set_camera_status(const CameraStatus& status,bool receiving=false) {
     std::lock_guard<std::mutex> lock(error_mutex);camera_status=status;camera_receiving=receiving;
-    if(!receiving)preview_frame.reset();
   }
   void reset_capture() {
     engine->reset_stream();
     std::lock_guard<std::mutex> lock(error_mutex);
-    preview_frame.reset();camera_receiving=false;++preview_epoch;
+    camera_receiving=false;++preview_epoch;
+    received_frames=capture_frame=preview_copies=0;
+    last_capture_ns=last_depth_sample_ns=0;
   }
 };
 
@@ -124,6 +129,7 @@ class JniUsbHost {
     if(env->ExceptionCheck()){env->ExceptionClear();return {CameraCode::kOpenFailed,"Android 打开 USB 连接异常"};}
     if(result==-2)return {CameraCode::kPermissionDenied,"USB 尚未授权，请在前台重新连接并授权"};
     if(result==-3)return {CameraCode::kDeviceNotFound,"USB 设备已移除，请重新枚举"};
+    if(result==-4)return {CameraCode::kInvalidState,"旧 USB 连接仍在等待取消完成，禁止提前关闭或替换 FD"};
     if(result<0)return {CameraCode::kOpenFailed,"无法打开或接管 USB 接口，请检查占用、线材和供电"};
     fd=result;return {};
   }
@@ -167,7 +173,7 @@ JNIEXPORT void JNICALL Java_com_lingtouch_companion_NativeCore_nativeDestroy(JNI
   if (s == nullptr) return;
   {
     std::lock_guard<std::mutex> lock(s->camera_mutex);
-    s->camera.reset();
+    s->transport=nullptr;s->camera.reset();
   }
   delete s;
 }
@@ -205,7 +211,9 @@ JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeOpenCame
                                                                                    jboolean with_color) {
   NativeState* s = state(handle);
   std::lock_guard<std::mutex> lock(s->camera_mutex);
-  s->camera.reset();
+  if(s->camera){const auto closed=s->camera->close_device();
+    if(!closed){s->set_camera_status(closed);return to_jstring(env,closed.message);}}
+  s->transport=nullptr;s->camera.reset();
   s->reset_capture();
   auto platform=std::make_shared<JniUsbHost>();
   if(!platform->initialize(env,host))return to_jstring(env,"USB 平台桥接初始化失败");
@@ -213,18 +221,19 @@ JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeOpenCame
   callbacks.enumerate=[platform](auto& out){return platform->enumerate(out);};
   callbacks.open_fd=[platform](const auto& id,int& fd){return platform->open_fd(id,fd);};
   callbacks.close_fd=[platform]{platform->close_fd();};callbacks.log=log_line;
-  s->camera=std::make_unique<AndroidCs30SensorAdapter>(std::make_unique<AndroidUsbTransport>(std::move(callbacks)),
+  auto transport=std::make_unique<AndroidUsbTransport>(std::move(callbacks));s->transport=transport.get();
+  s->camera=std::make_unique<AndroidCs30SensorAdapter>(std::move(transport),
       [s](const FrameBundle& frame){
         const auto result=s->engine->submit_frame(frame);
         if(result) {
-          auto snapshot=std::make_shared<const FrameBundle>(frame);
           std::lock_guard<std::mutex> lock(s->error_mutex);
           s->camera_status={CameraCode::kOk,frame.color?"正在接收深度和彩色":"正在接收深度"};
-          s->camera_receiving=true;s->preview_frame=std::move(snapshot);
+          s->camera_receiving=true;++s->received_frames;s->capture_frame=frame.depth.frame_id;
+          s->last_capture_ns=frame.depth.capture_time_ns;
         } else s->set_camera_status({CameraCode::kStreamInterrupted,result.message});
       },[s]{s->reset_capture();});
   const char* raw=env->GetStringUTFChars(device_id,nullptr);
-  if(!raw){s->camera.reset();return to_jstring(env,"无法读取设备 ID");}
+  if(!raw){s->transport=nullptr;s->camera.reset();return to_jstring(env,"无法读取设备 ID");}
   const std::string id=raw;env->ReleaseStringUTFChars(device_id,raw);
   std::vector<std::string> ids;auto started=s->camera->find_devices(ids);
   if(started)started=s->camera->open_device(id,[s](const CameraStatus& status){s->set_camera_status(status);log_line(status.message);});
@@ -232,7 +241,7 @@ JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeOpenCame
   if(with_color)s->camera_profile.color=CameraResolution{960,540};
   s->set_camera_status({CameraCode::kOk,"已发起取流，等待完整帧和标定"});
   if(started)started=s->camera->start_streaming(s->camera_profile);
-  if(!started){s->set_camera_status(started);log_line(started.message);s->camera.reset();return to_jstring(env,started.message);}
+  if(!started){s->set_camera_status(started);log_line(started.message);return to_jstring(env,started.message);}
   std::shared_ptr<const CameraCalibration> calibration;
   const auto calibration_status=s->camera->get_calibration(calibration);
   if(!calibration_status) {
@@ -250,13 +259,16 @@ JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeUsbLog(J
   return to_jstring(env, text);
 }
 
-JNIEXPORT void JNICALL Java_com_lingtouch_companion_NativeCore_nativeCloseCamera(JNIEnv*, jclass, jlong handle) {
+JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeCloseCamera(JNIEnv* env, jclass, jlong handle) {
   NativeState* s = state(handle);
   std::lock_guard<std::mutex> lock(s->camera_mutex);
   if(s->camera)log_line("停止采集："+s->camera->diagnostics());
-  s->camera.reset();  // 停流、release；fd 由 Kotlin 侧随后关闭
+  if(s->camera){const auto closed=s->camera->close_device();
+    if(!closed){s->set_camera_status(closed);return to_jstring(env,closed.message);}}
+  s->transport=nullptr;s->camera.reset(); // Host closes borrowed fd only after real drain.
   s->reset_capture();
   s->set_camera_status({CameraCode::kOk,"未连接"});
+  return nullptr;
 }
 
 JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeResetCamera(JNIEnv* env, jclass, jlong handle) {
@@ -287,38 +299,75 @@ JNIEXPORT jint JNICALL Java_com_lingtouch_companion_NativeCore_nativeCameraCode(
 JNIEXPORT jlong JNICALL Java_com_lingtouch_companion_NativeCore_nativeCameraEpoch(JNIEnv*,jclass,jlong handle) {
   auto* s=state(handle);std::lock_guard<std::mutex> lock(s->error_mutex);return jlong(s->preview_epoch);
 }
+JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeCameraMetrics(JNIEnv* env,jclass,jlong handle) {
+  auto* s=state(handle);std::lock_guard<std::mutex> lock(s->error_mutex);std::ostringstream out;
+  out<<"{\"transport\":\"fd\",\"epoch\":"<<s->preview_epoch<<",\"receiving\":"<<(s->camera_receiving?"true":"false")
+     <<",\"received\":"<<s->received_frames<<",\"captureFrame\":"<<s->capture_frame<<",\"previewCopies\":"<<s->preview_copies
+     <<",\"captureAgeMs\":"<<(s->last_capture_ns?double(monotonic_now_ns()-s->last_capture_ns)/1e6:-1)<<"}";
+  return to_jstring(env,out.str());
+}
 
 // Called on the service's serialized camera worker, never during teardown.
 // Binary arrays avoid string/base64 conversions and JNI's array lengths are
 // used as element counts; no Harmony NAPI TypedArray assumptions are shared.
 JNIEXPORT jobject JNICALL Java_com_lingtouch_companion_NativeCore_nativeCameraPreview(
-    JNIEnv* env,jclass,jlong handle,jlong after) {
-  auto* s=state(handle);std::shared_ptr<const FrameBundle> frame;uint64_t epoch=0;
+    JNIEnv* env,jclass,jlong handle,jlong after,jint channels) {
+  const auto started=monotonic_now_ns();
+  if(channels<1 || channels>3)return nullptr;
+  auto* s=state(handle);FrameBundle frame;uint64_t epoch=0;
+  std::lock_guard<std::mutex> camera(s->camera_mutex);
+  // Pull the newest immutable capture through the existing SensorAdapter
+  // contract. The one depth+JPEG copy runs on the preview/control worker, not
+  // on the packet receiver, and avoids retaining last poll's older capture.
+  if(after<0 || !s->camera)return nullptr;
+  bool inspect=false;
   {
     std::lock_guard<std::mutex> lock(s->error_mutex);
-    if(!s->camera_receiving || !s->preview_frame || after<0 || s->preview_frame->depth.frame_id<=uint64_t(after))return nullptr;
-    frame=s->preview_frame;epoch=s->preview_epoch;
+    if(!s->camera_receiving)return nullptr;
+    epoch=s->preview_epoch;
   }
-  const auto& depth=frame->depth;
+  if(!s->camera->get_latest_frame(uint64_t(after),frame))return nullptr;
+  {
+    std::lock_guard<std::mutex> lock(s->error_mutex);
+    if(!s->camera_receiving || epoch!=s->preview_epoch)return nullptr;
+    ++s->preview_copies;
+    if((channels&2) && (!s->last_depth_sample_ns || started-s->last_depth_sample_ns>=5000000000LL)){
+      inspect=true;s->last_depth_sample_ns=started;}
+  }
+  const auto& depth=frame.depth;
   const int step=(depth.width+319)/320;
   const int w=(depth.width+step-1)/step,h=(depth.height+step-1)/step;
-  std::vector<jint> argb(size_t(w)*h);
-  for(int y=0;y<h;++y)for(int x=0;x<w;++x) {
+  std::vector<jint> argb((channels&2)?size_t(w)*h:0);
+  if(channels&2)for(int y=0;y<h;++y)for(int x=0;x<w;++x) {
     const uint32_t mm=depth.depth_mm[size_t(y*step)*depth.width+x*step];
     const uint32_t gray=mm>=100 && mm<=5000?255-(mm-100)*223/4900:0;
     argb[size_t(y)*w+x]=jint(0xff000000u|gray*0x010101u);
   }
-  const auto jpeg=env->NewByteArray(frame->color?jsize(frame->color->jpeg.size()):0);
+  const bool color=(channels&1) && frame.color;
+  const auto jpeg=env->NewByteArray(color?jsize(frame.color->jpeg.size()):0);
   if(!jpeg)return nullptr;
-  if(frame->color)env->SetByteArrayRegion(jpeg,0,jsize(frame->color->jpeg.size()),
-      reinterpret_cast<const jbyte*>(frame->color->jpeg.data()));
+  if(color)env->SetByteArrayRegion(jpeg,0,jsize(frame.color->jpeg.size()),
+      reinterpret_cast<const jbyte*>(frame.color->jpeg.data()));
   const auto pixels=env->NewIntArray(jsize(argb.size()));
   if(!pixels)return nullptr;
   env->SetIntArrayRegion(pixels,0,jsize(argb.size()),argb.data());
+  std::string summary;
+  if(inspect){
+    size_t zero=0,in_range=0,non_black=0;uint32_t min=65536,max=0,hash=2166136261u;
+    for(const auto mm:depth.depth_mm){if(!mm){++zero;continue;}
+      min=std::min(min,uint32_t(mm));max=std::max(max,uint32_t(mm));if(mm>=100 && mm<=5000)++in_range;}
+    for(const auto pixel:argb){const auto gray=uint32_t(pixel)&255u;if(gray)++non_black;hash=(hash^gray)*16777619u;}
+    std::ostringstream out;out<<"{\"frameId\":"<<depth.frame_id<<",\"pixels\":"<<depth.depth_mm.size()
+      <<",\"zero\":"<<zero<<",\"inRange\":"<<in_range<<",\"minMm\":"<<(min==65536?0:min)
+      <<",\"maxMm\":"<<max<<",\"previewPixels\":"<<argb.size()<<",\"nonBlack\":"<<non_black<<",\"grayHash\":"<<hash<<"}";
+    summary=out.str();log_line("[LTCameraDepthNative] "+summary);
+  }
   const auto type=env->FindClass("com/lingtouch/companion/CameraPreviewFrame");
   if(!type)return nullptr;
-  const auto constructor=env->GetMethodID(type,"<init>","(JJ[B[III)V");
-  return constructor?env->NewObject(type,constructor,jlong(epoch),jlong(depth.frame_id),jpeg,pixels,jint(w),jint(h)):nullptr;
+  const auto constructor=env->GetMethodID(type,"<init>","(JJ[B[IIIDDLjava/lang/String;)V");
+  const auto finished=monotonic_now_ns();
+  return constructor?env->NewObject(type,constructor,jlong(epoch),jlong(depth.frame_id),jpeg,pixels,jint(w),jint(h),
+      jdouble(double(finished-depth.capture_time_ns)/1e6),jdouble(double(finished-started)/1e6),to_jstring(env,summary)):nullptr;
 }
 
 JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeGridJson(JNIEnv* env, jclass, jlong handle) {
@@ -335,7 +384,7 @@ JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeDeviceSu
   // UI polling must never wait behind a multi-second USB control request.
   std::unique_lock<std::mutex> camera(s->camera_mutex,std::try_to_lock);
   if(camera.owns_lock()) {
-    const std::string snapshot=s->camera?s->camera->diagnostics():"相机未连接";
+    const std::string snapshot=s->camera?s->camera->diagnostics()+(s->transport?"；"+s->transport->diagnostics():""):"相机未连接";
     std::lock_guard<std::mutex> error(s->error_mutex);s->camera_diagnostics=snapshot;
   }
   std::lock_guard<std::mutex> error(s->error_mutex);return to_jstring(env,s->camera_diagnostics);

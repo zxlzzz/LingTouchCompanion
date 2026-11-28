@@ -21,8 +21,9 @@ class AndroidUsbTransport final : public CameraUsbTransport {
   CameraStatus start_iso(const CameraIsoConfig&,PacketSink,EventSink) override;
   CameraStatus stop_iso() override;
   CameraStatus close() override;
+  std::string diagnostics() const;
  private:
   struct Impl;
-  std::unique_ptr<Impl> impl_;
+  std::shared_ptr<Impl> impl_;
 };
 } // namespace lingtouch

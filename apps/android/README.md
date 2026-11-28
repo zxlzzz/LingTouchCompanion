@@ -11,6 +11,16 @@ MainActivity → CAMERA / USB 授权 → StreamService 的相机工作线程
 
 实现和限制见 [CS30 手机端采集说明](../../docs/cs30_mobile_capture.md)。默认 640×480 深度 + 960×540 彩色，前台服务及 wake lock 支持后台采集；实际供电和息屏行为需逐机验收。
 
+## 2026-11-27 安卓适配
+
+已将鸿蒙排查得到的资源所有权、接收解耦和预览隔离思路适配到安卓：系统授权 FD + libusb、32 批有界原生队列、取消超时后保留在途资源、真实排空后才关闭 Java 连接。这里的 FD 仍通过 USB 传输，不是另一种物理连接方式。
+
+彩色和深度改为独立解码、每路最多两个实际任务（含一个隔离的迟到任务）。预览通过现有 `get_latest_frame` 方法按需读取最新采集组，不在接收回调中逐帧复制整组图像。保持原来的最多 5 次/秒界面预览；相机输入帧率、双流分辨率、标定和算法阈值不变，`SensorAdapter` 九个方法的声明和适配器转发实现均未改动。
+
+验证：`assembleDebug lintDebug` 通过（0 错误、19 项已有类别警告）；CTest 15/15、安卓真实传输层故障注入 11 项、预览生命周期主机测试 5 项通过。APK v2 签名、ARM64 库依赖、ELF/ZIP 16 KB 对齐及 JNI 构造函数签名已核对。尚未执行安卓手机的真实 USB/长时/息屏测试。实现、官方资料和测试重点见[本轮记录](../../docs/2026-11-27_android_camera_adaptation.md)。
+
+预览主机测试使用项目已缓存的 Kotlin 2.0.21 编译器，不增加应用依赖：在仓库根运行 `powershell -File apps/android/tools/run_preview_host_test.ps1`，可通过参数指定 `-GradleCache` 和 `-JavaHome`。它验证生产 `PreviewGate.kt` 的任务界限和旧结果隔离；真实 Bitmap/JPEG 与驱动仍须手机验收。
+
 ## 编译（本地）
 
 用 Android Studio 打开 `apps/android/`，或在该目录运行：

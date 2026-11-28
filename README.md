@@ -13,7 +13,7 @@
 | [apps/](apps/README.md) | 交互同学 | `android/`（Kotlin）、`harmony/`（ArkTS，平板优先） |
 | [hardware/](hardware/README.md) | Hsinlung | 固件、3D 模型、PCB、头戴方案、BLE 调试页 |
 | [experiments/chi2027/](experiments/chi2027/README.md) | Hsinlung | 论文实验通路（手机拍摄 + 电脑深度推理） |
-| [docs/](docs/) | — | [方案文档](docs/plans/)、[本次交接](docs/plans/HANDOFF_2026-10-28.md)、[真机验收清单](docs/device_tests.md)、[报告](docs/REPORT_2026-10-28.md)、[本机迁移脚本](docs/migrate_local_2026-10-28.ps1) |
+| [docs/](docs/README.md) | — | [文档索引](docs/README.md)、[按时间的变更记录](docs/change_log.md)、[历史方案](docs/plans/)、[真机验收记录要求](docs/device_tests.md) |
 | [archive/](archive/) | — | 不再使用但保留：uni-app 前端、旧 `vision/`、视觉同学 11/06 的独立实时 App（`perception_cs30_live/`）、9/29 比赛版 `LingTouch.zip`、10/09 的旧 CLAUDE.md |
 
 ## 入口
@@ -31,4 +31,4 @@
 
 ## 本机数据
 
-模型权重（`Depth-Anything-V2/`）、测试照片（`pics/`）、实验日志（`experiment_runs/`）、`.pcba-workflow/`、建模运行时、密钥、论文材料留在本机，不进 Git。2026-10-28 重构后先运行一次 `docs/migrate_local_2026-10-28.ps1`（只移动、不删除，可加 `-DryRun` 先看），把被忽略的本机文件挪到新位置。
+模型权重（`Depth-Anything-V2/`）、测试照片（`pics/`）、实验日志（`experiment_runs/`）、`.pcba-workflow/`、建模运行时、密钥、论文材料留在本机，不进 Git。当前工作区沿用整理后的目录；2026-10-28 的迁移经过保存在[历史重构记录](docs/2026-10-28_repository_restructure.md)，一次性迁移脚本已于 2026-11-24 退役删除。

@@ -9,19 +9,17 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # 仓库根 = 本目录往上 6 层（apps/harmony/entry/src/main/cpp），随仓库一起移动
 get_filename_component(LINGTOUCH_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../.." ABSOLUTE)
 
-# 旧离线诊断接口的可选依赖。主应用通过系统 usbSubmitTransfer 取流。
-option(LINGTOUCH_HARMONY_LIBUSB "Build the getFileDescriptor + libusb alternative" OFF)
+# The application uses the complete SensorAdapter FD transport exclusively.
 
 set(LINGTOUCH_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-set(LINGTOUCH_WITH_LIBUSB ${LINGTOUCH_HARMONY_LIBUSB} CACHE BOOL "" FORCE)
+set(LINGTOUCH_WITH_LIBUSB ON CACHE BOOL "" FORCE)
 add_subdirectory("${LINGTOUCH_ROOT}/core" "${CMAKE_CURRENT_BINARY_DIR}/lingtouch_core")
 
-add_library(entry SHARED napi_init.cpp camera_napi.cpp cs30_sensor_adapter.cpp harmony_usb_transport.cpp)
+add_library(entry SHARED napi_init.cpp camera_napi.cpp cs30_sensor_adapter.cpp
+  harmony_usb_transport.cpp harmony_fd_usb_transport.cpp)
 target_link_libraries(entry PUBLIC libace_napi.z.so lingtouch_engine)
-if(LINGTOUCH_HARMONY_LIBUSB)
-  target_compile_definitions(entry PRIVATE LINGTOUCH_HARMONY_LIBUSB=1)
-  target_link_libraries(entry PUBLIC lingtouch_cs30_libusb)
-endif()
+target_compile_definitions(entry PRIVATE LINGTOUCH_HARMONY_LIBUSB=1)
+target_link_libraries(entry PUBLIC lingtouch_cs30_libusb)
 lingtouch_target_defaults(entry)
 
 # Real-time capture/geometry must stay optimized even when deployed with Run.

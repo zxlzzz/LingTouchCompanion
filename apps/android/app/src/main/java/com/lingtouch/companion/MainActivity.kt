@@ -71,6 +71,8 @@ class MainActivity : Activity() {
     private var fps = -1.0
     private var lastGridStatus = ""
     private var lastGroundAt = 0L
+    private var lastDetailAt = 0L
+    private var lastCells: String? = ""
 
     private val connectionToService = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
@@ -240,14 +242,20 @@ class MainActivity : Activity() {
         }
         cameraText.text = "相机：" + s.cameraStatus
         preview.update(s)
-        usbLogText.text = NativeCore.nativeUsbLog()
         handleText.text = "手柄：" + s.handleLink.state
+        renderGrid(JSONObject(NativeCore.nativeGridJson(s.handle)))
+        val now = SystemClock.elapsedRealtime()
+        // Keep live status/grid responsive; format longer diagnostics once a
+        // second instead of relaying out the whole scroll view every 200 ms.
+        if (now - lastDetailAt < 1000) return
+        lastDetailAt = now
+        val usbLog = NativeCore.nativeUsbLog()
+        if (usbLogText.text.toString() != usbLog) usbLogText.text = usbLog
         val imuSample = NativeCore.nativeLatestImu(s.handle)
         imuText.text = "IMU：" + s.imuLink.state + if (imuSample.isEmpty()) "" else "\n$imuSample"
-        renderGrid(JSONObject(NativeCore.nativeGridJson(s.handle)))
         val stats = JSONObject(NativeCore.nativeStatsJson(s.handle))
         val frames = stats.getLong("frames_processed")
-        val now = SystemClock.elapsedRealtime()
+        if (frames < lastFrames) { lastFrames = -1; fps = -1.0 }
         if (lastFrames >= 0 && now - lastFramesAt >= 2000) {
             fps = (frames - lastFrames) * 1000.0 / (now - lastFramesAt)
             lastFrames = frames
@@ -261,6 +269,9 @@ class MainActivity : Activity() {
         if (streaming && fps >= 0) lines += "处理帧率 %.1f 帧/秒（实测，最近 2 秒）".format(fps)
         lines += "已处理 ${stats.getLong("frames_processed")} 帧，计算忙时替换 ${stats.getLong("frames_dropped_busy")}，" +
             "上一帧计算 ${stats.getDouble("last_process_ms")} ms"
+        lines += "算法排队 %.1f ms，结果帧龄 %.1f ms".format(stats.optDouble("last_queue_wait_ms"), stats.optDouble("last_frame_age_ms"))
+        lines += s.captureProgress
+        lines += preview.diagnostics()
         lines += "已发帧 ${s.framesSent}，手柄确认刷新 ${s.framesShown}" +
             (if (s.lastFrameHex.isNotEmpty()) "，最后一帧 ${s.lastFrameHex}" else "")
         if (s.lastLog.isNotEmpty()) lines += s.lastLog
@@ -270,12 +281,13 @@ class MainActivity : Activity() {
 
     private fun renderGrid(g: JSONObject) {
         val status = g.getString("status")
-        gridStatusText.text = when (status) {
+        val gridMessage = when (status) {
             "ok" -> "栅格：正常"
             "ground_fit_failed" -> "栅格：地面拟合失败，整张为未知"
             "no_calibration" -> "栅格：没有可用内参，整张为未知"
             else -> "栅格：未连接"
         }
+        if (gridStatusText.text.toString() != gridMessage) gridStatusText.text = gridMessage
         val now = SystemClock.elapsedRealtime()
         if (status != lastGridStatus || now - lastGroundAt >= 1000) {
             groundDetailText.text = if (status == "ok") {
@@ -286,6 +298,8 @@ class MainActivity : Activity() {
             lastGroundAt = now
         }
         val cells = if (g.isNull("cells")) null else g.getString("cells")
+        if (cells == lastCells) return
+        lastCells = cells
         for (row in 0 until 6) {
             val far = 3.4 - 0.4 * row
             val label = "第 ${row + 1} 行（%.1f 到 %.1f 米）".format(far - 0.4, far)
@@ -346,7 +360,7 @@ class MainActivity : Activity() {
             return image
         }
         val colorPreview = previewPanel("彩色画面")
-        val depthPreview = previewPanel("深度画面（近亮远暗，黑色为无效）")
+        val depthPreview = previewPanel("深度画面（近亮远暗，黑色为无深度或超出显示范围）")
         column.addView(previewRow)
         preview = CameraPreview(colorPreview, depthPreview, text(12f).apply { text = "尚无相机画面" })
 
@@ -424,7 +438,7 @@ class MainActivity : Activity() {
                 "%s %04x:%04x USB %s，%d 个接口".format(it.deviceName, it.vendorId, it.productId, it.version, it.interfaceCount)
             }
             val report = "${Build.MANUFACTURER} ${Build.MODEL}，安卓 ${Build.VERSION.RELEASE}\n" +
-                "相机：${service?.cameraStatus}\nUSB 设备：\n$devices\n日志：\n${NativeCore.nativeUsbLog()}"
+                "相机：${service?.cameraStatus}\n${detailText.text}\n${preview.diagnostics()}\nUSB 设备：\n$devices\n日志：\n${NativeCore.nativeUsbLog()}"
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText("灵触诊断", report))
             planeText.text = "已复制，可直接粘贴发出"
