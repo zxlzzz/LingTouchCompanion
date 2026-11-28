@@ -19,3 +19,12 @@ if(ANDROID)
   target_link_libraries(lingtouch_jni PRIVATE log)
 endif()
 lingtouch_target_defaults(lingtouch_jni)
+
+# Keep real-time processing optimized in a debuggable phone build, retaining
+# symbols and the shared strict floating-point/calibration rules.
+option(LINGTOUCH_ANDROID_OPTIMIZE "Optimize real-time native processing" ON)
+if(LINGTOUCH_ANDROID_OPTIMIZE AND CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+  foreach(target lingtouch_jni lingtouch_base lingtouch_perception lingtouch_engine)
+    target_compile_options(${target} PRIVATE -O2)
+  endforeach()
+endif()

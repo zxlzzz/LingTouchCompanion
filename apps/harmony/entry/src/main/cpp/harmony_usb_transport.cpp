@@ -21,7 +21,8 @@ CameraStatus HarmonyUsbBridge::execute(HarmonyUsbCommand command,HarmonyUsbReply
   {
     std::lock_guard<std::mutex> lock(mutex_);
     if(aborted_ || !dispatcher_)return {CameraCode::kDisconnected,"鸿蒙 USB 服务未就绪"};
-    if(waiting_id_)return {CameraCode::kInvalidState,"USB 操作必须串行执行"};
+    if(waiting_id_)return {timed_out_?CameraCode::kIoError:CameraCode::kInvalidState,timed_out_?
+        "上一个系统 USB 操作超时但尚未结束，已禁止复用连接":"USB 操作必须串行执行"};
     command.request_id=next_id_++;waiting_id_=command.request_id;done_=false;dispatch=dispatcher_;
   }
   if(!dispatch(command)) {
@@ -29,11 +30,14 @@ CameraStatus HarmonyUsbBridge::execute(HarmonyUsbCommand command,HarmonyUsbReply
     return {CameraCode::kIoError,"无法把 USB 操作交给系统线程"};
   }
   std::unique_lock<std::mutex> lock(mutex_);
-  const auto wait=std::chrono::milliseconds(std::max<uint32_t>(20000,command.control.timeout_ms+5000));
+  const auto wait=std::chrono::milliseconds(20000);
   if(!ready_.wait_for(lock,wait,[&]{return done_ || aborted_;})) {
-    waiting_id_=0;return {CameraCode::kIoError,"等待系统 USB 操作完成超时"};
+    // Timeout is not cancellation. Keep the request fence until its actual
+    // completion; no command may overtake an OS call still using this pipe.
+    timed_out_=true;return {CameraCode::kIoError,"等待系统 USB 操作完成超时；连接已隔离，等待实际完成"};
   }
   waiting_id_=0;
+  timed_out_=false;
   if(aborted_)return {CameraCode::kDisconnected,"系统 USB 服务已关闭"};
   if(result_)reply=std::move(reply_);
   return result_;
@@ -41,6 +45,7 @@ CameraStatus HarmonyUsbBridge::execute(HarmonyUsbCommand command,HarmonyUsbReply
 void HarmonyUsbBridge::complete(uint64_t id,CameraStatus status,HarmonyUsbReply reply) {
   std::lock_guard<std::mutex> lock(mutex_);
   if(id!=waiting_id_ || done_ || aborted_)return;
+  if(timed_out_){waiting_id_=0;timed_out_=false;return;}
   result_=std::move(status);reply_=std::move(reply);done_=true;ready_.notify_all();
 }
 void HarmonyUsbBridge::abort() {
@@ -54,7 +59,7 @@ void HarmonyUsbBridge::set_sinks(uint64_t epoch,CameraUsbTransport::PacketSink p
   std::lock_guard<std::mutex> delivery(delivery_);
   std::lock_guard<std::mutex> lock(queue_mutex_);
   epoch_=queued_epoch_=epoch;packets_=std::move(packets);events_=std::move(events);
-  accepting_=bool(packets_);head_=queued_count_=0;queued_event_.reset();
+  accepting_=bool(packets_) || bool(events_);head_=queued_count_=0;queued_event_.reset();
   if(accepting_) {
     transfer_bytes_=std::min(transfer_bytes,size_t(128*3072));
     for(auto& batch:queue_)batch.bytes.resize(transfer_bytes_);
@@ -113,52 +118,5 @@ void HarmonyUsbBridge::receive_loop() {
       std::lock_guard<std::mutex> lock(queue_mutex_);accepting_=false;queued_count_=0;
     }
   }
-}
-HarmonyUsbTransport::~HarmonyUsbTransport(){close();}
-CameraStatus HarmonyUsbTransport::run(HarmonyUsbCommand command) {HarmonyUsbReply reply;return bridge_->execute(std::move(command),reply);}
-CameraStatus HarmonyUsbTransport::enumerate(std::vector<CameraUsbDevice>& devices) {
-  HarmonyUsbReply reply;auto s=bridge_->execute({},reply);if(s)devices=std::move(reply.devices);return s;
-}
-CameraStatus HarmonyUsbTransport::open(const std::string& id) {
-  if(opened_)return {CameraCode::kInvalidState,"USB 已打开"};
-  HarmonyUsbCommand command;command.operation=HarmonyUsbOperation::kOpen;command.device_id=id;
-  auto status=run(command);
-  if(status)opened_=true;
-  else {
-    // A timed-out system open can complete late. Queue its cleanup behind it.
-    HarmonyUsbCommand cleanup;cleanup.operation=HarmonyUsbOperation::kClose;run(cleanup);
-  }
-  return status;
-}
-CameraStatus HarmonyUsbTransport::claim(int id) {
-  HarmonyUsbCommand c;c.operation=HarmonyUsbOperation::kClaim;c.interface_number=id;return run(c);
-}
-CameraStatus HarmonyUsbTransport::set_alt(int id,int alt) {
-  HarmonyUsbCommand c;c.operation=HarmonyUsbOperation::kSetAlt;c.interface_number=id;c.alternate=alt;return run(c);
-}
-CameraStatus HarmonyUsbTransport::control(const CameraUsbControl& request,std::vector<uint8_t>& response) {
-  HarmonyUsbCommand c;c.operation=HarmonyUsbOperation::kControl;c.control=request;
-  HarmonyUsbReply reply;auto s=bridge_->execute(std::move(c),reply);if(s)response=std::move(reply.data);return s;
-}
-CameraStatus HarmonyUsbTransport::start_iso(const CameraIsoConfig& iso,PacketSink packets,EventSink events) {
-  ++epoch_;bridge_->set_sinks(epoch_,std::move(packets),std::move(events),size_t(iso.packet_bytes)*iso.packets);
-  HarmonyUsbCommand c;c.operation=HarmonyUsbOperation::kStartIso;c.iso=iso;c.epoch=epoch_;
-  const auto status=run(c);
-  // A partial submit failure also needs cancellation of successfully submitted requests.
-  streaming_=true;
-  if(!status)stop_iso();
-  return status;
-}
-CameraStatus HarmonyUsbTransport::stop_iso() {
-  bridge_->set_sinks(++epoch_,{},{});
-  if(!streaming_)return {};
-  HarmonyUsbCommand c;c.operation=HarmonyUsbOperation::kStopIso;
-  auto status=run(c);if(status)streaming_=false;return status;
-}
-CameraStatus HarmonyUsbTransport::close() {
-  auto stopped=stop_iso();
-  if(!opened_)return stopped;
-  HarmonyUsbCommand c;c.operation=HarmonyUsbOperation::kClose;
-  auto status=run(c);if(status)opened_=false;return stopped?status:stopped;
 }
 } // namespace lingtouch

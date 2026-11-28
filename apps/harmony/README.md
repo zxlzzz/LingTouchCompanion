@@ -4,20 +4,33 @@ ArkTS，Stage 模型。外壳只放只能用平台接口的东西：USB 授权�
 
 ```
 pages/Index.ets
- ├─ usb/Cs30Usb.ets → cameraOperation（异步）→ HarmonyCs30SensorAdapter
- │   → 原生 USB 请求经 TSFN 回到系统 usbManager → usbSubmitTransfer
- │   → 带会话号的批量回调 → 共用 Cs30CaptureSession → 深度 + JPEG → Engine
+ ├─ usb/Cs30Usb.ets（界面缓存/按需消息）→ workers/CameraWorker.ets
+ │   → usb/Cs30UsbController.ets（独占 USB pipe 和相机 API）
+ │   → HarmonyCs30SensorAdapter → 共用 Cs30CaptureSession → 深度 + JPEG → Engine
+ │   └─ 唯一采集路径：系统授权/打开/getFileDescriptor → 原生 FD/libusb → 原生有界接收队列
  ├─ device/HandleLink.ets  BLE FFE0 / FFE1 / FFE3
  └─ common/KeepAlive.ets  系统长时任务（需要真实满足任务类型条件）
 ```
 
-实现与限制见 [CS30 手机端采集说明](../../docs/cs30_mobile_capture.md)。默认 640×480 深度 + 960×540 彩色。原有 fd 实验接口保留，但主界面已改为连接、重启取流、断开；libusb 可选依赖默认关闭。
+实现与限制见 [CS30 手机端采集说明](../../docs/cs30_mobile_capture.md)。默认 640×480 深度 + 960×540 彩色。**2026-11-28 起，完整 SensorAdapter 的原生 FD 是唯一生产采集通道**：系统侧保留授权、打开、获取 FD、关闭；持续控制和等时传输都由原生 libusb 完成。旧的 ArkTS 系统收包队列、系统传输类、包注入导出和 `cameraTransport` 切换入口已移除，错误不会回退到旧路径。
+
+2026-11-27 晚的同一平板/同一进程日志中，可连续核对约 39 分 44 秒：采集/处理均约 9.7 帧/秒，前后没有持续下降，双路预览约 5 次/秒，进入 UI 的估计帧龄约 0.2 秒，坏包/队列溢出为零。用户确认结束时操作过设备。完整证据、清理范围、回归和限制见 [FD 采用记录](../../docs/2026-11-28_harmony_fd_adoption.md)。这不是 1～2 小时、其他机型或全部插拔/后台验收；清理版未部署。
+
+早期初始化/接口 BUSY 问题及兼容性修复过程保留在 [11-25 FD 初始化记录](../../docs/2026-11-25_harmony_fd_init_compat.md)，此前设计与独立复核见 [11-24 传输记录](../../docs/2026-11-24_harmony_usb_transport.md)和[检查记录](../../docs/2026-11-24_harmony_camera_review.md)。下方带日期的内容保留当时验证语境，当前取流策略以本节和最新记录为准。
+
+2026-11-28 随后根据 19:36 的实机掉线日志修正失效连接回收：必须同时有原生安全释放、原生 NO_DEVICE、旧设备已不在系统列表三项确认，才完成关闭 22 的旧 pipe 回收；不确定/设备仍在/地址复用时继续隔离。新设备没有权限时仍需前台授权。编译及主机回归通过，修复版未打包或部署，见 [FD 重连记录](../../docs/2026-11-28_harmony_fd_reconnect.md)。
 
 ## 编译（本地，DevEco Studio）
 
-打开 `apps/harmony/`，配置签名后运行。`compatibleSdkVersion` / `targetSdkVersion` 都是 `5.1.0(18)`：`usbSubmitTransfer`、`UsbDataTransferParams`、等时传输类型在 OpenHarmony 文档里都是 API 18 起。DevEco 装的 SDK 更新时可以只调高 `targetSdkVersion`。`modelVersion` 沿用 9/29 比赛版工程的 `6.0.0`，与 DevEco 版本不符时按 IDE 提示改。
+2026-11-25 已将预览改为固定双缓冲槽位、直接 PixelMap 绑定与真实 Image 完成确认。最新修订补充默认 FD、请求/实际通道核对、每五秒采集深度与真实 PixelMap 像素对比、格栅过滤计数，并显式隐藏空图片槽位以清除断开后的残留。见 [预览闪烁与延迟诊断](../../docs/2026-11-25_harmony_preview_latency.md)。当时的显示问题与待测结论保留在该记录；11-27 双流长时采样结果见最新 FD 采用记录。
 
-native 部分由 `entry/src/main/cpp/CMakeLists.txt` 把 `core/` 编进 `libentry.so`。系统传输使用 API 18，原生控制请求在工作线程等待，ArkTS 事件循环执行平台调用。
+打开 `apps/harmony/`，配置签名后运行。`compatibleSdkVersion` / `targetSdkVersion` 都是 `5.1.0(18)`，本轮保留既有系统版本基线，不再使用系统 `usbSubmitTransfer` 持续取流。DevEco 装的 SDK 更新时可以只调高 `targetSdkVersion`。`modelVersion` 沿用 9/29 比赛版工程的 `6.0.0`，与 DevEco 版本不符时按 IDE 提示改。
+
+native 部分由 `entry/src/main/cpp/CMakeLists.txt` 把 `core/` 编进 `libentry.so`。相机控制与传输在原生线程执行；ArkTS 仅处理少量授权/打开/获取 FD/关闭命令。
+
+## 历史验证与问题处理
+
+以下是对应日期的历史结果，旧系统队列已于 2026-11-28 退役。
 
 2026-11-18 已用本机 DevEco Studio / SDK 26.0.1 Beta1 完成原生 C++17、ArkTS 编译及签名 HAP 打包。已在主机跑过 `tools/napi_host_test.js` 和 `tools/camera_host_test.js`。后者运行真实采集控制器和真实 Node 插件，用模拟系统 USB 验证异步双流、取消排空、断线恢复、授权失败和小批次降级；模拟 USB 不能代替真机。
 
@@ -27,19 +40,19 @@ HUAWEI MatePad Pro DAL-W00（HarmonyOS 7.0.0 / API 26）已安装运行过，但
 
 随后“包 8”出现在只有 8 包的请求中，定位该次负长度为原生描述数组读取越界：OpenHarmony 的 `napi_get_typedarray_info` 返回字节数，原代码按 Node 的元素数语义再次乘 4。现由 `cpp/napi_bytes.h` 统一处理两平台长度单位并检查底层容量、偏移和对齐；主取流路径直接传描述的 ArrayBuffer。已通过标准 Node 和模拟鸿蒙字节数语义两套真实插件测试及 DevEco HAP 构建，等待该修复的真实相机复测。
 
-主机测试插件的构建需同时包含 `napi_init.cpp`、`camera_napi.cpp`、`cs30_sensor_adapter.cpp`、`harmony_usb_transport.cpp`，并链接更新后的核心；Node 头文件适配方法见 `tools/napi_host_test.js` 开头。Node >=22.13 可运行：
+当前主机测试插件的构建需包含 `napi_init.cpp`、`camera_napi.cpp`、`cs30_sensor_adapter.cpp`、`harmony_usb_transport.cpp`、`harmony_fd_usb_transport.cpp` 及测试专用 `tools/fd_libusb_host_stub.cpp`，并链接更新后的核心；Node 头文件适配方法见 `tools/napi_host_test.js` 开头。Node >=22.13 可运行：
 
 ```bash
 node apps/harmony/tools/camera_host_test.js /absolute/path/entry.node .
 ```
 
-为覆盖鸿蒙 NAPI 的长度差异，主机插件另编一份：把普通 Node shim 的 include 路径换为 `apps/harmony/tools/ohos_napi_shim`，加 `-D__OHOS__`，输出为 `entry-ohos.node`。对它运行同一 `camera_host_test.js` 和 `napi_host_test.js`；测试专用 shim 让 Node 返回鸿蒙的 TypedArray 字节数语义，包含非零偏移和视图周围负数的越界回归。该 shim 只用于主机测试。
+为覆盖鸿蒙 NAPI 的长度差异，主机插件另编一份：把普通 Node shim 的 include 路径换为 `apps/harmony/tools/ohos_napi_shim`，加 `-D__OHOS__`，输出为 `entry-ohos.node`。对它运行同一 `camera_host_test.js` 和 `napi_host_test.js`；测试专用 shim 让 Node 返回鸿蒙的 TypedArray 字节数语义，只用于主机 NAPI 长度语义验证。当前 `camera_host_test.js` 检查 FD 授权和关闭边界，测试 libusb 主动拒绝初始化，不伪造双流；FD 传输行为由原生故障测试覆盖。该 shim 和 stub 均不用于生产构建。
 
 ## 界面
 
 - 连接按钮请求深度和彩色；重启按钮停止后重新开流，断开按钮取消并排空请求后释放连接。
 - 9×6 栅格按行显示（· 空、■ 障碍、? 未知），每行有读屏文字（accessibilityText）。
-- 彩色和深度预览来自同组真实采集帧，最多每秒更新 5 次；彩色异步解码，深度按 0.1–5 m 显示为近亮远暗、无效黑色。后台暂停预览，停止与重连会清除旧画面。
+- 彩色和深度预览来自同组真实采集帧，最多每秒更新 5 次；彩色异步解码，深度按 0.1–5 m 显示为近亮远暗，无深度或超出显示范围的点为黑色。后台暂停预览，停止与重连会清除旧画面。
 - 栅格主状态独立显示，地面诊断的具体比例每秒更新；地面拟合失败时仍全部为未知，没有放宽拟合条件。
 - 没连设备显示“未连接”，拿不到的值不显示；帧率只在开流后用实测帧数算。
 - 状态 2 的触点表示（平 / 凸）待 Hsinlung 定：配置里没设定时不预选，必须手选才能发帧。

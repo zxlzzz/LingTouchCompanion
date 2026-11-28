@@ -8,6 +8,6 @@
 | [headset/](headset/glass.md) | 头戴部分方案（`glass.md`） |
 | [tools/](tools/) | 浏览器 BLE 调试页：`ble_mobile_controller.html`（ROT180 映射）、`ble_testbench.html`（旧 PROD 映射） |
 
-**建模命令在 `hardware/models/` 下执行。** 各模型 README 里写的“从仓库根运行”（例如 `./3mf/.runtime/structural-runtime/Scripts/python.exe -B 3mf/regenerate.py --require-baseline`）指的就是这个目录：三个模型目录互相用 `../../3mf/…`、`parents[1]` 引用，所以保持同级、内容一个字节没改。本机的 `3mf/.runtime/` 等被忽略的文件要用 `docs/migrate_local_2026-10-28.ps1` 挪过来；`Handle_NewPCB_2026-10-20` 的脚本读 `.pcba-workflow/`，迁移脚本会在本目录下建指向仓库根 `.pcba-workflow` 的目录联接。
+**建模命令在 `hardware/models/` 下执行。** 各模型 README 里写的“从仓库根运行”（例如 `./3mf/.runtime/structural-runtime/Scripts/python.exe -B 3mf/regenerate.py --require-baseline`）指的就是这个目录：三个模型目录互相用 `../../3mf/…`、`parents[1]` 引用，所以保持同级。历史迁移曾处理本机被忽略的 `3mf/.runtime/` 等文件，并为读取 `.pcba-workflow/` 的模型工具建立目录联接。迁移经过见[重构记录](../docs/2026-10-28_repository_restructure.md)；一次性迁移脚本已退役，当前使用前核对现有目录和联接即可。
 
 模型里的 C:/ 绝对路径和少数断链是移动前就有的，作为历史记录原样保留。

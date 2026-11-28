@@ -411,6 +411,11 @@ static napi_value RegisterExports(napi_env env, napi_value exports) {
 }
 EXTERN_C_END
 
+#ifdef NODE_API_MODULE_GET_API_VERSION
+// Node host tests must register separately for every Worker environment.
+NAPI_MODULE(entry, RegisterExports)
+#else
 static napi_module g_module = {1, 0, nullptr, RegisterExports, "entry", nullptr, {nullptr}};
 
 extern "C" __attribute__((constructor)) void RegisterEntryModule(void) { napi_module_register(&g_module); }
+#endif

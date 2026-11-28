@@ -3,13 +3,17 @@
  * 界面不放假数据：没连设备显示「未连接」，拿不到的值不显示。
  */
 import { abilityAccessCtrl, common, Permissions } from '@kit.AbilityKit';
-import { image } from '@kit.ImageKit';
 import core from 'libentry.so';
 import { cs30Usb } from '../usb/Cs30Usb';
+import { CameraGridCounts } from '../usb/CameraMessages';
 import { HandleCallbacks, HandleLink, HandleState } from '../device/HandleLink';
 import { WitImuLink } from '../device/WitImuLink';
 import { startKeepAlive, stopKeepAlive } from '../common/KeepAlive';
 import { CameraPreview, PreviewImages } from '../camera/CameraPreview';
+import { PreviewImage } from '../camera/PreviewImage';
+import { PreviewSurface, PreviewView, PreviewTile } from '../camera/PreviewSurface';
+import { FrameCallback } from '@kit.ArkUI';
+import { image } from '@kit.ImageKit';
 
 interface GroundJson {
   ok: boolean;
@@ -25,6 +29,7 @@ interface GridJson {
   frame_id: number | null;
   cells: string | null;
   ground: GroundJson;
+  counts: CameraGridCounts;
 }
 
 interface StatsJson {
@@ -36,6 +41,8 @@ interface StatsJson {
   frames_processed: number;
   frames_dropped_busy: number;
   last_process_ms: number;
+  last_queue_wait_ms: number;
+  last_frame_age_ms: number;
 }
 
 class GridRow {
@@ -81,6 +88,13 @@ function stateText(s: HandleState): string {
   return '未连接';
 }
 
+class PreviewCommit extends FrameCallback {
+  private surface: PreviewSurface;
+  private revision: number;
+  constructor(surface: PreviewSurface, revision: number) { super(); this.surface = surface; this.revision = revision; }
+  onIdle(timeLeftInNano: number): void { this.surface.committed(this.revision); }
+}
+
 @Entry
 @Component
 struct Index {
@@ -99,13 +113,42 @@ struct Index {
   @State groundDetail: string = '';
   @State previewText: string = '尚无相机画面';
   @State previewProgress: string = '';
-  @State colorPreview: image.PixelMap | undefined = undefined;
-  @State depthPreview: image.PixelMap | undefined = undefined;
+  @State colorFirst: image.PixelMap | undefined = undefined;
+  @State colorSecond: image.PixelMap | undefined = undefined;
+  @State depthFirst: image.PixelMap | undefined = undefined;
+  @State depthSecond: image.PixelMap | undefined = undefined;
+  @State colorFirstToken: number = 0;
+  @State colorSecondToken: number = 0;
+  @State depthFirstToken: number = 0;
+  @State depthSecondToken: number = 0;
+  @State colorFront: number = -1;
+  @State depthFront: number = -1;
+  private imageEvents: number = 0;
+  private imageFailures: number = 0;
   private preview: CameraPreview = new CameraPreview((images: PreviewImages | undefined, message: string) => {
-    this.colorPreview = images?.color;
-    this.depthPreview = images?.depth;
+    if (images === undefined) { this.colorSurface.clear(); this.depthSurface.clear(); }
+    else {
+      if (images.color !== undefined) this.colorSurface.offer(new PreviewTile(images.colorToken, images.color));
+      if (images.depth !== undefined) this.depthSurface.offer(new PreviewTile(images.depthToken, images.depth));
+    }
     this.previewText = message;
-  });
+  }, usb);
+  private colorSurface: PreviewSurface = new PreviewSurface((view: PreviewView) => {
+    this.colorFirstToken = view.first.token; this.colorSecondToken = view.second.token;
+    this.colorFirst = view.first.map; this.colorSecond = view.second.map; this.colorFront = view.front;
+    this.getUIContext().postFrameCallback(new PreviewCommit(this.colorSurface, view.revision));
+  }, (token: number) => this.preview.attached(token), (token: number) => this.preview.detached(token),
+    (token: number) => this.preview.colorDisplayed(token),
+    (token: number, message: string) => this.preview.colorRejected(token, message),
+    (revision: number) => this.getUIContext().postFrameCallback(new PreviewCommit(this.colorSurface, revision)));
+  private depthSurface: PreviewSurface = new PreviewSurface((view: PreviewView) => {
+    this.depthFirstToken = view.first.token; this.depthSecondToken = view.second.token;
+    this.depthFirst = view.first.map; this.depthSecond = view.second.map; this.depthFront = view.front;
+    this.getUIContext().postFrameCallback(new PreviewCommit(this.depthSurface, view.revision));
+  }, (token: number) => this.preview.attached(token), (token: number) => this.preview.detached(token),
+    (token: number) => this.preview.depthDisplayed(token),
+    (token: number, message: string) => this.preview.depthRejected(token, message),
+    (revision: number) => this.getUIContext().postFrameCallback(new PreviewCommit(this.depthSurface, revision)));
   private lastGroundAt: number = 0;
   private lastGridStatus: string = '';
   private lastCellsKey: string = '!initial';
@@ -117,6 +160,25 @@ struct Index {
   private lastFrames: number = -1;
   private lastFramesAt: number = 0;
   private fps: number = -1;
+  private lastPerfAt: number = 0;
+
+  private imageLoaded(surface: PreviewSurface, channel: string, slot: number, token: number,
+    status: number, width: number, height: number, contentWidth: number, contentHeight: number): void {
+    const accepted = surface.loaded(slot, token, status, width, height, contentWidth, contentHeight);
+    this.imageEvents++;
+    if (this.imageEvents <= 8 || this.imageEvents % 60 === 0)
+      console.info('[LTCameraImage] ' + JSON.stringify({ channel: channel, event: 'complete', slot: slot,
+        token: token, status: status, width: width, height: height, contentWidth: contentWidth,
+        contentHeight: contentHeight, accepted: accepted }));
+  }
+  private imageFailed(surface: PreviewSurface, channel: string, slot: number, token: number, message: string): void {
+    const detail = typeof message === 'string' && message !== '' ? message : '图像控件未提供失败原因';
+    const accepted = surface.failed(slot, token, detail);
+    this.imageFailures++;
+    if (this.imageFailures <= 8 || this.imageFailures % 30 === 0)
+      console.warn('[LTCameraImage] ' + JSON.stringify({ channel: channel, event: 'error', slot: slot,
+        token: token, accepted: accepted, message: detail.slice(0, 240) }));
+  }
 
   aboutToAppear(): void {
     this.coreError = core.init();
@@ -216,7 +278,12 @@ struct Index {
       this.gridStatus = `核心初始化失败：${this.coreError}`;
       return;
     }
-    this.cameraText = `相机：${usb.status}`;
+    usb.refresh();
+    const mode = usb.cameraStatus();
+    const requested = usb.requestedTransport() === 'fd' ? '原生 FD' : '系统 USB';
+    const actual = !mode.receiving ? '等待取流' :
+      (mode.transport === 'fd' ? '原生 FD' : (mode.transport === 'system' ? '系统 USB' : '未知'));
+    this.cameraText = `相机：${usb.status}；请求：${requested}；实际：${actual}`;
     this.preview.update().catch((e: Error) => {
       this.previewText = `预览失败：${e.message}`;
     });
@@ -270,7 +337,7 @@ struct Index {
     if (refreshAt - this.lastDetailAt < 1000) return;
     this.lastDetailAt = refreshAt;
     const st = JSON.parse(core.statsJson()) as StatsJson;
-    const capture = core.cameraStatus();
+    const capture = usb.cameraStatus();
     this.previewProgress = `已收 ${capture.receivedFrames} 组；${this.preview.progress()}；` +
       `距新数据 ${capture.lastFrameAgeMs >= 0 ? capture.lastFrameAgeMs.toFixed(0) + ' ms' : '无数据'}`;
     const now = Date.now();
@@ -292,9 +359,16 @@ struct Index {
       `距上一组 ${capture.lastFrameAgeMs >= 0 ? capture.lastFrameAgeMs.toFixed(0) + ' ms' : '无数据'}；` +
       `预览复制 ${capture.previewCopies} 次，界面刷新最大延迟 ${this.maxRefreshLagMs} ms`);
     lines.push(this.preview.diagnostics());
+    lines.push(`格栅帧 ${g.frame_id ?? 0}：有效深度 ${g.counts.value_valid}/${g.counts.pixels}，` +
+      `边缘过滤后 ${g.counts.after_wrap}，飞点过滤后 ${g.counts.after_flying}，格栅内 ${g.counts.in_grid}`);
+    lines.push(`算法排队 ${st.last_queue_wait_ms.toFixed(1)} ms，处理后帧龄 ${st.last_frame_age_ms.toFixed(1)} ms`);
     lines.push(`已发帧 ${this.framesSent}，手柄确认刷新 ${handle.framesShown}`);
     lines.push(usb.diagnostics);
     this.detailText = lines.join('\n');
+    if (refreshAt - this.lastPerfAt >= 5000) {
+      this.lastPerfAt = refreshAt;
+      console.info('[LTCameraUI] ' + this.preview.metrics() + ' refreshLagMaxMs=' + this.maxRefreshLagMs);
+    }
   }
 
   build() {
@@ -311,36 +385,31 @@ struct Index {
           this.cameraText = err ? `相机：开流失败：${err}` : `相机：${usb.status}`;
         })
         Button('断开相机').onClick(async () => {
-          await usb.stop();
+          try { await usb.stop(); }
+          catch (e) { this.cameraText = '相机：断开失败：' + (e as Error).message; }
         })
 
         Row({ space: 8 }) {
           Column({ space: 4 }) {
             Text('彩色画面').fontSize(13)
-            if (this.colorPreview !== undefined) {
-              Image(this.colorPreview)
-                .width('100%').height(160).objectFit(ImageFit.Contain).backgroundColor('#111111')
-                .accessibilityText('CS30 彩色实时画面')
-                .onComplete(() => this.preview.colorDisplayed())
-                .onError(() => this.preview.colorDisplayed())
-            } else {
-              Text('等待彩色画面').fontSize(13).width('100%').height(160)
-            }
+            PreviewImage({ firstSource: $colorFirst, secondSource: $colorSecond,
+              firstToken: this.colorFirstToken, secondToken: this.colorSecondToken, front: this.colorFront,
+              label: 'CS30 彩色实时画面',
+              onLoaded: (slot: number, token: number, status: number, w: number, h: number, cw: number, ch: number) =>
+                this.imageLoaded(this.colorSurface, 'color', slot, token, status, w, h, cw, ch),
+              onFailed: (slot: number, token: number, message: string) => this.imageFailed(this.colorSurface, 'color', slot, token, message) })
           }.layoutWeight(1)
           Column({ space: 4 }) {
             Text('深度画面').fontSize(13)
-            if (this.depthPreview !== undefined) {
-              Image(this.depthPreview)
-                .width('100%').height(160).objectFit(ImageFit.Contain).backgroundColor('#111111')
-                .accessibilityText('CS30 深度实时画面，近亮远暗，黑色表示没有有效距离')
-                .onComplete(() => this.preview.depthDisplayed())
-                .onError(() => this.preview.depthDisplayed())
-            } else {
-              Text('等待深度画面').fontSize(13).width('100%').height(160)
-            }
+            PreviewImage({ firstSource: $depthFirst, secondSource: $depthSecond,
+              firstToken: this.depthFirstToken, secondToken: this.depthSecondToken, front: this.depthFront,
+              label: 'CS30 深度实时画面，近亮远暗，黑色表示没有深度或超出显示范围',
+              onLoaded: (slot: number, token: number, status: number, w: number, h: number, cw: number, ch: number) =>
+                this.imageLoaded(this.depthSurface, 'depth', slot, token, status, w, h, cw, ch),
+              onFailed: (slot: number, token: number, message: string) => this.imageFailed(this.depthSurface, 'depth', slot, token, message) })
           }.layoutWeight(1)
         }.width('100%')
-        Text(`${this.previewText}；深度 0.1～5 m，近亮远暗，黑色为无效`).fontSize(12)
+        Text(`${this.previewText}；深度 0.1～5 m，近亮远暗，黑色为无深度或超出显示范围`).fontSize(12)
         Text(this.previewProgress).fontSize(12)
 
         Text(this.gridStatus).fontSize(16)

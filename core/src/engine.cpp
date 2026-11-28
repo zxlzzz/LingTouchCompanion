@@ -1,6 +1,7 @@
 #include "lingtouch/engine.h"
 
 #include <chrono>
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -159,6 +160,7 @@ Status Engine::submit_frame(const FrameBundle& bundle) {
   pending_ = frame;
   pending_intrinsics_ = in;
   pending_session_ = capture_session_;
+  pending_enqueued_ns_ = monotonic_time_ns();
   pending_ready_ = true;
   pending_cv_.notify_one();
   return Status::success();
@@ -181,6 +183,7 @@ void Engine::on_frame(const uint8_t* data, size_t size) {
   pending_.capture_time_ns = monotonic_time_ns();
   pending_intrinsics_.reset();
   pending_session_ = capture_session_;
+  pending_enqueued_ns_ = monotonic_time_ns();
   pending_ready_ = true;
   pending_cv_.notify_one();
 }
@@ -190,6 +193,7 @@ void Engine::worker_loop() {
   size_frame(&frame);
   for (;;) {
     uint64_t session = 0;
+    int64_t enqueued_ns = 0;
     std::optional<CameraIntrinsics> captured_intrinsics;
     {
       std::unique_lock<std::mutex> lock(pending_mutex_);
@@ -197,10 +201,12 @@ void Engine::worker_loop() {
       if (stopping_) return;
       std::swap(frame, pending_);
       session = pending_session_;
+      enqueued_ns = pending_enqueued_ns_;
       captured_intrinsics = pending_intrinsics_;
       pending_ready_ = false;
     }
     const auto t0 = std::chrono::steady_clock::now();
+    const double queue_wait_ms = std::max(0.0,double(monotonic_time_ns()-enqueued_ns)/1000000.0);
     OccupancyGrid grid;
     {
       std::lock_guard<std::mutex> lock(pipeline_mutex_);
@@ -227,6 +233,12 @@ void Engine::worker_loop() {
     has_frame_ = true;
     ++stats_.frames_processed;
     stats_.last_process_ms = ms;
+    stats_.total_process_ms += ms;
+    stats_.max_process_ms = std::max(stats_.max_process_ms,ms);
+    stats_.last_queue_wait_ms = queue_wait_ms;
+    stats_.last_frame_age_ms = frame.capture_time_ns>0?
+        std::max(0.0,double(monotonic_time_ns()-frame.capture_time_ns)/1000000.0):-1;
+    stats_.last_processed_frame_id = frame.frame_id;
   }
 }
 
@@ -252,19 +264,26 @@ Status Engine::save_latest_frame(const std::string& path) const {
   if (!latest_frame(&f)) return Status::failure("还没有收到帧");
   std::ofstream out(path, std::ios::binary);
   if (!out) return Status::failure("打不开文件：" + path);
-  for (uint16_t v : f.depth_mm) {
-    const char b[2] = {static_cast<char>(v & 0xff), static_cast<char>(v >> 8)};
-    out.write(b, 2);
+  std::vector<char> bytes(f.depth_mm.size()*2);
+  for(size_t i=0;i<f.depth_mm.size();++i){
+    bytes[2*i]=static_cast<char>(f.depth_mm[i]&0xff);
+    bytes[2*i+1]=static_cast<char>(f.depth_mm[i]>>8);
   }
+  out.write(bytes.data(),static_cast<std::streamsize>(bytes.size()));
   return out ? Status::success() : Status::failure("写文件失败：" + path);
 }
 
 Result<OccupancyGrid> Engine::process_frame_file(const std::string& path) {
-  std::ifstream in(path, std::ios::binary);
+  std::ifstream in(path, std::ios::binary | std::ios::ate);
   if (!in) return Result<OccupancyGrid>::failure("打不开文件：" + path);
-  const std::vector<uint8_t> raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-  if (raw.size() != cs30::kFrameBytes)
-    return Result<OccupancyGrid>::failure("帧文件应为 614400 字节，实际 " + std::to_string(raw.size()));
+  const auto length=in.tellg();
+  if(length!=static_cast<std::streamoff>(cs30::kFrameBytes))
+    return Result<OccupancyGrid>::failure("帧文件应为 614400 字节，实际 " + std::to_string(static_cast<long long>(length)));
+  in.seekg(0);
+  std::vector<uint8_t> raw(cs30::kFrameBytes);
+  if(!in.read(reinterpret_cast<char*>(raw.data()),static_cast<std::streamsize>(raw.size())) ||
+      in.peek()!=std::ifstream::traits_type::eof())
+    return Result<OccupancyGrid>::failure("帧文件读取失败或长度发生变化");
   DepthFrame f;
   size_frame(&f);
   for (size_t i = 0; i < f.depth_mm.size(); ++i) f.depth_mm[i] = static_cast<uint16_t>(raw[2 * i] | (raw[2 * i + 1] << 8));

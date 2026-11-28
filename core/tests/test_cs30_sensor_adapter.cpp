@@ -216,4 +216,20 @@ LT_TEST(harmony_receive_queue_copies_buffers_and_bounds_backlog) {
   LT_CHECK(failed_ready.wait_for(std::chrono::seconds(2))==std::future_status::ready);
   bridge.set_sinks(11,{},{});
 }
+LT_TEST(harmony_system_timeout_fences_pipe_until_actual_late_completion) {
+  HarmonyUsbBridge bridge;uint64_t id=0;int dispatched=0;
+  bridge.set_dispatcher([&](const HarmonyUsbCommand& c){id=c.request_id;++dispatched;return true;});
+  HarmonyUsbReply reply;
+  const auto result=bridge.execute({},reply);
+  LT_CHECK(!result && result.message.find("超时")!=std::string::npos);
+  LT_CHECK(bridge.execute({},reply).code==CameraCode::kIoError && dispatched==1);
+  const auto old_id=id;
+  bridge.complete(id,{},{});
+  bridge.set_dispatcher([&](const HarmonyUsbCommand& c){
+    ++dispatched;LT_CHECK(c.request_id>old_id);
+    bridge.complete(old_id,{CameraCode::kIoError,"duplicate late completion"},{});
+    bridge.complete(c.request_id,{},{});return true;
+  });
+  LT_CHECK(bridge.execute({},reply) && dispatched==2);
+}
 LT_TEST_MAIN()
