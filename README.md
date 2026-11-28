@@ -7,10 +7,10 @@
 | 文件夹 | 归属 | 内容 |
 |---|---|---|
 | [core/](core/README.md) | 大家共用 | C++17 端侧核心：类型、模块接口、点阵编码、全部参数、给外壳的门面、顶层 CMake |
-| [perception/](perception/README.md) | 视觉同学 | `native/` CS30 协议与拆帧、几何、0/1/2；`cs30/` 协议材料；`lab/` Python 实验位 |
-| 相机驱动（跨文件夹） | 相机同学 | 唯一一套：`perception/native/` 的 `cs30_capture`，加 `apps/android`、`apps/harmony` 的适配器和 USB 传输，接口 `core/include/lingtouch/modules.h` 的 `SensorAdapter`；说明 [docs/cs30_mobile_capture.md](docs/cs30_mobile_capture.md)（随驱动改） |
-| [agent/](agent/README.md) | 对话 agent 同学 | `native/` agent 与语音接口；`backend/` Node.js 导航与命令解析服务 |
-| [apps/](apps/README.md) | 交互同学 | `android/`（Kotlin）、`harmony/`（ArkTS，平板优先） |
+| [perception/](perception/README.md) | 同学 | `native/` CS30 协议与拆帧、几何、0/1/2；`cs30/` 协议材料；`lab/` Python 实验位 |
+| 相机驱动（跨文件夹） | 同学 | 唯一一套：`perception/native/` 的 `cs30_capture`，加 `apps/android`、`apps/harmony` 的适配器和 USB 传输，接口 `core/include/lingtouch/modules.h` 的 `SensorAdapter`；说明 [docs/cs30_mobile_capture.md](docs/cs30_mobile_capture.md)（随驱动改） |
+| [agent/](agent/README.md) | 同学 | `native/` agent 与语音接口；`backend/` Node.js 导航与命令解析服务 |
+| [apps/](apps/README.md) | 同学 | `android/`（Kotlin）、`harmony/`（ArkTS，平板优先） |
 | [hardware/](hardware/README.md) | Hsinlung | 固件、3D 模型、PCB、头戴方案、BLE 调试页 |
 | [experiments/chi2027/](experiments/chi2027/README.md) | Hsinlung | 论文实验通路（手机拍摄 + 电脑深度推理） |
 | [docs/](docs/README.md) | — | [文档索引](docs/README.md)、[按时间的变更记录](docs/change_log.md)、[历史方案](docs/plans/)、[真机验收记录要求](docs/device_tests.md) |

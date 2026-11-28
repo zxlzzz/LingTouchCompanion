@@ -157,6 +157,16 @@
 - **版本与边界：** SensorAdapter 接口和算法未改；本轮未生成/签名/安装 HAP/APK，也未重启设备/应用或提交推送。修复版待 DevEco 部署后做拔插重连，不能保证已消除所有硬件掉线。
 - **详细记录：** [FD 重连修复](2026-11-28_harmony_fd_reconnect.md)。此前 FD 源码哈希未变仅对应早一轮旧路径清理，本次增加的是异常恢复状态和关闭确认。
 
+## 2026-11-28｜新板编码、App 与核心之间的接口
+
+- **需求与来源：** Hsinlung 11-28 定：仓库里的软件全部交给同学，他只验收；只定“要做什么”和接口，接手柄（新板编码）归他这边。当晚让 Claude 直接开始：先写接口，再做新板编码。
+- **时间：** 2026-11-28 23:08 开始，23:32 前完成编码、接口和主机测试（北京时间）。
+- **修改范围：** `core/include/lingtouch/tactile.h` 加手柄一帧 `HandleFrame`（主阵 54 点 + 信号位 6 点）、新板 10 字节编码 `encode_pcb12`/`decode_pcb12`、信号位缩略、出行图拼帧，实现在 `core/src/tactile_pcb12.cpp`；配置加 `tactile.max_raised_dots`（20）和 `height_view.max_forward_m`（2.0）；`Engine` 加 `encode_handle`、`encode_travel`。新接口（只声明、没实现）：`core/include/lingtouch/session.h`（模式、用户指令、播报、手柄画面、寻物目标与结果、预警），`types.h` 的 `HeightGrid` 与 `modules.h` 的 `HeightView`；`agent.h` 的动作改成 `UserCommand`，`speech.h`、`agent.h` 加工厂函数。两个 App 的手柄链路换成 C4-AI 决赛版（c4ai-final 分支）的新板版本，测试页发帧改走 `encodeLatestPcb12` / `nativeEncodeLatestPcb12`。根 README 去掉按人分的归属。
+- **解决了什么：** main 上原来只有旧板编码，App 连不了新手柄；新板编码只在 c4ai-final 的 ArkTS 界面层里，安卓用不上。现在编码在共用核心里，和播放页逐字节一致。
+- **验证：** 新板向量由 `core/tools/gen_pcb12_vectors.mjs` 从 `hardware/tools/pcb1_2_player.html` 生成（692 行）；其中上限 20 的 171 条出行图向量另与 c4ai-final 的 `NewBoardFrame.ets` 逐字节对比，0 条不一致。主机 CTest 18/18 通过（新增 `test_tactile_pcb12`、`test_interfaces`、`pcb12_vectors_up_to_date`）。鸿蒙 Node-API 胶水在主机上编出并跑通 `napi_host_test.js`（含新板编码）；安卓 JNI 胶水用桌面 JNI 头做了语法检查。
+- **剩余问题：** ArkTS、Kotlin 部分没有编译过（手柄链路两份是 c4ai-final 原文，测试页只改了一行），要在 DevEco / Android Studio 里编一次；没有在真机和手柄上跑过。同时凸起上限 20 是估算值；状态 2 凸还是平、超过上限时留哪些，仍待 Hsinlung 定。
+- **版本与操作：** 未生成安装包；提交由 Hsinlung 推送。
+
 ## 后续新增记录模板
 
 | 字段 | 填写要求 |
