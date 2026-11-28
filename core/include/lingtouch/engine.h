@@ -32,6 +32,11 @@ struct EngineStats {
   uint64_t frames_processed = 0;
   uint64_t frames_dropped_busy = 0;
   double last_process_ms = 0;
+  double total_process_ms = 0;
+  double max_process_ms = 0;
+  double last_queue_wait_ms = 0;
+  double last_frame_age_ms = -1; // From complete capture to completed inference.
+  uint64_t last_processed_frame_id = 0;
 };
 
 class Engine {
@@ -102,6 +107,7 @@ class Engine {
   std::optional<CameraIntrinsics> pending_intrinsics_;
   uint64_t capture_session_ = 0;
   uint64_t pending_session_ = 0;
+  int64_t pending_enqueued_ns_ = 0;
 
   mutable std::mutex result_mutex_;
   OccupancyGrid latest_grid_;

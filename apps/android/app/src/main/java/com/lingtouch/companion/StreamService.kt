@@ -22,6 +22,9 @@ import android.os.PowerManager
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import android.util.Log
+import org.json.JSONObject
 
 /**
  * 前台服务（connectedDevice 类型）：持有核心、CS30 的 USB 连接和手柄 BLE 链路，切到后台或息屏后继续
@@ -41,7 +44,7 @@ class StreamService : Service(), HandleLink.Listener {
 
     private val binder = LocalBinder()
     private val main = Handler(Looper.getMainLooper())
-    private var connection: UsbDeviceConnection? = null
+    @Volatile private var connection: UsbDeviceConnection? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var foreground = false
     private val cameraWorker = Executors.newSingleThreadScheduledExecutor()
@@ -55,6 +58,14 @@ class StreamService : Service(), HandleLink.Listener {
     private var retryCount = 0
     private var retryAt = Long.MAX_VALUE
     private var healthySince = 0L
+    private val controlPending = AtomicBoolean(false)
+    private val stopPending = AtomicBoolean(false)
+    private var lastPerfAt = 0L
+    private var lastReceived = 0L
+    private var lastProcessed = 0L
+    private var lastPerfEpoch = -1L
+    @Volatile var captureProgress = "通道：Android 授权 FD；尚未取流"
+        private set
 
     private val usbEvents = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -64,8 +75,8 @@ class StreamService : Service(), HandleLink.Listener {
             cameraWorker.execute {
                 if (destroying) return@execute
                 if (intent.action == UsbManager.ACTION_USB_DEVICE_DETACHED && device.deviceName == cameraDeviceName) {
-                    closeCameraOnWorker()
-                    cameraStatus = "相机已断开，等待重新插入"
+                    val error = closeCameraOnWorker()
+                    cameraStatus = error ?: "相机已断开，等待重新插入"
                     retryAt = Long.MAX_VALUE
                 } else if (intent.action == UsbManager.ACTION_USB_DEVICE_ATTACHED && wantCamera) {
                     retryCount = 0
@@ -166,15 +177,20 @@ class StreamService : Service(), HandleLink.Listener {
 
     /** All connection changes are serialized on the service's camera worker. */
     fun openCamera(device: UsbDevice, completed: (String?) -> Unit = {}) {
+        if (!controlPending.compareAndSet(false, true)) {
+            main.post { completed("相机正在处理操作，请稍后重试") }
+            return
+        }
         wantCamera = true
         cameraWorker.execute {
-            if (destroying || !wantCamera || cameraHandle == 0L) return@execute
-            retryCount = 0
-            retryAt = Long.MAX_VALUE
-            closeCameraOnWorker()
-            val error = openOnce(device)
-            if (error != null) scheduleRecovery()
-            main.post { if (!destroying) completed(error) }
+            try {
+                if (destroying || !wantCamera || cameraHandle == 0L) return@execute
+                retryCount = 0
+                retryAt = Long.MAX_VALUE
+                val error = closeCameraOnWorker() ?: openOnce(device)
+                if (error != null) scheduleRecovery()
+                main.post { if (!destroying) completed(error) }
+            } finally { controlPending.set(false) }
         }
     }
 
@@ -213,8 +229,10 @@ class StreamService : Service(), HandleLink.Listener {
         return usb.deviceList[id]?.let { usb.hasPermission(it) } ?: false
     }
 
-    fun usbOpenFd(id: String): Int {
-        usbCloseFd()
+    @Synchronized fun usbOpenFd(id: String): Int {
+        // A timed-out cancel may still own this fd. Native cleanup is the only
+        // authority allowed to close it; opening must never close it implicitly.
+        if (connection != null) return -4
         val usb = getSystemService(Context.USB_SERVICE) as UsbManager
         val device = usb.deviceList[id] ?: return -3
         if (!usb.hasPermission(device)) return -2
@@ -231,28 +249,33 @@ class StreamService : Service(), HandleLink.Listener {
         return conn.fileDescriptor
     }
 
-    fun usbCloseFd() {
+    @Synchronized fun usbCloseFd() {
         connection?.close()
         connection = null
     }
 
     fun closeCamera() {
         wantCamera = false
-        cameraWorker.execute { if (!destroying) closeCameraOnWorker() }
+        if (!stopPending.compareAndSet(false, true)) return
+        cameraWorker.execute {
+            try { if (!destroying) closeCameraOnWorker() }
+            finally { stopPending.set(false) }
+        }
     }
 
-    private fun closeCameraOnWorker() {
-        if (cameraHandle != 0L) NativeCore.nativeCloseCamera(cameraHandle)
-        usbCloseFd()
+    private fun closeCameraOnWorker(): String? {
+        val error = if (cameraHandle != 0L) NativeCore.nativeCloseCamera(cameraHandle) else null
+        // The native transport calls usbCloseFd only after real callback drain.
         releaseWakeLock()
-        cameraStatus = "未连接"
+        cameraStatus = error ?: "未连接"
+        if (error != null) lastLog = error
         healthySince = 0
+        return error
     }
 
-    private fun scheduleRecovery() {
+    private fun scheduleRecovery(code: Int = NativeCore.nativeCameraCode(cameraHandle)) {
         retryAt = Long.MAX_VALUE
         if (cameraHandle == 0L || !wantCamera || destroying) return
-        val code = NativeCore.nativeCameraCode(cameraHandle)
         if (!recoverable(code)) return
         if (retryCount >= 3) {
             cameraStatus += "；自动重试已结束，请检查连接后重新连接"
@@ -271,21 +294,26 @@ class StreamService : Service(), HandleLink.Listener {
         val activeHandle = cameraHandle
         try {
             val now = android.os.SystemClock.elapsedRealtime()
+            logPerformance(now)
             if (connection != null) {
                 cameraStatus = NativeCore.nativeCameraStatus(activeHandle)
                 val code = NativeCore.nativeCameraCode(activeHandle)
                 if (recoverable(code)) {
-                    scheduleRecovery()
-                    val message = cameraStatus
-                    closeCameraOnWorker()
-                    cameraStatus = message
+                    if (retryAt == Long.MAX_VALUE) scheduleRecovery(code)
                 } else if (NativeCore.nativeCameraStreaming(activeHandle)) {
                     if (healthySince == 0L) healthySince = now
                     if (now - healthySince >= 10000) retryCount = 0
+                    return
+                } else {
+                    return
                 }
-                return
             }
             if (now < retryAt) return
+            retryAt = Long.MAX_VALUE
+            // Drain the previous native owner before looking up/opening a new
+            // Java connection. A timed-out drain keeps the FD and backs off.
+            val closeError = closeCameraOnWorker()
+            if (closeError != null) { scheduleRecovery(); return }
             val usb = getSystemService(Context.USB_SERVICE) as UsbManager
             val device = usb.deviceList.values.firstOrNull {
                 it.vendorId == MainActivity.CS30_VENDOR_ID && it.productId == MainActivity.CS30_PRODUCT_ID
@@ -295,7 +323,6 @@ class StreamService : Service(), HandleLink.Listener {
                 retryAt = Long.MAX_VALUE
                 return
             }
-            retryAt = Long.MAX_VALUE
             val error = openOnce(device)
             if (error != null) scheduleRecovery()
         } catch (e: Exception) {
@@ -305,23 +332,30 @@ class StreamService : Service(), HandleLink.Listener {
 
     fun resetCamera(): String? {
         if (handle == 0L) return cameraStatus
+        if (!controlPending.compareAndSet(false, true)) return "相机正在处理操作，请稍后重试"
+        wantCamera = true
         cameraWorker.execute {
-            if (destroying || cameraHandle == 0L) return@execute
-            cameraStatus = "正在重新启动取流"
-            val error = NativeCore.nativeResetCamera(cameraHandle)
-            if (error != null) cameraStatus = error
+            try {
+                if (destroying || cameraHandle == 0L || !wantCamera) return@execute
+                val usb = getSystemService(Context.USB_SERVICE) as UsbManager
+                val device = usb.deviceList[cameraDeviceName] ?: run { cameraStatus = "未找到 CS30"; return@execute }
+                if (!usb.hasPermission(device)) { cameraStatus = "请在前台连接相机并重新授权"; return@execute }
+                retryCount = 0; retryAt = Long.MAX_VALUE
+                val error = closeCameraOnWorker() ?: openOnce(device)
+                if (error != null) { cameraStatus = error; scheduleRecovery() }
+            } finally { controlPending.set(false) }
         }
         return null
     }
 
     // Keep JNI access serialized with open/close/destroy. JPEG decoding belongs
     // to a separate preview worker and never stalls USB callbacks or this queue.
-    fun requestPreview(afterFrameId: Long, completed: (CameraPreviewFrame?) -> Unit) {
+    fun requestPreview(afterFrameId: Long, channels: Int, completed: (CameraPreviewFrame?) -> Unit) {
         try {
             cameraWorker.execute {
                 val frame = runCatching {
                     if (!destroying && cameraHandle != 0L)
-                        NativeCore.nativeCameraPreview(cameraHandle, afterFrameId) else null
+                        NativeCore.nativeCameraPreview(cameraHandle, afterFrameId, channels) else null
                 }.getOrElse { lastLog = "读取预览失败：${it.message}"; null }
                 main.post { completed(frame) }
             }
@@ -336,6 +370,27 @@ class StreamService : Service(), HandleLink.Listener {
         val activeHandle = handle
         return if (wantCamera && !destroying && activeHandle != 0L && NativeCore.nativeCameraStreaming(activeHandle))
             NativeCore.nativeCameraEpoch(activeHandle) else null
+    }
+
+    private fun logPerformance(now: Long) {
+        if (now - lastPerfAt < 5000) return
+        runCatching {
+            val capture = JSONObject(NativeCore.nativeCameraMetrics(cameraHandle))
+            val stats = JSONObject(NativeCore.nativeStatsJson(cameraHandle))
+            val received = capture.getLong("received")
+            val processed = stats.getLong("frames_processed")
+            val epoch = capture.getLong("epoch")
+            val seconds = if (epoch == lastPerfEpoch && lastPerfAt > 0) (now - lastPerfAt) / 1000.0 else 0.0
+            capture.put("captureFps", if (seconds > 0) (received - lastReceived) / seconds else -1)
+                .put("processFps", if (seconds > 0) (processed - lastProcessed) / seconds else -1)
+                .put("engine", stats).put("diagnostics", NativeCore.nativeDeviceSummary(cameraHandle))
+            Log.i("LTCameraCapture", capture.toString())
+            Log.i("LTCameraGrid", NativeCore.nativeGridJson(cameraHandle))
+            captureProgress = "通道：Android 授权 FD；已收 $received 组；预览复制 ${capture.getLong("previewCopies")} 次；" +
+                "距新数据 %.0f ms".format(capture.getDouble("captureAgeMs"))
+            lastReceived = received; lastProcessed = processed; lastPerfEpoch = epoch
+        }.onFailure { lastLog = "采集诊断失败：${it.message}" }
+        lastPerfAt = now
     }
 
     fun requestPlaneCheck(completed: (String) -> Unit) {
@@ -403,7 +458,8 @@ class StreamService : Service(), HandleLink.Listener {
                 NativeCore.nativeDestroy(closingHandle)
             }
             cameraHandle = 0L
-            usbCloseFd()
+            // Native may retain one isolated owner while cancellation finishes.
+            // Its JNI global ref keeps this service's connection alive safely.
             releaseWakeLock()
         }
         cameraWorker.shutdown()

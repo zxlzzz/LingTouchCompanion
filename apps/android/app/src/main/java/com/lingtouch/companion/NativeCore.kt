@@ -13,7 +13,7 @@ object NativeCore {
 
     /** 只在采集工作线程调用；系统 USB 操作回调到 host，连接由原生层通知 host 关闭。 */
     @JvmStatic external fun nativeOpenCamera(handle: Long, host: StreamService, deviceId: String, withColor: Boolean): String?
-    @JvmStatic external fun nativeCloseCamera(handle: Long)
+    @JvmStatic external fun nativeCloseCamera(handle: Long): String?
     /** 最近的取流日志（含 libusb 自己的告警）。 */
     @JvmStatic external fun nativeUsbLog(): String
     @JvmStatic external fun nativeResetCamera(handle: Long): String?
@@ -21,7 +21,8 @@ object NativeCore {
     @JvmStatic external fun nativeCameraStatus(handle: Long): String
     @JvmStatic external fun nativeCameraCode(handle: Long): Int
     @JvmStatic external fun nativeCameraEpoch(handle: Long): Long
-    @JvmStatic external fun nativeCameraPreview(handle: Long, afterFrameId: Long): CameraPreviewFrame?
+    @JvmStatic external fun nativeCameraPreview(handle: Long, afterFrameId: Long, channels: Int): CameraPreviewFrame?
+    @JvmStatic external fun nativeCameraMetrics(handle: Long): String
 
     @JvmStatic external fun nativeGridJson(handle: Long): String
     @JvmStatic external fun nativeStatsJson(handle: Long): String

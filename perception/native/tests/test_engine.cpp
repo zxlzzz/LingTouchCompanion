@@ -148,6 +148,9 @@ LT_TEST(startup_packets_grid_and_tactile_frame) {
   LT_CHECK(wait_for_frame(engine, 2, &g));
   const EngineStats st = engine.stats();
   LT_CHECK(st.assembler.frames == 2 && st.assembler.incomplete == 0 && st.assembler.bad_header == 0);
+  LT_CHECK(st.last_processed_frame_id==2 && st.last_queue_wait_ms>=0);
+  LT_CHECK(st.last_frame_age_ms>=st.last_process_ms);
+  LT_CHECK(st.total_process_ms>=st.last_process_ms && st.max_process_ms>=st.last_process_ms);
   std::printf("  传输 %llu 个，拼出 %llu 帧，处理 %llu 帧，上一帧用时 %.1f ms\n",
               static_cast<unsigned long long>(st.transfers), static_cast<unsigned long long>(st.assembler.frames),
               static_cast<unsigned long long>(st.frames_processed), st.last_process_ms);

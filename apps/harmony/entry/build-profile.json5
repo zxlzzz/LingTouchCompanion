@@ -4,7 +4,7 @@
     // 核心（core/、perception/native/、agent/native/）由这份 CMake 一起编进 libentry.so
     "externalNativeOptions": {
       "path": "./src/main/cpp/CMakeLists.txt",
-      "arguments": "",
+      "arguments": "-DLINGTOUCH_HARMONY_LIBUSB=ON",
       "cppFlags": "",
       "abiFilters": ["arm64-v8a"]
     }

@@ -5,23 +5,24 @@
 #include <optional>
 
 namespace lingtouch {
-enum class HarmonyUsbOperation { kEnumerate, kOpen, kClaim, kSetAlt, kControl, kStartIso, kStopIso, kClose };
+// Keep the four platform command IDs stable; streaming is native FD only.
+enum class HarmonyUsbOperation { kEnumerate=0, kOpen=1, kClose=7, kGetFd=8 };
 struct HarmonyUsbCommand {
   uint64_t request_id=0;
-  uint64_t epoch=0;
   HarmonyUsbOperation operation=HarmonyUsbOperation::kEnumerate;
   std::string device_id;
-  int interface_number=0;
-  int alternate=0;
-  CameraUsbControl control;
-  CameraIsoConfig iso;
+  // CLOSE proof: set only after native transfers/event loop/local fd release.
+  bool native_released=false;
+  bool device_removed=false;
 };
 struct HarmonyUsbReply {
   std::vector<CameraUsbDevice> devices;
   std::vector<uint8_t> data;
+  int fd=-1; // Borrowed from the system pipe; never close this descriptor here.
 };
 // execute() is called only on a native worker; dispatch runs on ArkTS through a
-// Node-API threadsafe function. complete()/push_packets() run on the ArkTS loop.
+// Node-API threadsafe function. complete() runs on ArkTS; FD callbacks enqueue
+// native packets directly, without crossing the ArkTS/system-service boundary.
 class HarmonyUsbBridge {
  public:
   using Dispatcher=std::function<bool(const HarmonyUsbCommand&)>;
@@ -31,6 +32,7 @@ class HarmonyUsbBridge {
   CameraStatus execute(HarmonyUsbCommand command,HarmonyUsbReply& reply);
   void complete(uint64_t request_id,CameraStatus status,HarmonyUsbReply reply);
   void abort();
+  uint64_t reserve_epoch(){return next_epoch_.fetch_add(1);}
   void set_sinks(uint64_t epoch,CameraUsbTransport::PacketSink packets,CameraUsbTransport::EventSink events,
                  size_t transfer_bytes=128*3072);
   void push_packets(uint64_t epoch,const uint8_t*,size_t,const IsoPacketDesc*,size_t);
@@ -41,16 +43,18 @@ class HarmonyUsbBridge {
   std::condition_variable ready_;
   Dispatcher dispatcher_;
   uint64_t next_id_=1;
+  std::atomic<uint64_t> next_epoch_{1};
   uint64_t waiting_id_=0;
   bool done_=false;
   bool aborted_=false;
+  bool timed_out_=false;
   CameraStatus result_;
   HarmonyUsbReply reply_;
   std::mutex delivery_;
   uint64_t epoch_=0;
   CameraUsbTransport::PacketSink packets_;
   CameraUsbTransport::EventSink events_;
-  // The ArkTS callback copies one small transfer, never assembles a full frame.
+  // The native FD callback copies one small transfer, never assembles a frame.
   // A fixed pool bounds memory and preserves receive order on one worker.
   static constexpr size_t kQueueCapacity=32;
   struct Batch {
@@ -67,24 +71,5 @@ class HarmonyUsbBridge {
   bool accepting_=false,shutting_down_=false;
   std::optional<CameraStatus> queued_event_;
   void receive_loop();
-};
-class HarmonyUsbTransport final : public CameraUsbTransport {
- public:
-  explicit HarmonyUsbTransport(std::shared_ptr<HarmonyUsbBridge> bridge):bridge_(std::move(bridge)){}
-  ~HarmonyUsbTransport() override;
-  CameraStatus enumerate(std::vector<CameraUsbDevice>&) override;
-  CameraStatus open(const std::string&) override;
-  CameraStatus claim(int) override;
-  CameraStatus set_alt(int,int) override;
-  CameraStatus control(const CameraUsbControl&,std::vector<uint8_t>&) override;
-  CameraStatus start_iso(const CameraIsoConfig&,PacketSink,EventSink) override;
-  CameraStatus stop_iso() override;
-  CameraStatus close() override;
- private:
-  CameraStatus run(HarmonyUsbCommand command);
-  std::shared_ptr<HarmonyUsbBridge> bridge_;
-  bool opened_=false;
-  bool streaming_=false;
-  uint64_t epoch_=0;
 };
 } // namespace lingtouch

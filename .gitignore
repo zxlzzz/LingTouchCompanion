@@ -72,7 +72,7 @@ sth
 /hardware/models/3mf/**/views/
 /hardware/models/3mf/Headset_Inputs/Medium_Trial_Registered.npz
 /hardware/models/3mf/**/*.ply
-# Directory junction to the local root .pcba-workflow (created by docs/migrate_local_2026-10-28.ps1).
+# Directory junction to the local root .pcba-workflow from the 2026-10-28 migration.
 /hardware/models/.pcba-workflow
 
 # Iteration snapshots of the Braille preview; keep locally only.
@@ -80,8 +80,8 @@ sth
 /hardware/models/BrailleModule_Video/pin_lift_handoff/review/
 /hardware/models/BrailleModule_Video/pin_lift_handoff/out/
 
-# Pre-2026-10-28 locations. Local ignored files stay here after merging until
-# docs/migrate_local_2026-10-28.ps1 moves them; keep these so nothing left behind
+# Pre-2026-10-28 locations. Some ignored local files may remain after merges.
+# Keep these ignores for any leftovers from the historical migration so nothing
 # (for example the modelling runtime) shows up as untracked.
 /app/frontend/unpackage/
 /app/frontend/.hbuilderx/
