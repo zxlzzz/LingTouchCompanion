@@ -8,7 +8,7 @@ pages/Index.ets
  │   → usb/Cs30UsbController.ets（独占 USB pipe 和相机 API）
  │   → HarmonyCs30SensorAdapter → 共用 Cs30CaptureSession → 深度 + JPEG → Engine
  │   └─ 唯一采集路径：系统授权/打开/getFileDescriptor → 原生 FD/libusb → 原生有界接收队列
- ├─ device/HandleLink.ets  BLE FFE0 / FFE1 / FFE3
+ ├─ device/HandleLink.ets  新板 PCB1_2：BLE FFE0 / FFE1（10 字节，核心 encode_pcb12 编码）/ FFE3
  └─ common/KeepAlive.ets  系统长时任务（需要真实满足任务类型条件）
 ```
 

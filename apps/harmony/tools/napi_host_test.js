@@ -51,6 +51,10 @@ assert(stats.frames === 1 && stats.incomplete === 0, 'stats');
 assert(core.encodeLatest(0) === undefined && core.lastError().length > 0, 'policy required');
 const bytes = new Uint8Array(core.encodeLatest(2)); console.log('raised frame', Buffer.from(bytes).toString('hex'));
 assert(bytes.length === 15, 'frame len');
+assert(core.encodeLatestPcb12(0) === undefined && core.lastError().length > 0, 'pcb12 policy required');
+// 全 2 + 凸 → 信号位 6 点 + 主阵最近一行 9 点 + 倒数第二行中间 5 点（上限 20），同 core/tests/data/pcb12_vectors.txt
+const nb = Buffer.from(new Uint8Array(core.encodeLatestPcb12(2))).toString('hex'); console.log('pcb12 raised frame', nb);
+assert(nb === '000000000000273f0f3f', 'pcb12 frame');
 console.log('openFd without libusb:', core.openFd(-1));
 console.log(process.exitCode ? 'NAPI TEST FAILED' : 'NAPI TEST PASSED');
 setTimeout(() => process.exit(process.exitCode || 0), 100);

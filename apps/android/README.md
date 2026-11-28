@@ -6,7 +6,7 @@ Kotlin，不依赖 AndroidX。外壳只放只能用平台接口的东西：USB �
 MainActivity → CAMERA / USB 授权 → StreamService 的相机工作线程
    ├─ AndroidCs30SensorAdapter → 系统 force claim / 授权 fd → libusb 等时接收
    │  → 共用 Cs30CaptureSession → 深度 + JPEG → Engine 后台算栅格
-   └─ HandleLink：BLE FFE0，写 FFE1（15 字节），FFE3 通知刷新完成 / 按键
+   └─ HandleLink：新板 PCB1_2，BLE FFE0，写 FFE1（10 字节，核心 encode_pcb12 编码），FFE3 通知刷新完成 / SW1
 ```
 
 实现和限制见 [CS30 手机端采集说明](../../docs/cs30_mobile_capture.md)。默认 640×480 深度 + 960×540 彩色，前台服务及 wake lock 支持后台采集；实际供电和息屏行为需逐机验收。

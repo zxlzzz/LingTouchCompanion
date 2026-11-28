@@ -34,6 +34,9 @@ object NativeCore {
 
     /** 最新栅格 → 15 字节旧板帧；policy 必须是 1 或 2。失败返回 null，原因见 [nativeLastError]。 */
     @JvmStatic external fun nativeEncodeLatest(handle: Long, policy: Int): ByteArray?
+
+    /** 最新栅格 → 10 字节新板（PCB1_2）帧，出行图按 C4-AI 决赛版拼帧；policy 必须是 1 或 2。失败返回 null，原因见 [nativeLastError]。 */
+    @JvmStatic external fun nativeEncodeLatestPcb12(handle: Long, policy: Int): ByteArray?
     @JvmStatic external fun nativeLastError(handle: Long): String
 
     @JvmStatic external fun nativePlaneCheck(handle: Long): String

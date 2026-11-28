@@ -251,7 +251,7 @@ struct Index {
     if (this.policy === POLICY_UNSET) {
       return '状态 2 的触点表示还没选（平或凸），不能发帧';
     }
-    const frame = core.encodeLatest(this.policy);
+    const frame = core.encodeLatestPcb12(this.policy);  // 新板 10 字节，出行图按 C4-AI 决赛版拼帧
     if (frame === undefined) {
       const err = core.lastError();
       if (this.continuous) {

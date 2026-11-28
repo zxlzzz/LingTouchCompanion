@@ -401,11 +401,11 @@ class StreamService : Service(), HandleLink.Listener {
         }
     }
 
-    /** 把最新栅格编码成旧板帧发给手柄。返回 null 表示已发出或排队。 */
+    /** 把最新栅格编码成新板（PCB1_2）帧发给手柄。返回 null 表示已发出或排队。 */
     fun sendLatest(): String? {
         if (handle == 0L) return cameraStatus
         if (policy == NativeCore.POLICY_UNSET) return "状态 2 的触点表示还没选（平或凸），不能发帧"
-        val frame = NativeCore.nativeEncodeLatest(handle, policy) ?: return NativeCore.nativeLastError(handle)
+        val frame = NativeCore.nativeEncodeLatestPcb12(handle, policy) ?: return NativeCore.nativeLastError(handle)
         val error = handleLink.show(frame)
         if (error == null) {
             framesSent++

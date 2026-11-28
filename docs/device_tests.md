@@ -99,16 +99,15 @@
 3. 亮屏回来再记四个数：都应持续增长；用差值除以时间得到后台期间的帧率和发帧率。手柄在息屏期间应一直在刷新（手摸确认）。
 4. 安卓用的是 connectedDevice 类型前台服务 + PARTIAL_WAKE_LOCK；鸿蒙是 bluetoothInteraction + location 长时任务（“计算任务”只开放给 2in1，平板用不了）。被系统停掉时记下停在第几分钟、哪个数先不涨。
 
-## 5. 发一帧到手柄（旧板 V2.8 固件），手摸确认位置和方向
+## 5. 发一帧到手柄（新板 PCB1_2，固件 pcb1_2_drive），手摸确认位置和方向
 
-1. 「扫描并连接手柄」→ 状态“已连接”。
+2026-11-28 起两个 App 的测试页都改发新板 10 字节帧（`core/include/lingtouch/tactile.h` 的 `encode_pcb12`，出行图按 C4-AI 决赛版拼帧）。旧板的两个开关 `tactile.module_rot180`、`tactile.mirror_left_right` 对新板不起作用。
+
+1. 「扫描并连接手柄」→ 状态“已连接”（按广播名 LingTouch-PCB12 或服务 FFE0 找）。
 2. 在相机前方放一个箱子（例如右前方约 2 m），界面上对应格应为 ■；选平或凸后「发送一帧」。
-3. 手摸：凸起的点应落在与界面一致的左右、远近位置。最远的 4 行（旧板 10×9 的前 4 行）应全平。
-4. 方向有三个开关，都在 `core/config/lingtouch_defaults.conf`：
-   - `tactile.module_rot180`（模组 180° 反装，与 frame_converter.py 一致，默认 true）；
-   - `tactile.mirror_left_right`（穿戴左右镜像，沿用 experiment_server.py 和 9/29 比赛版的做法，默认 true）；
-   - `depth.image_mirrored`（CS30 深度图本身是否左右镜像，未确认，默认 false）。先看界面：物体放在左边，界面左列应亮；不对就是 `depth.image_mirrored`。界面对了、手摸反了，就是 `tactile.mirror_left_right`。
-5. 状态 2：分别选平和凸各发一次，确认没有数据（全是 ?）时整片平或整片凸。最终用哪种，定了之后写进 `tactile.unknown_cell_policy`。
+3. 手摸：主阵凸起的点应落在与界面一致的左右、远近位置；信号位是主阵的缩略（左/中/右 × 远三行/近三行，块里有凸就凸）。
+4. 方向：新板的位 → 点对应照 `hardware/tools/pcb1_2_player.html` 方向 A（11/11 实物选定），不再镜像。先看界面：物体放在左边，界面左列应亮；不对就是 `depth.image_mirrored`（CS30 深度图本身是否左右镜像，未确认，默认 false）。界面对了、手摸反了，就是方向表的问题，用播放页的“测试：左上角一点”核对。
+5. 状态 2：分别选平和凸各发一次。没有数据（全是 ?）时，选平应整片平；选凸会被同时凸起上限 `tactile.max_raised_dots`（默认 20）截住：信号位 6 点全凸，主阵最近一行全凸、倒数第二行中间 5 点凸，其余平。最终用哪种，定了之后写进 `tactile.unknown_cell_policy`。
 
 ## 6. 彩色固件兼容
 

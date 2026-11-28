@@ -281,6 +281,28 @@ napi_value EncodeLatest(napi_env env, napi_callback_info info) {
   return out;
 }
 
+// encodeLatestPcb12(policy): ArrayBuffer（新板 10 字节）或 undefined（原因见 lastError()）。
+// 出行图按 C4-AI 决赛版拼成一帧（主阵 = 出行图，信号位 = 缩略），同时凸起上限取自配置 tactile.max_raised_dots。
+napi_value EncodeLatestPcb12(napi_env env, napi_callback_info info) {
+  napi_value argv[1];
+  if (!get_args(env, info, 1, argv)) return nullptr;
+  Engine* e = engine(env);
+  if (!e) return nullptr;
+  double policy = 0;
+  get_double(env, argv[0], &policy);
+  Result<Pcb12Encoded> f = e->encode_travel(e->latest_grid(), static_cast<UnknownCellPolicy>(static_cast<int>(policy)));
+  if (!f) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_last_error = f.error();
+    return undefined(env);
+  }
+  napi_value out;
+  void* p = nullptr;
+  napi_create_arraybuffer(env, kPcb12Modules, &p, &out);
+  std::memcpy(p, f.value().bytes.data(), kPcb12Modules);
+  return out;
+}
+
 napi_value LastError(napi_env env, napi_callback_info) {
   std::lock_guard<std::mutex> lock(g_mutex);
   return str(env, g_last_error);
@@ -397,6 +419,7 @@ static napi_value RegisterExports(napi_env env, napi_value exports) {
       {"configText", nullptr, ConfigText, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"configUnknownPolicy", nullptr, ConfigUnknownPolicy, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"encodeLatest", nullptr, EncodeLatest, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"encodeLatestPcb12", nullptr, EncodeLatestPcb12, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"lastError", nullptr, LastError, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"planeCheck", nullptr, PlaneCheck, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"saveLatestFrame", nullptr, SaveLatestFrame, nullptr, nullptr, nullptr, napi_default, nullptr},

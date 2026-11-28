@@ -415,6 +415,20 @@ JNIEXPORT jbyteArray JNICALL Java_com_lingtouch_companion_NativeCore_nativeEncod
   return out;
 }
 
+// 最新栅格 → 新板（PCB1_2）10 字节；出行图按 C4-AI 决赛版拼帧，同时凸起上限取自配置 tactile.max_raised_dots
+JNIEXPORT jbyteArray JNICALL Java_com_lingtouch_companion_NativeCore_nativeEncodeLatestPcb12(JNIEnv* env, jclass,
+                                                                                             jlong handle, jint policy) {
+  NativeState* s = state(handle);
+  Result<Pcb12Encoded> f = s->engine->encode_travel(s->engine->latest_grid(), static_cast<UnknownCellPolicy>(policy));
+  if (!f) {
+    s->set_error(f.error());
+    return nullptr;
+  }
+  jbyteArray out = env->NewByteArray(kPcb12Modules);
+  env->SetByteArrayRegion(out, 0, kPcb12Modules, reinterpret_cast<const jbyte*>(f.value().bytes.data()));
+  return out;
+}
+
 JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeLastError(JNIEnv* env, jclass, jlong handle) {
   NativeState* s = state(handle);
   std::lock_guard<std::mutex> lock(s->error_mutex);
