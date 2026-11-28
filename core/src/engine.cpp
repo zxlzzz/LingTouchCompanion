@@ -304,4 +304,14 @@ Result<LegacyFrame> Engine::encode_legacy(const OccupancyGrid& grid, UnknownCell
                              LegacyBoardLayout{config_.tactile.mirror_left_right, config_.tactile.module_rot180});
 }
 
+Result<Pcb12Encoded> Engine::encode_handle(const HandleFrame& frame, UnknownCellPolicy policy) const {
+  return encode_pcb12(frame, policy, config_.tactile.max_raised_dots);
+}
+
+Result<Pcb12Encoded> Engine::encode_travel(const OccupancyGrid& grid, UnknownCellPolicy policy) const {
+  if (grid.status == GridStatus::kNoFrame || grid.status == GridStatus::kNoCalibration)
+    return Result<Pcb12Encoded>::failure(std::string("没有可用的栅格（") + grid_status_name(grid.status) + "），不发帧");
+  return encode_handle(travel_frame(grid.cells), policy);
+}
+
 }  // namespace lingtouch

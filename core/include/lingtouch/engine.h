@@ -79,8 +79,13 @@ class Engine {
   Status save_latest_frame(const std::string& path) const;
   Result<OccupancyGrid> process_frame_file(const std::string& path);
 
-  // ---- 触觉：状态 2 的表示方式必须显式传入；镜像与 ROT180 取自配置
+  // ---- 触觉：状态 2 的表示方式必须显式传入
+  // 旧板（V2.8）：镜像与 ROT180 取自配置
   Result<LegacyFrame> encode_legacy(const OccupancyGrid& grid, UnknownCellPolicy policy) const;
+  // 新板（PCB1_2）：任意一帧手柄画面 → 10 字节；同时凸起上限取自配置 tactile.max_raised_dots
+  Result<Pcb12Encoded> encode_handle(const HandleFrame& frame, UnknownCellPolicy policy) const;
+  // 新板：出行图按 C4-AI 决赛版拼成一帧（travel_frame）再编码；没有可用栅格时报错，同 encode_legacy
+  Result<Pcb12Encoded> encode_travel(const OccupancyGrid& grid, UnknownCellPolicy policy) const;
 
  private:
   void on_frame(const uint8_t* data, size_t size);

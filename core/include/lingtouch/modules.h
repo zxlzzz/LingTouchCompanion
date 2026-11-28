@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "lingtouch/config.h"
 #include "lingtouch/result.h"
 #include "lingtouch/tactile.h"
 #include "lingtouch/types.h"
@@ -193,6 +194,25 @@ class GeometryGrid {
   // points 已转到地面坐标系；结果写进 grid->cells / grid->diag
   virtual void build(const std::vector<GroundPoint>& points, OccupancyGrid* grid) = 0;
 };
+
+// ---------------------------------------------------------------------------
+// HeightView：地面坐标点 → 高度图（功能四，格子定义见 types.h 的 HeightGrid）
+// 用的一方：Session（session.h）在高度图模式下把它放上主阵。
+// 实现的一方：写 make_height_view()，放 perception/native/（和出行图同一处）。
+// 输入和出行图同一帧、同一批地面坐标点（x 右、y 前、z 上，原点在相机正下方的地面），
+// 即 perception/native/src/pipeline.cpp 里交给出行图 builder_.build() 的那一批；
+// 地面拟合失败的帧和出行图一样不调 build，整张为 2、status 填 kGroundFitFailed。
+// 结果交给 Session::on_height_grid()，source_frame_id 填这一帧的 id。
+// 参数：config.height_view.max_forward_m；地面容差沿用 config.grid.ground_tolerance_m。
+// ---------------------------------------------------------------------------
+class HeightView {
+ public:
+  virtual ~HeightView() = default;
+  // 结果写进 grid->cells，grid->status 填 kOk
+  virtual void build(const std::vector<GroundPoint>& points, HeightGrid* grid) = 0;
+};
+
+std::unique_ptr<HeightView> make_height_view(const Config& config);
 
 // ---------------------------------------------------------------------------
 // RGBInstance：RGB → 掩膜、类别分数；配准深度 → 观测点集合（仅接口）

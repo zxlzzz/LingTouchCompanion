@@ -53,10 +53,18 @@ struct GridParams {
 };
 
 struct TactileParams {
-  // 待 Hsinlung 定：没设定时为空，App 必须让使用者手选。
+  // 待 Hsinlung 定：没设定时为空，App 必须让使用者手选。新板、旧板共用。
   std::optional<UnknownCellPolicy> unknown_cell_policy;
+  // 只管旧板（V2.8 固件）
   bool mirror_left_right = false;
   bool module_rot180 = false;
+  // 新板同时凸起上限（encode_pcb12 的 max_raised）
+  int max_raised_dots = 0;
+};
+
+// 高度图（功能四）。实现见 modules.h 的 HeightView。
+struct HeightViewParams {
+  double max_forward_m = 0;  // 只投脚下到身前这么远的一段
 };
 
 struct Config {
@@ -64,6 +72,7 @@ struct Config {
   GroundParams ground;
   GridParams grid;
   TactileParams tactile;
+  HeightViewParams height_view;
 };
 
 // 嵌入的默认参数文本（core/config/lingtouch_defaults.conf 原文）。

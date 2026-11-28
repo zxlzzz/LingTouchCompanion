@@ -42,6 +42,7 @@ add_library(lingtouch_base STATIC
   src/types.cpp
   src/config.cpp
   src/tactile_legacy.cpp
+  src/tactile_pcb12.cpp
   src/wit_ble_imu_adapter.cpp)
 target_include_directories(lingtouch_base
   PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"

@@ -177,6 +177,11 @@ const std::vector<Key>& keys() {
           }},
       bool_key("tactile.mirror_left_right", [](Config& c) -> bool& { return c.tactile.mirror_left_right; }),
       bool_key("tactile.module_rot180", [](Config& c) -> bool& { return c.tactile.module_rot180; }),
+      int_key<int>("tactile.max_raised_dots", [](Config& c) -> int& { return c.tactile.max_raised_dots; },
+                   kSignalDots, kHandleDots),
+
+      double_key("height_view.max_forward_m", [](Config& c) -> double& { return c.height_view.max_forward_m; }, 0.4,
+                 5.0),
   };
   return k;
 }

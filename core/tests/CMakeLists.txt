@@ -9,6 +9,8 @@ function(lingtouch_add_test name)
 endfunction()
 
 lingtouch_add_test(test_tactile_legacy test_tactile_legacy.cpp)
+lingtouch_add_test(test_tactile_pcb12 test_tactile_pcb12.cpp)
+lingtouch_add_test(test_interfaces test_interfaces.cpp)
 lingtouch_add_test(test_config test_config.cpp)
 lingtouch_add_test(test_wit_ble_imu test_wit_ble_imu.cpp)
 # 相机驱动的平台部分（apps/ 下的适配器与 USB 传输）在主机上用模拟 USB 测
@@ -32,4 +34,11 @@ if(Python3_Interpreter_FOUND)
   add_test(NAME legacy_vectors_up_to_date
            COMMAND ${Python3_EXECUTABLE} "${LINGTOUCH_ROOT}/core/tools/gen_legacy_vectors.py" --check)
   set_tests_properties(legacy_vectors_up_to_date PROPERTIES SKIP_RETURN_CODE 77)
+endif()
+
+# 新板向量必须仍与 hardware/tools/pcb1_2_player.html 的表一致（需要 Node.js；没有就不测）
+find_program(LINGTOUCH_NODE node)
+if(LINGTOUCH_NODE)
+  add_test(NAME pcb12_vectors_up_to_date
+           COMMAND ${LINGTOUCH_NODE} "${LINGTOUCH_ROOT}/core/tools/gen_pcb12_vectors.mjs" --check)
 endif()

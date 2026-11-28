@@ -4,6 +4,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -38,6 +39,11 @@ class SpeechSynthesizer {
   // 返回 16-bit PCM，由外壳播放
   virtual Result<std::vector<int16_t>> synthesize(const std::string& text, double speed, AudioFormat* format) = 0;
 };
+
+// 实现的一方要写的。用的一方：App 外壳录音 → SpeechRecognizer → Agent（agent.h）；
+// 要说的话从 Session 的 on_announcement 来 → SpeechSynthesizer → App 外壳放音。
+std::unique_ptr<SpeechRecognizer> make_speech_recognizer();
+std::unique_ptr<SpeechSynthesizer> make_speech_synthesizer();
 
 }  // namespace agent
 }  // namespace lingtouch

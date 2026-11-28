@@ -113,4 +113,25 @@ struct OccupancyGrid {
   OccupancyGrid() { cells.fill(CellState::kUnknown); }
 };
 
+// ---------------------------------------------------------------------------
+// 高度图（功能四，10/27 定）：身前一段的正视图
+// ---------------------------------------------------------------------------
+// 列和出行图一样：9 列，每列 40 cm，左右 ±1.8 m，col 0 最左。
+// 行换成离地高度，每行 40 cm：row 0 最高（2.0–2.4 m），row 5 最低（0–0.4 m）。
+// 只投脚下到身前 height_view.max_forward_m（默认 2 m）这一段，出行图不管的脚下那 1 m 也算进来。
+// cells 的 0/1/2 和出行图同义：0 = 看得见、那一块空间确实空；1 = 那一块空间里有东西；2 = 看不见（被挡、视野外、没数据）。
+// 地面本身不算东西（和出行图一样按 grid.ground_tolerance_m 去掉地面点）；底行要不要表示地面，
+// 属于"几种画面怎么区分"那条设计，定了再改。
+constexpr double kHeightRowM = 0.4;
+constexpr double kHeightTopM = 2.4;  // = kHeightRowM × kGridRows
+
+struct HeightGrid {
+  uint64_t source_frame_id = 0;  // 和同一帧的出行图相同
+  int64_t capture_time_ns = 0;
+  GridStatus status = GridStatus::kNoFrame;  // 地面拟合失败时整张为 2，同出行图
+  std::array<CellState, kGridCells> cells{};
+
+  HeightGrid() { cells.fill(CellState::kUnknown); }
+};
+
 }  // namespace lingtouch
