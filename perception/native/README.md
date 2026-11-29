@@ -15,7 +15,7 @@ C++17，无平台依赖，由 [`core/CMakeLists.txt`](../../core/CMakeLists.txt)
 | 文件 | 内容 |
 |---|---|
 | `cs30_protocol.h/.cpp` | 常量、启动序列表、IN 响应收集（设备信息、两份标定分片拼接） |
-| `cs30_capture.h/.cpp` | 相机驱动的共用部分（相机同学）：取流会话、流格式、双流载荷解析；平台部分在 `apps/*/` 的 `cs30_sensor_adapter`、`*_usb_transport`，说明见 [docs/cs30_mobile_capture.md](../../docs/cs30_mobile_capture.md) |
+| `cs30_capture.h/.cpp` | 相机驱动的共用部分（相机同学）：取流会话、流格式、双流载荷解析；平台部分在 `apps/*/` 的 `cs30_sensor_adapter`、`*_usb_transport`，说明见 [采集说明](../docs/camera/cs30_mobile_capture.md) |
 | `src/cs30_startup_sequence.inc` | 由 `tools/gen_startup_sequence.py` 从 `perception/cs30/startup_sequence.json` 生成，不手改 |
 | `uvc_frame_assembler.h/.cpp` | 拆帧：UVC 头、FID 翻转、EOF、ERR、空包；与 `independent_proof.py` 逻辑一致 |
 | `cs30_calibration.h/.cpp` | 标定 blob 无 schema 解码（字段含义为推断，见头文件注释） |

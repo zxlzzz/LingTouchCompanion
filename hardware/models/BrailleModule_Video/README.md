@@ -11,6 +11,6 @@ Start with [play_json.py](pin_lift_handoff/play_json.py) and [JSON_PLAYBACK.md](
 - [MotionPreview](MotionPreview/README.md): retained editable six-pin motion scene, browser controls, required pose atlases and provisional motion profile.
 - [ArrayPreview](ArrayPreview/README.md): retained 15-module/90-pin source scenes, offline pattern editor and JSON rendering tools. Their appearance is unapproved.
 - `inputs/`: unchanged module/switch PDFs, physical-module photo/video, prototype photographs, and two third-party filming references. `sources.json` distinguishes their origins.
-- [Selected starting image](../../../image_prompt_comparison_2026-10-10/10_centered_original_scene.png): an AI/composited image selected for the competition video, with its original prompt and provenance record. It is not an unedited photograph.
+- [Selected starting image](image_prompt_comparison_2026-10-10/10_centered_original_scene.png): an AI/composited image selected for the competition video, with its original prompt and provenance record. It is not an unedited photograph.
 
 Keep source dependencies and the linked Plastic003 textures together. Geometric reconstruction, motion checks and successful file export do not establish physical stroke or PCB/enclosure assembly fit. New JSON clips use the accepted photo-pixel route; retained CG scenes are not an instruction to restart that route.
