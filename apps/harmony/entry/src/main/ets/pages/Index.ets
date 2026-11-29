@@ -183,7 +183,7 @@ struct Index {
   aboutToAppear(): void {
     this.coreError = core.init();
     if (!this.coreError) {
-      this.policy = core.configUnknownPolicy();  // 0 = 待 Hsinlung 定，不预选
+      this.policy = core.configUnknownPolicy();  // 默认配置是平；配置留空时为 0，不预选
     }
     callbacks.onState = (s: HandleState) => {
       this.handleText = `手柄：${stateText(s)}`;
@@ -435,7 +435,7 @@ struct Index {
           imu.disconnect();
         })
 
-        Text('未知（状态 2）在触点上表示为：（待 Hsinlung 定，每次需手选）').fontSize(14)
+        Text('未知（状态 2）在触点上表示为：（默认平，测试时可改）').fontSize(14)
         Row({ space: 12 }) {
           Radio({ value: 'flat', group: 'policy' })
             .checked(this.policy === POLICY_FLAT)

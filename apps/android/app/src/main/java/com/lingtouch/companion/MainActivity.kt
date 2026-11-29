@@ -81,7 +81,7 @@ class MainActivity : Activity() {
             when (s.policy) {
                 NativeCore.POLICY_FLAT -> policyGroup.check(idFlat)
                 NativeCore.POLICY_RAISED -> policyGroup.check(idRaised)
-                else -> policyGroup.clearCheck()  // 待 Hsinlung 定：不预选
+                else -> policyGroup.clearCheck()  // 配置留空：不预选
             }
             continuousSwitch.isChecked = s.continuousSend
         }
@@ -379,7 +379,7 @@ class MainActivity : Activity() {
         button("扫描并连接 IMU") { service?.imuLink?.scanAndConnect() }
         button("断开 IMU") { service?.imuLink?.disconnect() }
 
-        text().text = "未知（状态 2）在触点上表示为：（待 Hsinlung 定，每次需手选）"
+        text().text = "未知（状态 2）在触点上表示为：（默认平，测试时可改）"
         policyGroup = RadioGroup(this).apply {
             orientation = RadioGroup.HORIZONTAL
             addView(RadioButton(context).apply { id = idFlat; text = "平" })

@@ -29,7 +29,7 @@ object NativeCore {
     @JvmStatic external fun nativeDeviceSummary(handle: Long): String
     @JvmStatic external fun nativeConfigText(handle: Long): String
 
-    /** 0 = 配置里没设定（待 Hsinlung 定），1 = 平，2 = 凸。 */
+    /** 0 = 配置里留空，1 = 平，2 = 凸（默认配置是平）。 */
     @JvmStatic external fun nativeConfigUnknownPolicy(handle: Long): Int
 
     /** 最新栅格 → 15 字节旧板帧；policy 必须是 1 或 2。失败返回 null，原因见 [nativeLastError]。 */
