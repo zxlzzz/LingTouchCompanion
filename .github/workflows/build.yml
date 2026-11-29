@@ -1,0 +1,43 @@
+# 推到 main 或提 PR 时，GitHub 自动编一遍：核心（含主机测试）和安卓 App。
+# 鸿蒙还没接进来（GitHub 服务器上没有鸿蒙 SDK），鸿蒙仍在 DevEco 里编。
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 编译核心并跑主机测试
+        run: |
+          cmake -S core -B build/core -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/core -j"$(nproc)"
+          ctest --test-dir build/core --output-on-failure
+
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: 装 NDK 和 CMake（版本照 app/build.gradle.kts，那边改了这里一起改）
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.0.12077973" "cmake;3.22.1" > /dev/null'
+      - name: 编安卓 App
+        run: ./gradlew assembleDebug --no-daemon
+      - name: 留下调试版 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: lingtouch-android-debug
+          path: apps/android/app/build/outputs/apk/debug/*.apk
+          retention-days: 14

@@ -167,6 +167,13 @@
 - **剩余问题：** ArkTS、Kotlin 部分没有编译过（手柄链路两份是 c4ai-final 原文，测试页只改了一行），要在 DevEco / Android Studio 里编一次；没有在真机和手柄上跑过。同时凸起上限 20 是估算值；状态 2 凸还是平、超过上限时留哪些，仍待 Hsinlung 定。
 - **版本与操作：** 未生成安装包；提交由 Hsinlung 推送。
 
+## 2026-11-29｜GitHub 自动编译（核心、安卓）
+
+- **需求与来源：** Hsinlung 本机没有 Android Studio，11-28 的安卓改动没处编；他让 Claude 先把安卓接到 GitHub 上自动编。
+- **修改范围：** 新增 `.github/workflows/build.yml`：推到 main、提 PR 或手动触发时，编译 `core` 并跑主机测试，编安卓调试版 APK（NDK、CMake 版本照 `apps/android/app/build.gradle.kts`），APK 留在这次运行的附件里 14 天。
+- **验证：** 文件过了 actionlint；还没在 GitHub 上跑过，第一次推送后看 Actions 页面。
+- **剩余问题：** 鸿蒙没接进来（GitHub 服务器上没有鸿蒙 SDK），仍在 DevEco 里编。
+
 ## 后续新增记录模板
 
 | 字段 | 填写要求 |
