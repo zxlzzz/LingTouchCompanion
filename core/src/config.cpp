@@ -2,6 +2,7 @@
 
 #include <charconv>
 #include <cmath>
+#include <cstdlib>
 #include <functional>
 #include <iomanip>
 #include <locale>
@@ -113,6 +114,85 @@ Key double_key(const char* name, Getter field, double lo, double hi) {
              [field](const Config& c) -> std::string { return format_double(field(const_cast<Config&>(c))); }};
 }
 
+// 逗号分开的 n 段，每段去掉首尾空白
+bool split_n(std::string_view v, size_t n, std::vector<std::string_view>& parts) {
+  parts.clear();
+  size_t pos = 0;
+  while (true) {
+    const size_t comma = v.find(',', pos);
+    parts.push_back(trim(v.substr(pos, comma == std::string_view::npos ? std::string_view::npos : comma - pos)));
+    if (comma == std::string_view::npos) break;
+    pos = comma + 1;
+  }
+  return parts.size() == n;
+}
+
+Key imu_axes_key() {
+  return Key{"imu.axes_in_camera", true,
+             [](Config& c, std::string_view v) -> std::string {
+               if (v.empty()) {
+                 c.imu.axes_in_camera.reset();
+                 return "";
+               }
+               const char* usage = "应为三段，例如 +z,-x,-y（IMU 的 x、y、z 轴各指向相机的哪个方向），或留空（未定）";
+               std::vector<std::string_view> parts;
+               if (!split_n(v, 3, parts)) return usage;
+               std::array<int, 3> axes{};
+               int used[3] = {0, 0, 0};
+               for (int i = 0; i < 3; ++i) {
+                 const std::string_view t = parts[i];
+                 if (t.size() != 2 || (t[0] != '+' && t[0] != '-') || t[1] < 'x' || t[1] > 'z') return usage;
+                 const int axis = t[1] - 'x';
+                 if (used[axis]++) return "三根轴不能指向相机的同一根轴";
+                 axes[i] = (t[0] == '+' ? 1 : -1) * (axis + 1);
+               }
+               // 换轴矩阵的行列式 = 三个符号之积 × 排列的奇偶；-1 是镜像，装不出来，多半是填错了一个符号
+               int det = 1;
+               for (int i = 0; i < 3; ++i) det *= axes[i] > 0 ? 1 : -1;
+               const int a = std::abs(axes[0]) - 1, b = std::abs(axes[1]) - 1, d = std::abs(axes[2]) - 1;
+               const bool even = (a == 0 && b == 1 && d == 2) || (a == 1 && b == 2 && d == 0) || (a == 2 && b == 0 && d == 1);
+               if (!even) det = -det;
+               if (det != 1) return "不是右手系（像是镜像），检查有没有哪根轴的正负号填反";
+               c.imu.axes_in_camera = axes;
+               return "";
+             },
+             [](const Config& c) -> std::string {
+               if (!c.imu.axes_in_camera) return "";
+               std::string out;
+               for (int i = 0; i < 3; ++i) {
+                 const int v = (*c.imu.axes_in_camera)[i];
+                 if (i) out += ',';
+                 out += v > 0 ? '+' : '-';
+                 out += static_cast<char>('x' + std::abs(v) - 1);
+               }
+               return out;
+             }};
+}
+
+Key imu_offset_key() {
+  return Key{"imu.offset_in_camera_mm", true,
+             [](Config& c, std::string_view v) -> std::string {
+               if (v.empty()) {
+                 c.imu.offset_in_camera_mm.reset();
+                 return "";
+               }
+               std::vector<std::string_view> parts;
+               if (!split_n(v, 3, parts)) return "应为三个数 x,y,z（毫米），或留空（未定）";
+               std::array<double, 3> xyz{};
+               for (int i = 0; i < 3; ++i) {
+                 if (!parse_double(parts[i], xyz[i])) return "应为三个数 x,y,z（毫米），或留空（未定）";
+                 if (std::abs(xyz[i]) > 1000) return "超出范围 [-1000, 1000]";
+               }
+               c.imu.offset_in_camera_mm = xyz;
+               return "";
+             },
+             [](const Config& c) -> std::string {
+               if (!c.imu.offset_in_camera_mm) return "";
+               const auto& o = *c.imu.offset_in_camera_mm;
+               return format_double(o[0]) + "," + format_double(o[1]) + "," + format_double(o[2]);
+             }};
+}
+
 const std::vector<Key>& keys() {
   static const std::vector<Key> k = {
       Key{"depth.meaning", false,
@@ -182,6 +262,9 @@ const std::vector<Key>& keys() {
 
       double_key("height_view.max_forward_m", [](Config& c) -> double& { return c.height_view.max_forward_m; }, 0.4,
                  5.0),
+
+      imu_axes_key(),
+      imu_offset_key(),
   };
   return k;
 }

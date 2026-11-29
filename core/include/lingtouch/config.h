@@ -2,6 +2,7 @@
 // 这里的结构体只是它的内存形式；默认值不在 C++ 里另写一份。
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -67,12 +68,22 @@ struct HeightViewParams {
   double max_forward_m = 0;  // 只投脚下到身前这么远的一段
 };
 
+// IMU 和相机在头戴件上怎么装（相机坐标：x 右、y 下、z 前，见 modules.h）。装法没定时都为空。
+struct ImuMountParams {
+  // axes_in_camera[i]：IMU 第 i 根轴（x、y、z）在相机坐标里指向哪边，取值 ±1、±2、±3 = ±x、±y、±z。
+  // 三根轴两两不同，且是右手系（解析时检查）。
+  std::optional<std::array<int, 3>> axes_in_camera;
+  // IMU 中心在相机坐标里的位置（毫米）
+  std::optional<std::array<double, 3>> offset_in_camera_mm;
+};
+
 struct Config {
   DepthParams depth;
   GroundParams ground;
   GridParams grid;
   TactileParams tactile;
   HeightViewParams height_view;
+  ImuMountParams imu;
 };
 
 // 嵌入的默认参数文本（core/config/lingtouch_defaults.conf 原文）。

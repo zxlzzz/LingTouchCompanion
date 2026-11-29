@@ -157,6 +157,7 @@ struct ImuSample {
   // App 收到这条通知的时刻，主机单调时钟（纳秒），和 DepthFrame::capture_time_ns 同一个钟。
   int64_t time_ns = 0;
   // 以下都在 IMU 自己的坐标轴下，数值按厂家协议换算好，不在这里转到相机坐标。
+  // IMU 和相机在头戴件上怎么装（换到相机坐标要用）：配置 imu.axes_in_camera、imu.offset_in_camera_mm（config.h）。
   std::array<double, 3> accel_g{{0, 0, 0}};      // Ax Ay Az，单位 g
   std::array<double, 3> gyro_dps{{0, 0, 0}};     // Wx Wy Wz，单位 °/s
   std::array<double, 3> euler_deg{{0, 0, 0}};    // Roll Pitch Yaw，单位 °，模块自己融合解算出的姿态
