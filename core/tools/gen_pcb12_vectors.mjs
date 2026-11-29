@@ -25,7 +25,8 @@ const TARGET = join(ROOT, 'core', 'tests', 'data', 'pcb12_vectors.txt');
 
 // 播放页里"位 → 点的换算"那一段原样拿来执行，不在这里另抄一份表。
 function loadMapping() {
-  const html = readFileSync(PLAYER, 'utf8');
+  // Windows 上按 CRLF 检出时也要和 LF 算出同一个 sha256
+  const html = readFileSync(PLAYER, 'utf8').replace(/\r\n/g, '\n');
   const start = html.indexOf('// ───────── 位 → 点');
   const end = html.indexOf('// ────────────────────────────────────────────────────────────────────', start);
   if (start < 0 || end < 0) throw new Error('播放页里找不到"位 → 点"那一段，换算代码的标记行被改了');
