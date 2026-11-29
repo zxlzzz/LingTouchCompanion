@@ -53,7 +53,8 @@ constexpr int kSubblocksPerSide = 4;
 constexpr int kSubblocksPerCell = kSubblocksPerSide * kSubblocksPerSide;
 constexpr double kSubblockSizeM = kCellSizeM / kSubblocksPerSide;
 
-// 0 = 格内 4×4 小块都看到地面且高度带内无点；1 = 高度带内实测点达到门槛（优先于 0）；
+// 0 = 格内 4×4 小块都看到地面且高度带内无点；1 = 高度带内实测点达到门槛（优先于 0），
+//     地面往下落的格子（坑、下行台阶、站台边）也算 1（11/29 定：坑算障碍）；
 // 2 = 其余一律（看不到、被挡、视野外、无效）。
 enum class CellState : uint8_t { kFree = 0, kOccupied = 1, kUnknown = 2 };
 
@@ -120,8 +121,8 @@ struct OccupancyGrid {
 // 行换成离地高度，每行 40 cm：row 0 最高（2.0–2.4 m），row 5 最低（0–0.4 m）。
 // 只投脚下到身前 height_view.max_forward_m（默认 2 m）这一段，出行图不管的脚下那 1 m 也算进来。
 // cells 的 0/1/2 和出行图同义：0 = 看得见、那一块空间确实空；1 = 那一块空间里有东西；2 = 看不见（被挡、视野外、没数据）。
-// 地面本身不算东西（和出行图一样按 grid.ground_tolerance_m 去掉地面点）；底行要不要表示地面，
-// 属于"几种画面怎么区分"那条设计，定了再改。
+// 地面本身不算东西（和出行图一样按 grid.ground_tolerance_m 去掉地面点）；底行不表示地面
+// （几种画面靠切换时那句语音区分，手柄上不另做标记，11/29 定）。
 constexpr double kHeightRowM = 0.4;
 constexpr double kHeightTopM = 2.4;  // = kHeightRowM × kGridRows
 
@@ -132,6 +133,36 @@ struct HeightGrid {
   std::array<CellState, kGridCells> cells{};
 
   HeightGrid() { cells.fill(CellState::kUnknown); }
+};
+
+// ---------------------------------------------------------------------------
+// 楼梯（11/29 定）：StairView（modules.h）每帧交一个，给 Session::on_stair_update()
+// ---------------------------------------------------------------------------
+// 方向都是度，0 = 正前方，向右为正；和出行图一样按相机朝向算（头偏移做好后由 Session 换算成按身体朝向）。
+struct StairUpdate {
+  uint64_t source_frame_id = 0;  // 和同一帧的出行图相同
+  int64_t capture_time_ns = 0;
+  bool seen = false;          // 这一帧看到楼梯没有；没看到时下面几项不用
+  bool going_up = true;       // true = 从这里往上走，false = 往下走
+  int step_count = 0;         // 看得到的大约几级；数不出来填 0
+  double bearing_deg = 0;     // 最近一级的中点在哪个方向
+  double distance_m = 0;      // 到最近一级边沿的水平距离
+  double face_deg = 0;        // 要正对最近一级还得转多少：0 = 已正对，正数 = 往右转
+  double run_deg = 0;         // 楼梯往前延伸的方向（按看得到的后几级算）；楼梯中途拐弯时跟着变
+};
+
+// ---------------------------------------------------------------------------
+// 突发风险预警（HazardWatch → Session::on_hazard()）。显示见 session.h 文件头
+// ---------------------------------------------------------------------------
+enum class HazardKind : uint8_t {
+  kOncoming = 1,  // 迎面过来、几秒内会碰上的东西；人自己走向静止的东西不算（11/29 定：现在只算这一种）
+};
+
+struct HazardAlert {
+  bool active = false;  // true = 开始，false = 解除
+  HazardKind kind = HazardKind::kOncoming;
+  double bearing_deg = 0;  // 从哪个方向来，同 StairUpdate
+  int64_t capture_time_ns = 0;
 };
 
 }  // namespace lingtouch
