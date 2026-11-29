@@ -202,6 +202,23 @@ const camera = context.camera;
     const colorOnly = native.cameraPreview(0, 1);
     assert.deepEqual(Buffer.from(colorOnly.colorJpeg), jpeg);
     assert.equal(colorOnly.depthRgba.byteLength, 0);
+    // Feed the same raw BLE path as a phone and match it to the simulated USB frames.
+    assert.equal(native.startImu(), '');
+    assert.equal(native.configureRotation([1,0,0,0,1,0,0,0,1]), '');
+    const packet = new Uint8Array(20);
+    packet.set([0x55, 0x61]);
+    native.pushImuNotify(packet);
+    assert.equal(native.referenceRotation(), '');
+    packet[19] = 0x20;  // sensor Z +45°, optical Z is clockwise for this mounting
+    const initialFrame = native.cameraStatus().captureFrameId;
+    await until(() => {
+      native.pushImuNotify(packet);
+      const reading = JSON.parse(native.rotationSnapshot());
+      return reading.frame_id > initialFrame && reading.status === 'ok' &&
+        Math.abs(reading.angles.roll_clockwise_deg - 45) < 0.01;
+    });
+    native.stopImu();
+    assert.equal(JSON.parse(native.rotationSnapshot()).angles, null);
     const firstEpoch = epoch;
     assert.equal(submitLog[0].packets, 8, 'tablet requests should start at 24 KiB');
     assert.match(camera.diagnostics, /每请求 24576B/);

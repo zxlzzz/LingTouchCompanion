@@ -28,3 +28,6 @@ if(Python3_Interpreter_FOUND)
            COMMAND ${Python3_EXECUTABLE} "${LINGTOUCH_ROOT}/core/tools/gen_legacy_vectors.py" --check)
   set_tests_properties(legacy_vectors_up_to_date PROPERTIES SKIP_RETURN_CODE 77)
 endif()
+
+lingtouch_add_test(test_camera_rotation test_camera_rotation.cpp)
+lingtouch_add_test(test_rotation_session test_rotation_session.cpp)

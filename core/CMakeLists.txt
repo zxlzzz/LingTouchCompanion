@@ -42,7 +42,8 @@ add_library(lingtouch_base STATIC
   src/types.cpp
   src/config.cpp
   src/tactile_legacy.cpp
-  src/wit_ble_imu_adapter.cpp)
+  src/wit_ble_imu_adapter.cpp
+  src/camera_rotation_estimator.cpp)
 target_include_directories(lingtouch_base
   PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"
   PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")

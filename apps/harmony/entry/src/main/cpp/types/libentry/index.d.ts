@@ -103,3 +103,9 @@ export const cameraStatus: () => CameraState;
 // Demand-driven preview snapshot; 1=color, 2=depth, 3=both (default).
 // Undefined after stop/reset/disconnect or while waiting for a newer snapshot.
 export const cameraPreview: (afterFrameId: number, channels?: number) => CameraPreviewFrame | undefined;
+
+export const configureRotation: (matrix: number[]) => string;
+export const referenceRotation: () => string;
+export const startRotationLog: (path: string) => string;
+export const stopRotationLog: () => string;
+export const rotationSnapshot: () => string;

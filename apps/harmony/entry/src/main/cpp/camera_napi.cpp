@@ -1,4 +1,5 @@
 #include "camera_napi.h"
+#include "rotation_session.h"
 #include "cs30_sensor_adapter.h"
 #include "harmony_usb_transport.h"
 #include "napi_bytes.h"
@@ -55,7 +56,9 @@ struct Api {
     if(!details.empty())diagnostics=std::move(details);
   }
   void reset_preview(){
-    std::lock_guard<std::mutex> lock(mutex);preview.reset();receiving=false;++preview_epoch;
+    std::lock_guard<std::mutex> lock(mutex);
+    harmony_rotation().reset("camera_stream_reset");
+    preview.reset();receiving=false;++preview_epoch;
     preview_requested=true;received_frames=0;capture_frame_id=0;preview_copies=0;
     last_capture_ns=0;last_diagnostics_ns=0;
   }
@@ -256,6 +259,13 @@ napi_value operation(napi_env e,napi_callback_info i) {
   }
   job.release();return promise;
 }
+napi_value rotation_snapshot(napi_env env, napi_callback_info info) {
+  size_t argc = 0;
+  auto api = api_arg(env, info, argc, nullptr);
+  std::lock_guard<std::mutex> lock(api->mutex);
+  return text(env, harmony_rotation().snapshot(api->capture_frame_id, api->last_capture_ns,
+                                              monotonic_now_ns(), api->receiving));
+}
 napi_value camera_status(napi_env e,napi_callback_info i) {
   size_t n=0;auto api=api_arg(e,i,n,nullptr);std::lock_guard<std::mutex> lock(api->mutex);
   auto o=result(e,api->status);napi_value b;napi_get_boolean(e,api->receiving,&b);put(e,o,"receiving",b);
@@ -312,6 +322,7 @@ void register_camera_api(napi_env env,napi_value exports,std::function<std::shar
     {"cameraPushIso",nullptr,push_packets,nullptr,nullptr,nullptr,napi_default,handle},
     {"cameraPushEvent",nullptr,push_event,nullptr,nullptr,nullptr,napi_default,handle},
     {"cameraOperation",nullptr,operation,nullptr,nullptr,nullptr,napi_default,handle},
+    {"rotationSnapshot",nullptr,rotation_snapshot,nullptr,nullptr,nullptr,napi_default,handle},
     {"cameraStatus",nullptr,camera_status,nullptr,nullptr,nullptr,napi_default,handle},
     {"cameraPreview",nullptr,camera_preview,nullptr,nullptr,nullptr,napi_default,handle}
   };

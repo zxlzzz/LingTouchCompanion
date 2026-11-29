@@ -3,6 +3,7 @@
  * 界面不放假数据：没连设备显示「未连接」，拿不到的值不显示。
  */
 import { abilityAccessCtrl, common, Permissions } from '@kit.AbilityKit';
+import { fileIo as fs, picker } from '@kit.CoreFileKit';
 import { image } from '@kit.ImageKit';
 import core from 'libentry.so';
 import { cs30Usb } from '../usb/Cs30Usb';
@@ -10,6 +11,18 @@ import { HandleCallbacks, HandleLink, HandleState } from '../device/HandleLink';
 import { WitImuLink } from '../device/WitImuLink';
 import { startKeepAlive, stopKeepAlive } from '../common/KeepAlive';
 import { CameraPreview, PreviewImages } from '../camera/CameraPreview';
+
+interface RotationAngles {
+  yaw_right_deg: number;
+  pitch_down_deg: number;
+  roll_clockwise_deg: number;
+}
+interface RotationReading {
+  status: string;
+  frame_id?: number;
+  nearest_delta_ns?: number;
+  angles: RotationAngles | null;
+}
 
 interface GroundJson {
   ok: boolean;
@@ -89,6 +102,12 @@ struct Index {
   @State gridStatus: string = '栅格：未连接';
   @State rows: GridRow[] = [];
   @State handleText: string = '手柄：未连接';
+  @State mountMatrix: string = '';
+  @State rotationText: string = '等待深度帧';
+  @State rotationMessage: string = '';
+  @State rotationRecording: boolean = false;
+  @State rotationFile: string = '';
+  private activeLog: string = '';
   @State imuText: string = 'IMU：未连接';
   @State policy: number = POLICY_UNSET;
   @State sendText: string = '';
@@ -139,6 +158,7 @@ struct Index {
   }
 
   aboutToDisappear(): void {
+    this.finishRotationLog();
     this.preview.stop();
     imu.disconnect();
     this.stopPolling();
@@ -206,6 +226,55 @@ struct Index {
     return err;
   }
 
+  private applyMount(): void {
+    const parts = this.mountMatrix.trim().split(/[,，\s]+/);
+    const values = parts.map((part: string) => Number(part));
+    if (parts.length !== 9 || parts.some((part: string) => part.length === 0) ||
+        values.some((value: number) => !Number.isFinite(value))) {
+      this.rotationMessage = '请按行输入 9 个有限数值';
+      return;
+    }
+    this.rotationMessage = core.configureRotation(values) || '已应用安装方向，请重新设置参考姿态';
+  }
+
+  private beginRotationLog(): void {
+    const path = this.context().filesDir + '/rotation-' + Date.now() + '.jsonl';
+    const error = core.startRotationLog(path);
+    if (error) {
+      this.rotationMessage = error;
+      return;
+    }
+    this.activeLog = path;
+    this.rotationRecording = true;
+    this.rotationMessage = '正在记录，请将镜头朝前并设置参考姿态';
+  }
+
+  private finishRotationLog(): void {
+    if (!this.rotationRecording) return;
+    const error = core.stopRotationLog();
+    this.rotationRecording = false;
+    if (!error) this.rotationFile = this.activeLog;
+    this.rotationMessage = error || '记录已结束，可以导出';
+  }
+
+  private async exportRotationLog(): Promise<void> {
+    const path = this.rotationFile;
+    try {
+      const doc = new picker.DocumentViewPicker(this.context());
+      const targets = await doc.save({ newFileNames: [path.substring(path.lastIndexOf('/') + 1)] });
+      if (!targets.length) return;
+      const file = fs.openSync(targets[0], fs.OpenMode.READ_WRITE);
+      try {
+        fs.copyFileSync(path, file.fd);
+      } finally {
+        fs.closeSync(file);
+      }
+      this.rotationMessage = '已导出 JSONL';
+    } catch (err) {
+      this.rotationMessage = '导出失败：' + String(err);
+    }
+  }
+
   private refresh(): void {
     const refreshAt = Date.now();
     if (this.lastRefreshAt !== 0) {
@@ -220,6 +289,16 @@ struct Index {
     this.preview.update().catch((e: Error) => {
       this.previewText = `预览失败：${e.message}`;
     });
+    const reading = JSON.parse(core.rotationSnapshot()) as RotationReading;
+    const a = reading.angles;
+    if (a) {
+      this.rotationText = '深度帧 ' + reading.frame_id + ' · 右偏 ' + a.yaw_right_deg.toFixed(1) +
+        '° · 下俯 ' + a.pitch_down_deg.toFixed(1) + '° · 顺时针 ' + a.roll_clockwise_deg.toFixed(1) +
+        '° · 最近 IMU 时间差 ' + ((reading.nearest_delta_ns ?? 0) / 1000000).toFixed(1) + ' ms';
+    } else {
+      this.rotationText = '相对角度：' + reading.status +
+        (reading.status === 'ok' ? '（此姿态欧拉角不唯一，旋转矩阵见日志）' : '');
+    }
     const sample = core.latestImu();
     this.imuText = sample ? `IMU：${imu.state}\n${sample}` : `IMU：${imu.state}`;
     const g = JSON.parse(core.gridJson()) as GridJson;
@@ -365,6 +444,22 @@ struct Index {
         Button('断开 IMU').onClick(() => {
           imu.disconnect();
         })
+
+        Text('任务二 · 相机相对姿态').fontSize(18)
+        TextInput({ text: this.mountMatrix, placeholder: '安装矩阵 C，按行输入 9 个数' })
+          .onChange((value: string) => { this.mountMatrix = value; })
+        Button('确认并应用安装方向').onClick(() => this.applyMount())
+        Text(this.rotationText)
+        Button('将当前姿态设为参考').onClick(() => {
+          this.rotationMessage = core.referenceRotation() || '参考姿态已设置';
+        })
+        Button(this.rotationRecording ? '结束记录' : '开始记录').onClick(() => {
+          if (this.rotationRecording) this.finishRotationLog();
+          else this.beginRotationLog();
+        })
+        Button('导出 JSONL').enabled(!this.rotationRecording && this.rotationFile.length > 0)
+          .onClick(() => { this.exportRotationLog(); })
+        Text(this.rotationMessage)
 
         Text('未知（状态 2）在触点上表示为：（待 Hsinlung 定，每次需手选）').fontSize(14)
         Row({ space: 12 }) {
