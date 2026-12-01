@@ -42,9 +42,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <optional>
 #include <string>
-#include <vector>
 
 #include "lingtouch/config.h"
 #include "lingtouch/result.h"
@@ -59,7 +57,6 @@ enum class ViewMode : uint8_t {
   kHeight = 2,  // 高度图（正视）：9 列 × 离地 0–2.4 m，身前约 2 m（types.h 的 HeightGrid）
   kFind = 3,    // 正在找某样东西
   kStairs = 4,  // 对准楼梯（11/29 定）
-  kStairAlign = kStairs,  // 兼容已交付的 App/Session 调用名
 };
 
 // 用户发来的指令。手柄按键和语音都变成这个，交给 Session::submit()。
@@ -77,8 +74,6 @@ struct UserCommand {
     kWhatsAhead = 8,    // "前面有什么"
     kRepeat = 9,        // "再说一遍"：重说上一句
     kHelp = 10,         // "求助"：Session 调 on_help_request
-    kStopAlignStairs = kStopAlign,
-    kDescribeAhead = kWhatsAhead,
   };
   Kind kind = Kind::kHandleButton;
   std::string target;  // 只有 kFind 用
@@ -102,35 +97,12 @@ struct FindUpdate {
   int64_t capture_time_ns = 0;
 };
 
-// 兼容先前消费者的可选字段输入；正式 StairView 使用 types.h::StairUpdate。
-struct SessionStairUpdate {
-  uint64_t source_frame_id = 0;
-  int64_t capture_time_ns = 0;
-  bool seen = false;
-  std::optional<bool> ascending;
-  std::optional<int> steps;
-  std::optional<double> bearing_deg;
-  std::optional<double> distance_m;
-  std::optional<double> turn_right_deg;
-  bool aligned = false;
-  std::optional<double> extension_heading_deg;
-};
-struct SceneObservation {
-  std::string label;
-  double bearing_deg = 0;
-  double distance_m = 0;
-};
-struct SessionSceneUpdate {
-  uint64_t source_frame_id = 0;
-  int64_t capture_time_ns = 0;
-  std::vector<SceneObservation> observations;
-};
+// 构造时的可选项；不填用默认值。
 struct SessionOptions {
-  std::function<int64_t()> now_ns;
-  int64_t max_data_age_ns = 3000000000LL;
-  bool announce_mode_changes = true;
-  // 未经感知方标定时，只接受明确的 face_deg == 0；不擅自给出非零容差。
-  double stair_face_tolerance_deg = 0;
+  std::function<int64_t()> now_ns;           // 时钟，默认主机单调时钟（测试时换成假时钟）
+  int64_t max_data_age_ns = 3000000000LL;    // 各模块结果超过这么久没更新就当没有
+  bool announce_mode_changes = true;         // 换模式时说一句现在是哪张图
+  double stair_face_tolerance_deg = 0;       // 对准楼梯：|face_deg| 不超过它就算正对
 };
 
 struct SessionCallbacks {
@@ -139,8 +111,8 @@ struct SessionCallbacks {
   std::function<void(ViewMode)> on_mode_changed;              // 现在换成了这张图
   std::function<void(const std::string& target)> on_find_target;  // 开始找 target；空串 = 停
   std::function<void()> on_help_request;                          // 用户说了"求助"
-  std::function<void(const std::string& reason)> on_handle_unavailable;
-  std::function<void(bool)> on_stair_alignment;
+  std::function<void(const std::string& reason)> on_handle_unavailable;  // 当前模式没有可显示的画面（比如没有出行图），reason 给界面看
+  std::function<void(bool)> on_stair_alignment;   // 进入（true）/退出（false）对准楼梯，楼梯模块可据此开关
 };
 
 class Session {
@@ -164,9 +136,9 @@ class Session {
   virtual void on_find_update(const FindUpdate& update) = 0;
   virtual void on_stair_update(const StairUpdate& update) = 0;
   virtual void on_hazard(const HazardAlert& alert) = 0;  // HazardAlert 见 types.h
-  virtual void on_stairs(const SessionStairUpdate& update) = 0;
-  virtual void on_scene(const SessionSceneUpdate& update) = 0;
+  // 相机停了或重连：丢掉手里所有感知结果
   virtual void invalidate_perception() = 0;
+  // 定时调一下：让过期的结果按 max_data_age_ns 失效
   virtual void tick() = 0;
 };
 

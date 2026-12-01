@@ -1,8 +1,0 @@
-{
-  "date": "2026-12-01",
-  "bundle": "com.lingtouch.companion",
-  "source": "Read-only uitest dumpLayout of the existing installed app",
-  "observed_text": "语音资源加载失败：File exists",
-  "sdk_mkdir_existing_directory_code": 13900015,
-  "after_fix_device_run_performed": false
-}

@@ -1,9 +1,10 @@
-#include "lingtouch/agent/interaction.h"
+#include "lingtouch/interaction.h"
 #include "lingtouch/agent/wake.h"
 #include <utility>
 #include <exception>
 
-namespace lingtouch::agent {
+namespace lingtouch {
+using namespace lingtouch::agent;
 namespace {
 std::string quoted(const std::string& text) {
   std::string out="\"";
@@ -57,9 +58,7 @@ void Interaction::update(const OccupancyGrid& grid) {
 }
 void Interaction::height(const HeightGrid& g){std::lock_guard<std::recursive_mutex> lock(mutex_);session_->on_height_grid(g);}
 void Interaction::find(const FindUpdate& g){std::lock_guard<std::recursive_mutex> lock(mutex_);session_->on_find_update(g);}
-void Interaction::stairs(const SessionStairUpdate& g){std::lock_guard<std::recursive_mutex> lock(mutex_);session_->on_stairs(g);}
 void Interaction::stairs(const StairUpdate& g){std::lock_guard<std::recursive_mutex> lock(mutex_);session_->on_stair_update(g);}
-void Interaction::scene(const SessionSceneUpdate& g){std::lock_guard<std::recursive_mutex> lock(mutex_);session_->on_scene(g);}
 void Interaction::hazard(const HazardAlert& g){std::lock_guard<std::recursive_mutex> lock(mutex_);session_->on_hazard(g);}
 void Interaction::invalidate(){std::lock_guard<std::recursive_mutex> lock(mutex_);last_frame_id_=0;last_capture_ns_=0;session_->invalidate_perception();}
 InteractionState Interaction::state(){std::lock_guard<std::recursive_mutex> lock(mutex_);session_->tick();return state_;}
@@ -161,4 +160,4 @@ Result<std::vector<uint8_t>> Interaction::speak(const std::string& text) {
   return Result<std::vector<uint8_t>>::success(std::move(wav));
   } catch(const std::exception& e){return Result<std::vector<uint8_t>>::failure(std::string("语音合成失败：")+e.what());}
 }
-}  // namespace lingtouch::agent
+}  // namespace lingtouch

@@ -115,31 +115,26 @@ LT_TEST(hazard_overrides_every_view_and_restores_latest_current_view) {
 }
 LT_TEST(stairs_use_producer_alignment_and_encode_extension_line) {
   Harness h;h.session->submit({K::kAlignStairs,{}});LT_CHECK(h.align.back());
-  SessionStairUpdate s;s.capture_time_ns=h.now;s.seen=true;s.turn_right_deg=-30;
-  h.session->on_stairs(s);for(auto d:h.decoded().main)LT_CHECK(d==Dot::kFlat);LT_CHECK(h.speech.back().find("左")!=std::string::npos);
-  ++h.now;s.capture_time_ns=h.now;s.aligned=true;s.extension_heading_deg=0;
-  h.session->on_stairs(s);auto frame=h.decoded();
+  StairUpdate s;s.capture_time_ns=h.now;s.seen=true;s.face_deg=-30;
+  h.session->on_stair_update(s);for(auto d:h.decoded().main)LT_CHECK(d==Dot::kFlat);LT_CHECK(h.speech.back().find("左")!=std::string::npos);
+  ++h.now;s.capture_time_ns=h.now;s.face_deg=0;s.run_deg=0;
+  h.session->on_stair_update(s);auto frame=h.decoded();
   for(int r=0;r<6;++r)for(int c=0;c<9;++c)LT_CHECK(frame.main[cell_index(r,c)]==(c==4?Dot::kRaised:Dot::kFlat));
   for(auto d:frame.signal)LT_CHECK(d==Dot::kFlat);
-  ++h.now;s.capture_time_ns=h.now;s.extension_heading_deg=90;h.session->on_stairs(s);frame=h.decoded();
+  ++h.now;s.capture_time_ns=h.now;s.run_deg=90;h.session->on_stair_update(s);frame=h.decoded();
   for(int c=0;c<9;++c)LT_CHECK(frame.main[cell_index(5,c)]==(c>=4?Dot::kRaised:Dot::kFlat));
-  h.session->submit({K::kStopAlignStairs,{}});LT_CHECK(h.session->mode()==ViewMode::kTravel && !h.align.back());
+  h.session->submit({K::kStopAlign,{}});LT_CHECK(h.session->mode()==ViewMode::kTravel && !h.align.back());
 }
 LT_TEST(stair_background_speech_contains_only_supplied_fields) {
-  Harness h;SessionStairUpdate s;s.capture_time_ns=h.now;s.seen=true;s.ascending=false;s.steps=7;s.distance_m=2;s.bearing_deg=-20;
-  h.session->on_stairs(s);LT_CHECK(h.session->mode()==ViewMode::kTravel);
+  Harness h;StairUpdate s;s.capture_time_ns=h.now;s.seen=true;s.going_up=false;s.step_count=7;s.distance_m=2;s.bearing_deg=-20;
+  h.session->on_stair_update(s);LT_CHECK(h.session->mode()==ViewMode::kTravel);
   LT_CHECK(h.speech.back().find("下行")!=std::string::npos && h.speech.back().find("7级")!=std::string::npos);
 }
-LT_TEST(describe_actual_grid_and_only_same_frame_semantic_labels) {
-  Harness h;auto grid=h.travel();h.session->on_travel_grid(grid);h.session->submit({K::kDescribeAhead,{}});
+LT_TEST(describe_actual_grid) {
+  Harness h;auto grid=h.travel();h.session->on_travel_grid(grid);h.session->submit({K::kWhatsAhead,{}});
   LT_CHECK(h.speech.back().find("左前方")!=std::string::npos && h.speech.back().find("障碍")!=std::string::npos);
   LT_CHECK(h.speech.back().find("看不清")!=std::string::npos);
-  SessionSceneUpdate scene;scene.source_frame_id=99;scene.capture_time_ns=h.now;
-  scene.observations.push_back({"椅子",-20,2});h.session->on_scene(scene);h.session->submit({K::kDescribeAhead,{}});
-  LT_CHECK(h.speech.back().find("椅子")==std::string::npos);
-  scene.source_frame_id=1;scene.capture_time_ns=++h.now;h.session->on_scene(scene);h.session->submit({K::kDescribeAhead,{}});
-  LT_CHECK(h.speech.back().find("椅子")!=std::string::npos);
-  h.now+=4000000000LL;h.session->submit({K::kDescribeAhead,{}});
+  h.now+=4000000000LL;h.session->submit({K::kWhatsAhead,{}});
   LT_CHECK(h.speech.back().find("可靠")!=std::string::npos);
 }
 LT_TEST(tick_invalidates_stale_frames_and_old_results_cannot_restore_them) {

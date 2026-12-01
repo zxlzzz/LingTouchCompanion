@@ -1,7 +1,0 @@
-(node:35684) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
-(Use `node --trace-warnings ...` to show where the warning was created)
-PASS large-file sequential SHA256, installed reuse, same-size corruption recovery, unsafe path rejection
-PASS cancelled delayed capturer is released once, blocks overlapping restart and executes no command
-PASS cancellation while stopping playback cannot start a stale recording
-PASS page pause invalidates delayed synthesis before audio renderer creation
-VOICE CONTROLLER HOST PASSED (mock SDK, not a real-device test)

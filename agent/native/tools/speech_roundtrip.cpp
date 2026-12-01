@@ -1,5 +1,5 @@
 // Synthetic TTS -> ASR -> Agent regression. Does not establish human/noisy-device accuracy.
-#include "lingtouch/agent/interaction.h"
+#include "lingtouch/interaction.h"
 #include <cmath>
 #include <cstdio>
 
@@ -14,8 +14,8 @@ int main(int argc,char** argv) {
   const Example examples[]={
     {"切到出行图",K::kShowTravel,true},{"看一下高度",K::kShowHeight,true},
     {"帮我找水杯",K::kFind,true},{"不找了",K::kStopFind,true},
-    {"帮我对准楼梯",K::kAlignStairs,true},{"不用对准了",K::kStopAlignStairs,true},
-    {"前面有什么",K::kDescribeAhead,true},{"再说一遍",K::kRepeat,true},
+    {"帮我对准楼梯",K::kAlignStairs,true},{"不用对准了",K::kStopAlign,true},
+    {"前面有什么",K::kWhatsAhead,true},{"再说一遍",K::kRepeat,true},
     {"你能做什么",K::kHelp,true},{"先别切高度图",K::kShowHeight,false},
     {"今天天气不错",K::kHelp,false}
   };

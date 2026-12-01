@@ -1,2 +1,0 @@
-[Info]App install path:C:\Users\yl231\Desktop\LingTouchCompanion\apps/harmony/entry/build/default/outputs/default/entry-default-signed.hap msg:install bundle successfully. 
-AppMod finish

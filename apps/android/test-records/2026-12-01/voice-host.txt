@@ -1,5 +1,0 @@
-PASS finish then cancel invalidates in-flight recognition and drains before close
-PASS cancel during recorder creation blocks restart, skips start and releases once
-PASS foreground enters native wake gate; background cancels pending recorder without starting
-PASS denied microphone never starts wake/recording and keeps actionable status
-4 voice lifecycle cases passed (mock Android/native; not a real-device test)

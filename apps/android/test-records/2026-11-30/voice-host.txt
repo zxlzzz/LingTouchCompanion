@@ -1,3 +1,0 @@
-PASS finish then cancel invalidates in-flight recognition and drains before close
-PASS cancel during recorder creation blocks restart, skips start and releases once
-2 voice lifecycle cases passed (mock Android/native; not a real-device test)

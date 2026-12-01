@@ -30,7 +30,7 @@ namespace {
 
 std::mutex g_mutex;
 std::shared_ptr<Engine> g_engine;
-std::shared_ptr<agent::Interaction> g_interaction;
+std::shared_ptr<Interaction> g_interaction;
 ImuInput g_imu;
 std::string g_last_error;
 #ifdef LINGTOUCH_HARMONY_LIBUSB
@@ -94,7 +94,7 @@ napi_value Init(napi_env env, napi_callback_info) {
   Result<Config> config = default_config();
   if (!config) return str(env, "默认参数有误：" + config.error());
   g_engine = std::make_shared<Engine>(config.value());
-  g_interaction = std::make_shared<agent::Interaction>(config.value());
+  g_interaction = std::make_shared<Interaction>(config.value());
   return str(env, "");
 }
 
@@ -439,7 +439,7 @@ static napi_value RegisterExports(napi_env env, napi_value exports) {
   };
   napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc);
   register_camera_api(env,exports,[]{std::lock_guard<std::mutex> lock(g_mutex);return g_engine;},
-    []{std::shared_ptr<agent::Interaction> interaction;
+    []{std::shared_ptr<Interaction> interaction;
       {std::lock_guard<std::mutex> lock(g_mutex);interaction=g_interaction;}
       if(interaction)interaction->invalidate();});
   register_interaction_api(env,exports,

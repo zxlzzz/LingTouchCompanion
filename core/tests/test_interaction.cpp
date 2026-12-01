@@ -1,10 +1,10 @@
-#include "lingtouch/agent/interaction.h"
+#include "lingtouch/interaction.h"
 #include "lingtouch/agent/wake.h"
 #include "test_harness.h"
 #include "../src/monotonic_time.h"
 using namespace lingtouch;
 LT_TEST(shared_interaction_connects_agent_session_and_encoder) {
-  agent::Interaction runtime(default_config().value());
+  Interaction runtime(default_config().value());
   OccupancyGrid grid;grid.source_frame_id=1;grid.capture_time_ns=monotonic_time_ns();grid.status=GridStatus::kOk;
   grid.cells.fill(CellState::kFree);grid.cells[cell_index(5,1)]=CellState::kOccupied;runtime.update(grid);
   const auto encoded=runtime.encode(UnknownCellPolicy::kFlat);LT_CHECK(encoded);
@@ -18,7 +18,7 @@ LT_TEST(shared_interaction_connects_agent_session_and_encoder) {
   runtime.text("不找了");LT_CHECK(runtime.state().mode==ViewMode::kTravel);
 }
 LT_TEST(missing_speech_is_explicit_and_cancelled_audio_cannot_execute) {
-  agent::Interaction runtime(default_config().value());
+  Interaction runtime(default_config().value());
   LT_CHECK(!runtime.load_speech("this-directory-does-not-exist"));LT_CHECK(!runtime.state().speech_ready);
   LT_CHECK(!runtime.begin_listening());runtime.cancel_listening();
   int16_t silent[320]{};auto result=runtime.audio(silent,320);LT_CHECK(result && !result.value().is_final);
@@ -61,7 +61,7 @@ LT_TEST(wake_prefix_requires_all_four_syllables_and_keeps_command_punctuation) {
 }
 LT_TEST(wake_monitor_never_executes_unrequested_background_speech) {
   auto recognizer=std::make_unique<FakeRecognizer>();auto* fake=recognizer.get();
-  agent::Interaction runtime(default_config().value(),std::move(recognizer),std::make_unique<FakeSynthesizer>());
+  Interaction runtime(default_config().value(),std::move(recognizer),std::make_unique<FakeSynthesizer>());
   LT_CHECK(runtime.load_speech("fake"));LT_CHECK(runtime.begin_listening(true));
   fake->next={"切到高度图",false};runtime.audio(nullptr,0);
   LT_CHECK(runtime.state().transcript.empty());LT_CHECK(runtime.state().waiting_for_wake);
@@ -78,7 +78,7 @@ LT_TEST(wake_monitor_never_executes_unrequested_background_speech) {
 }
 LT_TEST(wake_plus_command_executes_once_and_cancel_discards_late_results) {
   auto recognizer=std::make_unique<FakeRecognizer>();auto* fake=recognizer.get();
-  agent::Interaction runtime(default_config().value(),std::move(recognizer),std::make_unique<FakeSynthesizer>());
+  Interaction runtime(default_config().value(),std::move(recognizer),std::make_unique<FakeSynthesizer>());
   runtime.load_speech("fake");runtime.begin_listening(true);
   fake->next={"灵触随行，切到高度图",true};runtime.audio(nullptr,0);
   LT_CHECK(runtime.state().mode==ViewMode::kHeight);LT_CHECK(!runtime.state().listening);
@@ -92,7 +92,7 @@ LT_TEST(wake_plus_command_executes_once_and_cancel_discards_late_results) {
 }
 LT_TEST(wake_monitor_rearms_on_cap_and_times_out_silently_after_wake) {
   auto recognizer=std::make_unique<FakeRecognizer>();auto* fake=recognizer.get();
-  agent::Interaction runtime(default_config().value(),std::move(recognizer),std::make_unique<FakeSynthesizer>());
+  Interaction runtime(default_config().value(),std::move(recognizer),std::make_unique<FakeSynthesizer>());
   runtime.load_speech("fake");runtime.begin_listening(true);
   fake->error="单次收音超过15秒，请分开说";LT_CHECK(runtime.audio(nullptr,0));LT_CHECK(runtime.state().waiting_for_wake);
   fake->error.clear();fake->next={"灵触随行",true};runtime.audio(nullptr,0);

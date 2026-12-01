@@ -1,5 +1,5 @@
 // Explicit integration smoke, not a real-user accuracy benchmark.
-#include "lingtouch/agent/interaction.h"
+#include "lingtouch/interaction.h"
 #include <chrono>
 #include <cstdio>
 #include <fstream>
@@ -7,7 +7,7 @@
 
 int main(int argc,char** argv) {
   if(argc<3){std::fprintf(stderr,"usage: speech_smoke MODEL_DIR WAV_16K [OUTPUT_WAV]\n");return 2;}
-  lingtouch::agent::Interaction runtime(lingtouch::default_config().value());
+  lingtouch::Interaction runtime(lingtouch::default_config().value());
   auto start=std::chrono::steady_clock::now();auto loaded=runtime.load_speech(argv[1]);
   if(!loaded){std::fprintf(stderr,"FAIL load: %s\n",loaded.message.c_str());return 1;}
   std::printf("PASS load ASR+TTS %.3fs\n",std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count());

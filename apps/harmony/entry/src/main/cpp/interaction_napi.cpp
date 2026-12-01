@@ -7,7 +7,7 @@
 #include <vector>
 
 namespace {
-using lingtouch::agent::Interaction;
+using lingtouch::Interaction;
 struct Context {
   std::function<std::shared_ptr<Interaction>()> interaction;
   std::function<std::shared_ptr<lingtouch::Engine>()> engine;

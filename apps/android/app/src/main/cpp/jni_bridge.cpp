@@ -20,7 +20,7 @@
 #include "cs30_sensor_adapter.h"
 #include "lingtouch/perception/pipeline.h"
 #include "lingtouch/report_json.h"
-#include "lingtouch/agent/interaction.h"
+#include "lingtouch/interaction.h"
 
 using namespace lingtouch;
 
@@ -45,7 +45,7 @@ void log_line(const std::string& message) {
 
 struct NativeState {
   std::unique_ptr<Engine> engine;
-  std::unique_ptr<agent::Interaction> interaction;
+  std::unique_ptr<Interaction> interaction;
   ImuInput imu;
   std::mutex camera_mutex;
   std::unique_ptr<AndroidCs30SensorAdapter> camera;
@@ -164,7 +164,7 @@ JNIEXPORT jlong JNICALL Java_com_lingtouch_companion_NativeCore_nativeCreate(JNI
   }
   auto* s = new NativeState();
   s->engine = std::make_unique<Engine>(config.value());
-  s->interaction = std::make_unique<agent::Interaction>(config.value());
+  s->interaction = std::make_unique<Interaction>(config.value());
   return reinterpret_cast<jlong>(s);
 }
 

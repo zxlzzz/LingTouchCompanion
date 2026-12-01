@@ -42,6 +42,20 @@ HandleFrame stair_line(double angle) {
   return frame;
 }
 
+// 楼梯结果在 Session 里的样子（由 StairUpdate 换算）
+struct StairState {
+  uint64_t source_frame_id = 0;
+  int64_t capture_time_ns = 0;
+  bool seen = false;
+  std::optional<bool> ascending;
+  std::optional<int> steps;
+  std::optional<double> bearing_deg;
+  std::optional<double> distance_m;
+  std::optional<double> turn_right_deg;
+  bool aligned = false;
+  std::optional<double> extension_heading_deg;
+};
+
 class SessionImpl final : public Session {
  public:
   explicit SessionImpl(SessionOptions options) : options_(std::move(options)) {
@@ -96,14 +110,14 @@ class SessionImpl final : public Session {
         if (mode_ == ViewMode::kFind) switch_mode(ViewMode::kTravel);
         break;
       case K::kAlignStairs:
-        if (mode_ != ViewMode::kStairAlign) {
-          switch_mode(ViewMode::kStairAlign);
+        if (mode_ != ViewMode::kStairs) {
+          switch_mode(ViewMode::kStairs);
         }
         break;
-      case K::kStopAlignStairs:
-        if (mode_ == ViewMode::kStairAlign) switch_mode(ViewMode::kTravel);
+      case K::kStopAlign:
+        if (mode_ == ViewMode::kStairs) switch_mode(ViewMode::kTravel);
         break;
-      case K::kDescribeAhead: describe(); break;
+      case K::kWhatsAhead: describe(); break;
       case K::kRepeat:
         announce(last_announcement_.empty() ? "还没有可重复的播报" : last_announcement_);
         break;
@@ -166,16 +180,16 @@ class SessionImpl final : public Session {
     flush();
   }
   void on_stair_update(const StairUpdate& update) override {
-    SessionStairUpdate value;
+    StairState value;
     value.source_frame_id=update.source_frame_id;value.capture_time_ns=update.capture_time_ns;
     value.seen=update.seen;value.ascending=update.going_up;
     if(update.step_count>0)value.steps=update.step_count;
     value.bearing_deg=update.bearing_deg;value.distance_m=update.distance_m;
     value.turn_right_deg=update.face_deg;value.extension_heading_deg=update.run_deg;
     value.aligned=std::isfinite(update.face_deg) && std::fabs(update.face_deg)<=options_.stair_face_tolerance_deg;
-    on_stairs(value);
+    apply_stairs(value);
   }
-  void on_stairs(const SessionStairUpdate& update) override {
+  void apply_stairs(const StairState& update) {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (!active_ || !fresh(update.capture_time_ns) ||
         (stairs_ && update.capture_time_ns <= stairs_->capture_time_ns)) return;
@@ -183,11 +197,11 @@ class SessionImpl final : public Session {
     const bool new_flight = !stairs_ || !stairs_->seen || !fresh(stairs_->capture_time_ns);
     stairs_ = update;
     render();
-    if (update.seen && ((mode_ == ViewMode::kStairAlign &&
+    if (update.seen && ((mode_ == ViewMode::kStairs &&
         (last_stair_report_ == 0 || alignment_changed || now() - last_stair_report_ >= kReportIntervalNs)) ||
         ((mode_ == ViewMode::kTravel || mode_ == ViewMode::kHeight) && new_flight))) {
       last_stair_report_ = now();
-      if (mode_ == ViewMode::kStairAlign) {
+      if (mode_ == ViewMode::kStairs) {
         if (update.aligned) announce("已正对楼梯");
         else if (finite_angle(update.turn_right_deg)) {
           char text[96];
@@ -208,11 +222,6 @@ class SessionImpl final : public Session {
     }
     flush();
   }
-  void on_scene(const SessionSceneUpdate& scene) override {
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
-    if (active_ && fresh(scene.capture_time_ns) && (!scene_ || scene.capture_time_ns > scene_->capture_time_ns))
-      scene_ = scene;
-  }
   void invalidate_perception() override {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     clear_inputs();
@@ -231,7 +240,7 @@ class SessionImpl final : public Session {
     return time > 0 && time <= n && n - time <= options_.max_data_age_ns;
   }
   void clear_inputs() {
-    travel_.reset(); height_.reset(); find_.reset(); stairs_.reset(); scene_.reset();
+    travel_.reset(); height_.reset(); find_.reset(); stairs_.reset();
     last_find_report_ = last_stair_report_ = 0;
   }
   void stop_locked() {
@@ -266,7 +275,7 @@ class SessionImpl final : public Session {
   void switch_mode(ViewMode mode, const std::string& target = {}) {
     if (mode_ == mode && target_ == target) { render(true); return; }
     const bool stop_find = mode_ == ViewMode::kFind;
-    const bool stop_stair = mode_ == ViewMode::kStairAlign;
+    const bool stop_stair = mode_ == ViewMode::kStairs;
     mode_ = mode; target_ = target; find_.reset(); last_find_report_ = 0;
     find_started_ns_ = now();
     ++revision_; last_frame_.reset(); unavailable_.clear();
@@ -276,7 +285,7 @@ class SessionImpl final : public Session {
     if (stop_find && f) enqueue([f] { f(""); }, false);
     if (stop_stair && s) enqueue([s] { s(false); }, false);
     if (mode == ViewMode::kFind && f) enqueue([f, target] { f(target); });
-    if (mode == ViewMode::kStairAlign && s) enqueue([s] { s(true); });
+    if (mode == ViewMode::kStairs && s) enqueue([s] { s(true); });
     if (options_.announce_mode_changes) {
       if (mode == ViewMode::kTravel) announce("已切到出行图");
       else if (mode == ViewMode::kHeight) announce("已切到高度图");
@@ -347,18 +356,6 @@ class SessionImpl final : public Session {
     if (!travel_ || !fresh(travel_->capture_time_ns) || travel_->status != GridStatus::kOk) {
       announce(stair_text.empty()?"暂时没有可靠的前方感知结果":stair_text); return;
     }
-    if (scene_ && scene_->source_frame_id == travel_->source_frame_id && fresh(scene_->capture_time_ns)) {
-      std::string text;
-      size_t count = 0;
-      for (const auto& object : scene_->observations) {
-        if (!std::isfinite(object.bearing_deg) || std::fabs(object.bearing_deg) > 90 ||
-            !std::isfinite(object.distance_m) || object.distance_m <= 0 || object.label.empty()) continue;
-        if (!text.empty()) text += "；";
-        text += std::string(direction(object.bearing_deg)) + distance_text(object.distance_m) + "有" + object.label;
-        if (++count == 3) break;
-      }
-      if (!text.empty()) { if(!stair_text.empty())text+="；"+stair_text;announce(text); return; }
-    }
     double nearest[3] = {0, 0, 0};
     bool unknown = false;
     for (int row = 0; row < kGridRows; ++row) for (int col = 0; col < kGridCols; ++col) {
@@ -393,8 +390,7 @@ class SessionImpl final : public Session {
   std::optional<OccupancyGrid> travel_;
   std::optional<HeightGrid> height_;
   std::optional<FindUpdate> find_;
-  std::optional<SessionStairUpdate> stairs_;
-  std::optional<SessionSceneUpdate> scene_;
+  std::optional<StairState> stairs_;
   std::optional<HandleFrame> last_frame_;
   int64_t last_find_report_ = 0, last_stair_report_ = 0;
   int64_t find_started_ns_ = 0;

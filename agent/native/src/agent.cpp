@@ -56,7 +56,7 @@ Parsed parse(std::string text) {
   for (const auto* prefix : {"不要找", "不用找", "别找", "不需要找"})
     if (starts(text,prefix)) return {UserCommand{Kind::kStopFind,{}},{}};
   if (one_of(text,{"不用对准了","不用对准楼梯了","停止对准","取消对准","结束对准","不对准了","不用对准","别对准了","停止对准楼梯","取消楼梯对准"}))
-    return {UserCommand{Kind::kStopAlignStairs,{}},{}};
+    return {UserCommand{Kind::kStopAlign,{}},{}};
   for (const auto* prefix : {"不要", "不用", "先别", "别", "暂时不要", "先不要", "不需要"})
     if (starts(text,prefix)) return {{},"好的，保持当前任务"};
   if (one_of(text,{"切到出行图","切换到出行图","切换出行图","显示出行图","打开出行图","回到出行图","出行图","切到出行模式","恢复出行图","看一下出行图"}))
@@ -66,7 +66,7 @@ Parsed parse(std::string text) {
   if (one_of(text,{"对准楼梯","对齐楼梯","正对楼梯","开始对准楼梯","帮忙对准楼梯","楼梯对准","调整方向对准楼梯"}))
     return {UserCommand{Kind::kAlignStairs,{}},{}};
   if (one_of(text,{"前面有什么","前方有什么","前面有啥","前方有啥","看看前面有什么","看一下前面有什么","说一下前面有什么","描述前方","描述一下前方","看看前面","看一下前面","前面有障碍","前方有障碍","告诉我前面有什么","知道前面有什么"}))
-    return {UserCommand{Kind::kDescribeAhead,{}},{}};
+    return {UserCommand{Kind::kWhatsAhead,{}},{}};
   // 完整重播句式允许“再/在”同音及次数词口吃，不全局改字或改寻物目标。
   if (one_of(text,{"再说一遍","在说一遍","再说一次","在说一次","再说一遍一遍","在说一遍一遍","再说一次一次","重复一下","重复一遍","再重复一遍","刚才没听清","没听清","再播报一次","重复刚才的话","重播"}))
     return {UserCommand{Kind::kRepeat,{}},{}};

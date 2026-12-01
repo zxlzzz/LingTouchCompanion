@@ -1,7 +1,0 @@
-PASS actual ASR ignores a valid command before wake
-wake-only state: {"mode":1,"revision":2,"announcementId":0,"announcement":"","unavailable":"暂无有效出行图","target":"","transcript":"","frameAvailable":false,"speechReady":true,"listening":true,"alignStairs":false,"waitingForWake":false,"wakeId":1,"speechError":"","helpRequestId":0}
-PASS actual wake-only followed by a separate command
-wake-and-command state: {"mode":3,"revision":6,"announcementId":4,"announcement":"暂时还没看到水杯","unavailable":"","target":"水杯","transcript":"帮我找水杯","frameAvailable":true,"speechReady":true,"listening":false,"alignStairs":false,"waitingForWake":false,"wakeId":2,"speechError":"","helpRequestId":0}
-PASS actual wake and command in the same utterance
-PASS actual negative mention cannot wake or execute
-SYNTHETIC WAKE PASSED: 4 scenarios; not human/noisy/tablet acceptance

@@ -7,7 +7,7 @@
 | src/agent.cpp | make_agent()；九类用户意图、目标提取、否定/改口/复句、拒识 |
 | src/speech.cpp | 本地 ASR/TTS、16 kHz PCM、最终识别与 WAV 合成 |
 | src/wake.cpp | “灵触随行”完整前缀门控与局部同音转写容错 |
-| include/lingtouch/agent/interaction.h | 两端共用门面，实现在仓库根 core/src/interaction.cpp |
+| （仓库根）core/include/lingtouch/interaction.h | 两端共用门面，实现在 core/src/interaction.cpp |
 | 仓库根 core/include/lingtouch/session.h | Session 接口、消费者结果结构和待定规则 |
 | 仓库根 core/src/session.cpp | 模式、画面、预警覆盖/恢复、实际感知描述、播报节流、迟到结果隔离 |
 | tools/prepare_speech.py | 明确执行的固定版本资源准备与 SHA256 校验 |
@@ -86,10 +86,9 @@ Windows文件级工具：
 .build/interaction-verified/tests/speech_roundtrip.exe agent/native/.runtime/voice
 ```
 
-speech_roundtrip为合成→ASR→Agent冒烟，不是用户准确率。首轮日志与结论见仓库根core/tests/records/2026-11-30/，两端分别见apps/android/test-records/2026-11-30/、apps/harmony/test-records/2026-11-30/。12月1日定位并修复平板File exists后，用户反馈华为平板测试效果不错；安卓0.1.1交付后又反馈测试效果不错。这里记录用户基础使用反馈，未采集真人/噪声准确率、P95延迟、耳机、自播回灌和长期并发的量化验收数据。
+speech_roundtrip为合成→ASR→Agent冒烟，不是用户准确率。真机上做过什么、遇到过什么问题见[docs/device_notes.md](docs/device_notes.md)。
 
 打包后可用`python agent/native/tools/check_voice_package.py --platform android --report <输出JSON>`核对资源清单、SHA256、许可证/模型卡和ARM64运行库；鸿蒙改为`--platform harmony`。安卓还检查ELF16KB对齐，APK签名与ZIP对齐另用SDK工具检查。控制器取消/资源主机测试分别为`powershell -File apps/android/tools/run_voice_host_test.ps1`和`node apps/harmony/tools/voice_host_test.js`，测试使用模拟平台接口，不能当作实机跑通记录。
 
-12月1日修复与唤醒记录见apps/harmony/test-records/2026-12-01/voice-fix.md，该轮仅编译而未打包。随后按用户明确要求生成安卓0.1.1测试APK，交付记录见apps/android/test-records/2026-12-01/apk-delivery.md；再收到用户测试效果不错的反馈后整理本次Git提交。以后生成安装包仍须用户明确要求，模型、安装包和本机签名继续保存在忽略目录。完整提交说明见COMMIT_MESSAGE.md。
+语音模型、运行库、安装包和本机签名都不进 git（见各处 .gitignore），新检出后先跑 prepare_speech.py。
 
-目标原仓库为zxlzzz/LingTouchCompanion，用户要求从Z-HUI-Z fork发Pull Request。保留上游两个既有更新并对齐正式接口及现行显示规则，补做仅编译/主机回归，见core/tests/records/2026-12-01/zxlzzz-sync.md。此前包和用户反馈对应合并前版本，本轮没有重新生成安装包。
