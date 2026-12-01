@@ -257,7 +257,7 @@ napi_value ConfigText(napi_env env, napi_callback_info) {
   return e ? str(env, format_config(e->config())) : nullptr;
 }
 
-// 0 = 配置里没设定（待 Hsinlung 定），1 = flat，2 = raised
+// 0 = 配置里留空，1 = flat，2 = raised
 napi_value ConfigUnknownPolicy(napi_env env, napi_callback_info) {
   Engine* e = engine(env);
   if (!e) return nullptr;

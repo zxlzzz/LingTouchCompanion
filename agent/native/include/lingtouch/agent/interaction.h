@@ -10,6 +10,7 @@ struct InteractionState {
   ViewMode mode=ViewMode::kTravel;
   uint64_t revision=0, announcement_id=0;
   uint64_t wake_id=0;
+  uint64_t help_request_id=0;
   std::string announcement, unavailable, find_target, transcript;
   bool frame_available=false, speech_ready=false, listening=false, align_stairs=false;
   bool waiting_for_wake=false;
@@ -27,6 +28,7 @@ class Interaction {
   void height(const HeightGrid& grid);
   void find(const FindUpdate& update);
   void stairs(const SessionStairUpdate& update);
+  void stairs(const StairUpdate& update);
   void scene(const SessionSceneUpdate& update);
   void hazard(const HazardAlert& alert);
   void invalidate();

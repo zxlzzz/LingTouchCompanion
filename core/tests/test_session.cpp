@@ -1,6 +1,7 @@
 #include "lingtouch/session.h"
 #include "test_harness.h"
 #include <atomic>
+#include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <thread>
@@ -15,11 +16,12 @@ struct Harness {
   std::vector<std::string> speech, targets, unavailable;
   std::vector<ViewMode> modes;
   std::vector<bool> align;
+  int help_requests=0;
   std::unique_ptr<Session> session;
   explicit Harness(bool height_policy=false) {
     SessionOptions options;
     options.now_ns=[this]{return now;};
-    if(height_policy)options.height_signal=std::array<Dot,kSignalDots>{};
+    (void)height_policy;
     session=make_session(default_config().value(),options);
     SessionCallbacks cb;
     cb.on_handle_frame=[this](const HandleFrame& f){frames.push_back(f);};
@@ -28,6 +30,7 @@ struct Harness {
     cb.on_find_target=[this](const std::string& t){targets.push_back(t);};
     cb.on_handle_unavailable=[this](const std::string& t){unavailable.push_back(t);};
     cb.on_stair_alignment=[this](bool a){align.push_back(a);};
+    cb.on_help_request=[this]{++help_requests;};
     LT_CHECK(session->start(cb));
   }
   OccupancyGrid travel() const {
@@ -77,18 +80,19 @@ LT_TEST(height_main_row_order_with_explicit_test_signal_policy) {
   LT_CHECK(frame.main[cell_index(5,8)]==Dot::kRaised);
   for(auto d:frame.signal)LT_CHECK(d==Dot::kFlat);
 }
-LT_TEST(undefined_height_signal_never_silently_defaults_to_flat) {
+LT_TEST(height_signal_uses_upstream_flat_rule_by_default) {
   Harness h;
   HeightGrid grid;grid.capture_time_ns=h.now;grid.status=GridStatus::kOk;
   h.session->on_height_grid(grid);h.session->submit({K::kShowHeight,{}});
-  LT_CHECK(h.frames.empty());LT_CHECK(!h.unavailable.empty());
-  LT_CHECK(h.unavailable.back().find("待定")!=std::string::npos);
+  LT_CHECK(!h.frames.empty());auto frame=h.decoded();
+  for(auto d:frame.signal)LT_CHECK(d==Dot::kFlat);
 }
 LT_TEST(find_near_view_far_speech_interval_and_target_isolation) {
   Harness h;h.session->submit({K::kFind,"杯子"});
   const auto initial_speech=h.speech.size();
   FindUpdate f;f.target="杯子";f.seen=true;f.distance_m=2;f.bearing_deg=25;f.capture_time_ns=h.now;
-  h.session->on_find_update(f);LT_CHECK(h.speech.size()==initial_speech+1 && h.frames.empty());
+  h.session->on_find_update(f);LT_CHECK(h.speech.size()==initial_speech+1);
+  auto far=h.decoded();for(auto d:far.main)LT_CHECK(d==Dot::kFlat);for(auto d:far.signal)LT_CHECK(d==Dot::kFlat);
   h.now+=1000000000LL;f.capture_time_ns=h.now;h.session->on_find_update(f);LT_CHECK(h.speech.size()==initial_speech+1);
   h.now+=2000000000LL;f.capture_time_ns=h.now;h.session->on_find_update(f);LT_CHECK(h.speech.size()==initial_speech+2);
   ++h.now;f.capture_time_ns=h.now;f.within_reach=true;f.close_view[cell_index(1,3)]=Dot::kRaised;
@@ -101,24 +105,24 @@ LT_TEST(find_near_view_far_speech_interval_and_target_isolation) {
 }
 LT_TEST(hazard_overrides_every_view_and_restores_latest_current_view) {
   Harness h(true);h.session->on_travel_grid(h.travel());
-  h.session->on_hazard({true,"test"});auto frame=h.decoded();
+  h.session->on_hazard({true,HazardKind::kOncoming,0,h.now});auto frame=h.decoded();
   for(auto d:frame.main)LT_CHECK(d==Dot::kFlat);for(auto d:frame.signal)LT_CHECK(d==Dot::kRaised);
   HeightGrid height;height.capture_time_ns=h.now;height.status=GridStatus::kOk;height.cells.fill(CellState::kFree);
   height.cells[7]=CellState::kOccupied;h.session->on_height_grid(height);h.session->submit({K::kShowHeight,{}});
   frame=h.decoded();for(auto d:frame.signal)LT_CHECK(d==Dot::kRaised);
-  h.session->on_hazard({false,{}});frame=h.decoded();LT_CHECK(frame.main[7]==Dot::kRaised);
+  h.session->on_hazard({false,HazardKind::kOncoming});frame=h.decoded();LT_CHECK(frame.main[7]==Dot::kRaised);
   for(auto d:frame.signal)LT_CHECK(d==Dot::kFlat);LT_CHECK(h.session->mode()==ViewMode::kHeight);
 }
 LT_TEST(stairs_use_producer_alignment_and_encode_extension_line) {
   Harness h;h.session->submit({K::kAlignStairs,{}});LT_CHECK(h.align.back());
   SessionStairUpdate s;s.capture_time_ns=h.now;s.seen=true;s.turn_right_deg=-30;
-  h.session->on_stairs(s);LT_CHECK(h.frames.empty());LT_CHECK(h.speech.back().find("左")!=std::string::npos);
+  h.session->on_stairs(s);for(auto d:h.decoded().main)LT_CHECK(d==Dot::kFlat);LT_CHECK(h.speech.back().find("左")!=std::string::npos);
   ++h.now;s.capture_time_ns=h.now;s.aligned=true;s.extension_heading_deg=0;
   h.session->on_stairs(s);auto frame=h.decoded();
   for(int r=0;r<6;++r)for(int c=0;c<9;++c)LT_CHECK(frame.main[cell_index(r,c)]==(c==4?Dot::kRaised:Dot::kFlat));
   for(auto d:frame.signal)LT_CHECK(d==Dot::kFlat);
   ++h.now;s.capture_time_ns=h.now;s.extension_heading_deg=90;h.session->on_stairs(s);frame=h.decoded();
-  for(int c=0;c<9;++c)LT_CHECK(frame.main[cell_index(3,c)]==Dot::kRaised);
+  for(int c=0;c<9;++c)LT_CHECK(frame.main[cell_index(5,c)]==(c>=4?Dot::kRaised:Dot::kFlat));
   h.session->submit({K::kStopAlignStairs,{}});LT_CHECK(h.session->mode()==ViewMode::kTravel && !h.align.back());
 }
 LT_TEST(stair_background_speech_contains_only_supplied_fields) {
@@ -149,8 +153,9 @@ LT_TEST(button_repeat_help_and_stop_lifecycle) {
   h.session->submit({K::kHandleButton,{}});LT_CHECK(h.session->mode()==ViewMode::kTravel);
   h.session->say("测试播报");h.session->submit({K::kRepeat,{}});LT_CHECK(h.speech.back()=="测试播报");
   h.session->submit({K::kHelp,{}});LT_CHECK(h.speech.back().find("可以说")!=std::string::npos);
+  LT_CHECK(h.help_requests==1);
   const auto speech=h.speech.size(), modes=h.modes.size(), frames=h.frames.size();h.session->stop();
-  h.session->say("不会播报");h.session->submit({K::kShowHeight,{}});h.session->on_travel_grid(h.travel());h.session->on_hazard({true,{}});
+  h.session->say("不会播报");h.session->submit({K::kShowHeight,{}});h.session->on_travel_grid(h.travel());h.session->on_hazard({true,HazardKind::kOncoming,0,h.now});
   LT_CHECK(h.speech.size()==speech && h.modes.size()==modes && h.frames.size()==frames);
 }
 LT_TEST(reentrant_stop_and_mode_change_drop_queued_old_callbacks) {
@@ -169,7 +174,38 @@ LT_TEST(restarted_same_target_rejects_previous_task_capture) {
   Harness h;h.session->submit({K::kFind,"杯子"});
   FindUpdate f;f.target="杯子";f.seen=true;f.within_reach=true;f.capture_time_ns=h.now;
   h.session->submit({K::kStopFind,{}});++h.now;h.session->submit({K::kFind,"杯子"});
-  h.session->on_find_update(f);LT_CHECK(h.frames.empty());
+  const auto before=h.frames.size();h.session->on_find_update(f);LT_CHECK(h.frames.size()==before);
+}
+LT_TEST(upstream_mode_speech_sw1_and_cancel_alignment_rules) {
+  Harness h;h.session->on_travel_grid(h.travel());
+  h.session->submit({K::kShowHeight,{}});
+  LT_CHECK(std::find(h.speech.begin(),h.speech.end(),"已切到高度图")!=h.speech.end());
+  h.session->submit({K::kAlignStairs,{}});h.session->submit({K::kStopAlign,{}});
+  LT_CHECK(h.session->mode()==ViewMode::kTravel);
+  h.session->submit({K::kFind,"杯子"});h.session->submit({K::kHandleButton,{}});
+  LT_CHECK(h.session->mode()==ViewMode::kTravel && h.targets.back().empty());
+  h.session->submit({K::kAlignStairs,{}});h.session->submit({K::kHandleButton,{}});
+  LT_CHECK(h.session->mode()==ViewMode::kTravel && !h.align.back());
+}
+LT_TEST(upstream_stair_input_background_dedup_and_ahead_description) {
+  Harness h;h.session->on_travel_grid(h.travel());
+  StairUpdate s;s.capture_time_ns=h.now;s.seen=true;s.going_up=false;s.step_count=6;s.distance_m=1.5;s.bearing_deg=-20;s.face_deg=-12;
+  h.session->on_stair_update(s);const auto reports=h.speech.size();
+  LT_CHECK(h.speech.back().find("6级")!=std::string::npos);
+  for(int i=0;i<4;++i){h.now+=1000000000LL;h.session->on_travel_grid(h.travel());s.capture_time_ns=h.now;h.session->on_stair_update(s);}
+  LT_CHECK(h.speech.size()==reports);
+  h.session->submit({K::kWhatsAhead,{}});LT_CHECK(h.speech.back().find("下行楼梯")!=std::string::npos);
+  h.session->submit({K::kAlignStairs,{}});for(auto d:h.decoded().main)LT_CHECK(d==Dot::kFlat);
+  s.capture_time_ns=++h.now;s.face_deg=0;s.run_deg=0;h.session->on_stair_update(s);
+  for(int r=0;r<6;++r)LT_CHECK(h.decoded().main[cell_index(r,4)]==Dot::kRaised);
+  s.capture_time_ns=++h.now;s.seen=false;h.session->on_stair_update(s);
+  for(auto d:h.decoded().main)LT_CHECK(d==Dot::kFlat);
+}
+LT_TEST(upstream_hazard_kind_and_old_active_result_are_rejected) {
+  Harness h;h.session->on_travel_grid(h.travel());
+  h.session->on_hazard({true,static_cast<HazardKind>(0),0,h.now});LT_CHECK(h.decoded().main[cell_index(5,0)]==Dot::kRaised);
+  h.session->on_hazard({true,HazardKind::kOncoming,0,h.now-4000000000LL});LT_CHECK(h.decoded().main[cell_index(5,0)]==Dot::kRaised);
+  h.session->on_hazard({true,HazardKind::kOncoming,0,h.now});for(auto d:h.decoded().signal)LT_CHECK(d==Dot::kRaised);
 }
 LT_TEST(stop_waits_for_inflight_callback_and_no_callback_after_return) {
   auto session=make_session(default_config().value());

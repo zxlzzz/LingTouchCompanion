@@ -32,7 +32,7 @@ ctest --test-dir build/core --output-on-failure
 
 ## 几条约定
 
-- **状态 2 的触点表示没有默认值。** `encode_legacy_frame` 和 `Engine::encode_legacy` 都必须显式传 `UnknownCellPolicy`；配置 `tactile.unknown_cell_policy` 留空，注明“待 Hsinlung 定”，App 发帧前让使用者手选。
+- **状态 2 的触点表示由调用方显式传。** 编码函数都必须显式传 `UnknownCellPolicy`，不在函数里设默认；配置 `tactile.unknown_cell_policy` 默认 `flat`，App 从配置取，配置留空时让使用者手选。
 - **左右镜像和 ROT180 是显式参数**（`tactile.mirror_left_right`、`tactile.module_rot180`），默认沿用现有行为（都为 true），真机手摸确认。
 - **两个平台对同一帧输出要完全一致。** 编译时关掉 FMA 合并、不用 fast-math（`lingtouch_target_defaults`）；判决只用加减乘除和 sqrt，随机数用自带的 SplitMix64，不用平台相关的 std 分布。
 - 旧板编码器与 `experiments/chi2027/visionss/frame_converter.py` 逐字节对比：向量由 `tools/gen_legacy_vectors.py` 生成，见 `tests/data/legacy_vectors.txt`。

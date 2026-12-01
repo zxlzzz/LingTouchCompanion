@@ -32,6 +32,7 @@ Interaction::Interaction(const Config& config,std::unique_ptr<SpeechRecognizer> 
   cb.on_announcement=[this](const Announcement& a){std::lock_guard<std::recursive_mutex> lock(mutex_);state_.announcement=a.text;++state_.announcement_id;};
   cb.on_find_target=[this](const std::string& target){std::lock_guard<std::recursive_mutex> lock(mutex_);state_.find_target=target;};
   cb.on_stair_alignment=[this](bool enabled){std::lock_guard<std::recursive_mutex> lock(mutex_);state_.align_stairs=enabled;};
+  cb.on_help_request=[this]{std::lock_guard<std::recursive_mutex> lock(mutex_);++state_.help_request_id;};
   session_->start(std::move(cb));
 }
 Interaction::~Interaction(){session_->stop();}
@@ -57,6 +58,7 @@ void Interaction::update(const OccupancyGrid& grid) {
 void Interaction::height(const HeightGrid& g){std::lock_guard<std::recursive_mutex> lock(mutex_);session_->on_height_grid(g);}
 void Interaction::find(const FindUpdate& g){std::lock_guard<std::recursive_mutex> lock(mutex_);session_->on_find_update(g);}
 void Interaction::stairs(const SessionStairUpdate& g){std::lock_guard<std::recursive_mutex> lock(mutex_);session_->on_stairs(g);}
+void Interaction::stairs(const StairUpdate& g){std::lock_guard<std::recursive_mutex> lock(mutex_);session_->on_stair_update(g);}
 void Interaction::scene(const SessionSceneUpdate& g){std::lock_guard<std::recursive_mutex> lock(mutex_);session_->on_scene(g);}
 void Interaction::hazard(const HazardAlert& g){std::lock_guard<std::recursive_mutex> lock(mutex_);session_->on_hazard(g);}
 void Interaction::invalidate(){std::lock_guard<std::recursive_mutex> lock(mutex_);last_frame_id_=0;last_capture_ns_=0;session_->invalidate_perception();}
@@ -69,7 +71,7 @@ std::string Interaction::state_json() {
     ",\"frameAvailable\":"+(s.frame_available?"true":"false")+",\"speechReady\":"+(s.speech_ready?"true":"false")+
     ",\"listening\":"+(s.listening?"true":"false")+",\"alignStairs\":"+(s.align_stairs?"true":"false")+
     ",\"waitingForWake\":"+(s.waiting_for_wake?"true":"false")+",\"wakeId\":"+std::to_string(s.wake_id)+
-    ",\"speechError\":"+quoted(s.speech_error)+"}";
+    ",\"speechError\":"+quoted(s.speech_error)+",\"helpRequestId\":"+std::to_string(s.help_request_id)+"}";
 }
 Result<Pcb12Encoded> Interaction::encode(UnknownCellPolicy policy) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);session_->tick();

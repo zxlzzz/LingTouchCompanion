@@ -28,7 +28,7 @@ constexpr const char* kLegacyStatusCharUuid = "0000FFE3-0000-1000-8000-00805F9B3
 constexpr uint8_t kLegacyEventRefreshDone = 0x01;
 constexpr uint8_t kLegacyEventScanRequest = 0x04;
 
-// 状态 2（未知）在触点上表示为平还是凸：待 Hsinlung 定。
+// 状态 2（未知）在触点上表示为平还是凸：现在定为平（配置 tactile.unknown_cell_policy）。
 // 编码函数必须显式传入，没有默认值；数值 0 不合法，防止被零初始化"悄悄"选中一种。
 enum class UnknownCellPolicy : uint8_t { kFlat = 1, kRaised = 2 };
 
@@ -71,7 +71,7 @@ Result<LegacyFrame> encode_legacy_frame(const std::array<CellState, kGridCells>&
 // 信号位 signal[signal_index(row, col)]：row 0 远、row 1 近；col 0/1/2 = 左/中/右。
 // 实物上信号位是主阵正下方居中的单独一个模组（U48）。
 // 每个点三种状态：平、凸、未知。未知只出现在由深度图算出来的画面里（看不见的格子），
-// 编码时按 UnknownCellPolicy 当凸或平——这一条待 Hsinlung 定，所以调用方必须显式给出。
+// 编码时按 UnknownCellPolicy 当凸或平，调用方必须显式给出（App 从配置取，默认平）。
 enum class Dot : uint8_t { kFlat = 0, kRaised = 1, kUnknown = 2 };
 
 constexpr int kSignalCols = 3;
@@ -106,7 +106,7 @@ struct Pcb12Encoded {
 // HandleFrame → 10 字节。位 → 点的对应照 hardware/tools/pcb1_2_player.html 方向 A（11/11 实物选定），
 // 测试向量由 core/tools/gen_pcb12_vectors.mjs 从播放页生成；改映射时播放页、pcb1_2_ble_test.html、这里一起改。
 // max_raised = 同时凸起上限（配置 tactile.max_raised_dots，6–60）：超过时信号位全留，主阵从最近一行往远留、
-// 每行从中间往两边留，其余不凸（C4-AI 决赛版做法；"超过时留哪些"待 Hsinlung 定）。
+// 每行从中间往两边留，其余不凸（C4-AI 决赛版做法；只是这块板的电源保护，不是设计约束）。
 Result<Pcb12Encoded> encode_pcb12(const HandleFrame& frame, UnknownCellPolicy policy, int max_raised);
 
 // 10 字节 → 哪些点凸（只有平和凸）。测试、界面镜像用。

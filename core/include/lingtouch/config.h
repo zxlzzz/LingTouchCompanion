@@ -54,7 +54,7 @@ struct GridParams {
 };
 
 struct TactileParams {
-  // 待 Hsinlung 定：没设定时为空，App 必须让使用者手选。新板、旧板共用。
+  // 默认 flat；配置里留空时为空，App 必须让使用者手选。新板、旧板共用。
   std::optional<UnknownCellPolicy> unknown_cell_policy;
   // 只管旧板（V2.8 固件）
   bool mirror_left_right = false;

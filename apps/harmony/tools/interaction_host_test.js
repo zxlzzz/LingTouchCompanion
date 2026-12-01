@@ -24,7 +24,7 @@ async function main() {
   core.submitText('帮我对准楼梯');
   assert.equal(state().mode, 4);
   assert.equal(state().alignStairs, true);
-  assert.equal(core.encodeLatestPcb12(2), undefined, 'no invented stair detection');
+  assert(core.encodeLatestPcb12(2) instanceof ArrayBuffer, 'awaiting stair alignment uses the defined flat frame');
   core.submitText('不用对准了');
   assert.equal(state().mode, 1);
   assert.notEqual(core.voiceBegin(), '');

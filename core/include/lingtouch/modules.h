@@ -216,6 +216,35 @@ class HeightView {
 std::unique_ptr<HeightView> make_height_view(const Config& config);
 
 // ---------------------------------------------------------------------------
+// StairView：地面坐标点 → 前方楼梯（格式见 types.h 的 StairUpdate）
+// 用的一方：Session——平常语音报位置、往上往下、大概几级；"对准楼梯"模式下用来引导和拼手柄画面（session.h 文件头）。
+// 实现的一方：写 make_stair_view()，放 perception/native/（和出行图同一处）。
+// 输入同 HeightView：同一帧、同一批地面坐标点；地面拟合失败的帧不调 build，交一个 seen = false 的结果。
+// 结果交给 Session::on_stair_update()。门槛放参数表 core/config/lingtouch_defaults.conf。
+// ---------------------------------------------------------------------------
+class StairView {
+ public:
+  virtual ~StairView() = default;
+  virtual void build(const std::vector<GroundPoint>& points, StairUpdate* out) = 0;
+};
+
+std::unique_ptr<StairView> make_stair_view(const Config& config);
+
+// ---------------------------------------------------------------------------
+// HazardWatch：连续的帧 → 突发风险预警（现在只有迎面过来的东西，见 types.h 的 HazardKind）
+// 实现的一方：写 make_hazard_watch()，放 perception/native/。
+// 每帧调一次 update()，输入同 HeightView；开始或解除时返回一个 HazardAlert，交 Session::on_hazard()；
+// 没有变化返回空。地面拟合失败的帧也要调（points 传空），由实现决定怎么处理。
+// ---------------------------------------------------------------------------
+class HazardWatch {
+ public:
+  virtual ~HazardWatch() = default;
+  virtual std::optional<HazardAlert> update(const std::vector<GroundPoint>& points, int64_t capture_time_ns) = 0;
+};
+
+std::unique_ptr<HazardWatch> make_hazard_watch(const Config& config);
+
+// ---------------------------------------------------------------------------
 // RGBInstance：RGB → 掩膜、类别分数；配准深度 → 观测点集合（仅接口）
 // ---------------------------------------------------------------------------
 struct InstanceMask {

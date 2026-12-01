@@ -60,12 +60,12 @@ Agent只输出UserCommand已有指令；含糊、缺参数或复句包含不支�
 Interaction::update接Engine::latest_grid并去重，两端相机停止/重启时清缓存。height、find、stairs、scene、hazard方法是对接实际感知生产者的入口。
 
 - 没有实现高度图、寻物、楼梯检测算法，没有修改perception/。当前生产感知只提供出行图；其他结果缺失时报告不可用，不生成假结果。
-- 当前仓库没有需求描述中的types.h::StairUpdate/StairView，使用消费者适配结构SessionStairUpdate。正式生产者接口由感知方定义，随后在边界转换。
-- 楼梯aligned由生产者给出，不自行猜对准阈值。正对且有延伸角时用过主阵中心的线表示：0°纵向，90°横向，无箭头，信号位平。
-- 取消对准恢复进入前的普通图；之前为寻物则回出行图，不自动重启旧搜索。
-- SW1仅切出行/高度图；寻物和对准任务中的SW1仍待定，提示用语音切换。
-- 高度信号位、远处寻物触点画面继续待定，生产端拒绝发送不完整画面。测试通过显式SessionOptions::height_signal核对高度主阵，不能当作产品决定。
-- 普通切换播报未定，默认关闭。明确请求却无有效结果、已有画面过期等仍有失败反馈。
+- 正确目标仓库zxlzzz/main已提供types.h::StairUpdate/HazardAlert和StairView/HazardWatch声明；Session::on_stair_update接正式楼梯结果，旧SessionStairUpdate入口保留兼容，不实现检测算法。
+- 正式楼梯face_deg默认仅明确为0时判为正对，非零容差须由调用者显式配置；旧输入使用提供者aligned。正对后从主阵近端中心按run_deg画方向线，0°向前，90°向右，无箭头，信号位平；对准前全平。
+- 取消对准回出行图；SW1在出行/高度间切换，在寻物/对准任务中退出回出行图，不重启旧搜索。
+- 按zxlzzz/main的c58662d规则，高度图信号位全平，寻物未走近时整帧全平；换模式默认播报。实际高度结果缺失或画面过期仍明确反馈，不编造感知数据。
+- 普通出行/高度图下同段楼梯不反复报；失去楼梯后重新看到或结果间隔超过有效期，视为新一段。“前面有什么”同时使用新鲜出行图和楼梯结果。
+- 求助调用SessionCallbacks::on_help_request，Interaction状态增加helpRequestId供App消费；具体联系方式/求助动作由App定义，当前不擅自拨号或发送消息。
 - 时间戳用同一主机单调时钟纳秒；默认数据有效期3秒，可通过SessionOptions配置；远处寻物每3秒报方向/距离。
 - 类别只在同帧SessionSceneUpdate实际提供时说出，否则只报告障碍方向与距离，不承诺安全通行。
 
@@ -91,3 +91,5 @@ speech_roundtrip为合成→ASR→Agent冒烟，不是用户准确率。首轮�
 打包后可用`python agent/native/tools/check_voice_package.py --platform android --report <输出JSON>`核对资源清单、SHA256、许可证/模型卡和ARM64运行库；鸿蒙改为`--platform harmony`。安卓还检查ELF16KB对齐，APK签名与ZIP对齐另用SDK工具检查。控制器取消/资源主机测试分别为`powershell -File apps/android/tools/run_voice_host_test.ps1`和`node apps/harmony/tools/voice_host_test.js`，测试使用模拟平台接口，不能当作实机跑通记录。
 
 12月1日修复与唤醒记录见apps/harmony/test-records/2026-12-01/voice-fix.md，该轮仅编译而未打包。随后按用户明确要求生成安卓0.1.1测试APK，交付记录见apps/android/test-records/2026-12-01/apk-delivery.md；再收到用户测试效果不错的反馈后整理本次Git提交。以后生成安装包仍须用户明确要求，模型、安装包和本机签名继续保存在忽略目录。完整提交说明见COMMIT_MESSAGE.md。
+
+目标原仓库为zxlzzz/LingTouchCompanion，用户要求从Z-HUI-Z fork发Pull Request。保留上游两个既有更新并对齐正式接口及现行显示规则，补做仅编译/主机回归，见core/tests/records/2026-12-01/zxlzzz-sync.md。此前包和用户反馈对应合并前版本，本轮没有重新生成安装包。

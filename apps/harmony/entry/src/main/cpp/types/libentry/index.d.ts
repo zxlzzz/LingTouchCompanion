@@ -68,6 +68,7 @@ export interface InteractionState {
   waitingForWake: boolean;
   wakeId: number;
   speechError: string;
+  helpRequestId: number;
   alignStairs: boolean;
 }
 export interface VoiceTaskResult { error: string; audio?: ArrayBuffer; }

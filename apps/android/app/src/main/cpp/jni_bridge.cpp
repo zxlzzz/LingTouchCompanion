@@ -395,7 +395,7 @@ JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeDeviceSu
   std::lock_guard<std::mutex> error(s->error_mutex);return to_jstring(env,s->camera_diagnostics);
 }
 
-// 0 = 配置里没设定（待 Hsinlung 定），1 = flat，2 = raised
+// 0 = 配置里留空，1 = flat，2 = raised
 JNIEXPORT jint JNICALL Java_com_lingtouch_companion_NativeCore_nativeConfigUnknownPolicy(JNIEnv*, jclass,
                                                                                          jlong handle) {
   const auto& p = state(handle)->engine->config().tactile.unknown_cell_policy;

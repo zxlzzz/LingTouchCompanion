@@ -8,23 +8,34 @@
 //   相机帧 → Engine 算出出行图 → on_travel_grid()
 //            （Engine 现在只有 latest_grid() 轮询，没有"算完了"的通知；把这根线接上归实现 Session 的人）
 //          → HeightView 算出高度图（modules.h）→ on_height_grid()
+//          → StairView 看楼梯（modules.h）→ on_stair_update()
+//          → HazardWatch 看迎面过来的东西（modules.h）→ on_hazard()
 //   寻物：Session 用 on_find_target() 告诉寻物找什么，寻物把结果交回 on_find_update()
 //   手柄 SW1（FFE3 事件 0x04）、语音（Agent 解析出的指令，agent/native/include/lingtouch/agent/agent.h）→ submit()
 //   Session → on_handle_frame()：App 用 Engine::encode_handle() 编成 10 字节，交手柄链路写 FFE1
 //                                （手柄一次刷新约 0.6 秒，链路只发最新的一帧）
 //           → on_announcement()：App 播报出来，界面上的大字只显示最近这一句
 //           → on_mode_changed()：界面显示现在是哪张图
+//           → on_help_request()：用户说了"求助"，怎么求助由 App 定
 //
 // 回调可能在核心的后台线程里调用，App 侧自己切回界面线程。
 //
-// 现行显示规则（实现照这个拼 HandleFrame；设计改了只改实现，这个文件不动）：
+// 现行显示规则（实现照这个拼 HandleFrame 和说的话；设计改了只改实现和这一段）：
+//   换模式：每次换都说一句现在是哪张图；几种画面靠这句区分，手柄上不另做标记
 //   出行图：travel_frame(grid.cells)——主阵就是出行图，信号位是主阵的缩略（C4-AI 决赛版）
-//   高度图：主阵就是 HeightGrid（它的 row 0 最高，放在主阵最远那一行）；信号位怎么出待定
-//   找东西：within_reach 时主阵 = close_view、信号位全平（C4-AI 决赛版）；还没走近时手柄显示什么待定；
-//           看到目标后，远处每 3 秒报一次方向和距离（C4-AI 决赛版）
-//   预警：信号位 6 点全凸、主阵全平（11/22 定），压过上面所有画面；解除后回到当前模式的画面
-//   看不见的格子（状态 2）原样交 Dot::kUnknown，凸还是平由编码时的 UnknownCellPolicy 决定
-// 还没定的：几种画面用户靠什么摸出区别、切换后说不说一句、找东西时按 SW1 做什么、预警算哪些情况。
+//   高度图：主阵就是 HeightGrid（它的 row 0 最高，放在主阵最远那一行）；信号位全平
+//   找东西：还没走近时手柄全平，看到目标后远处每 3 秒报一次方向和距离（C4-AI 决赛版）；
+//           within_reach 时主阵 = close_view、信号位全平（C4-AI 决赛版）
+//   楼梯（平常）：出行图、高度图下看到楼梯时说一句大概位置、往上还是往下、大概几级，只报不引导；
+//           同一段楼梯不反复报（怎么算同一段由实现定）
+//   对准楼梯：用户觉得自己对不准时说"帮我对准楼梯"进来。先用语音引导转到正对最近一级（face_deg 回到 0 附近），
+//           这时手柄全平；正对以后主阵凸一条从近往远的线，方向 = run_deg：线竖直 = 方向对了，往哪边歪就往哪边转，
+//           楼梯中途拐弯时线跟着歪；信号位全平。触点只表示方向，不画楼梯的形状
+//   手柄 SW1：出行图 ↔ 高度图来回切；找东西、对准楼梯时按一下 = 退出，回到出行图
+//   预警：信号位 6 点全凸、主阵全平（11/22 定），压过上面所有画面；解除后回到当前模式的画面。现在只算迎面过来的东西
+//   看不见的格子（状态 2）原样交 Dot::kUnknown，编码时按配置 tactile.unknown_cell_policy 当平（11/29 定）
+//   语音指令："前面有什么" = 用最近的出行图和楼梯结果说一句；"再说一遍" = 重说上一句；"求助" = 调 on_help_request
+//   方向：播报和楼梯的线都按相机朝向（同出行图）；头偏移（IMU 那块）做好后改按身体朝向，转头时不跟着变
 #pragma once
 
 #include <array>
@@ -47,23 +58,27 @@ enum class ViewMode : uint8_t {
   kTravel = 1,  // 出行图（俯视）：9×6，每格 40 cm，前方 1.0–3.4 m。启动时是这张
   kHeight = 2,  // 高度图（正视）：9 列 × 离地 0–2.4 m，身前约 2 m（types.h 的 HeightGrid）
   kFind = 3,    // 正在找某样东西
-  kStairAlign = 4,  // 用户请求对准楼梯；检测与是否正对由感知方提供
+  kStairs = 4,  // 对准楼梯（11/29 定）
+  kStairAlign = kStairs,  // 兼容已交付的 App/Session 调用名
 };
 
 // 用户发来的指令。手柄按键和语音都变成这个，交给 Session::submit()。
-// 只有设计已经定了的这几种；导航、操作家电这些，设计定了再加。
+// 只有设计已经定了的这几种；导航、操作家电、偏移引导这些，设计定了再加。
 struct UserCommand {
   enum class Kind : uint8_t {
-    kHandleButton = 1,  // 手柄 SW1 按了一下（App 收到 FFE3 事件 0x04 就发）：出行图 ↔ 高度图来回切（10/27 定）
+    kHandleButton = 1,  // 手柄 SW1 按了一下（App 收到 FFE3 事件 0x04 就发）：出行图 ↔ 高度图来回切（10/27 定）；
+                        // 找东西、对准楼梯时 = 退出回出行图
     kShowTravel = 2,    // 说"切到出行图"之类
     kShowHeight = 3,    // 说"看一下高度"之类
     kFind = 4,          // 说"找杯子"之类：target = 要找的东西，用用户说的原词
     kStopFind = 5,      // 不找了，回到出行图
-    kAlignStairs = 6,
-    kStopAlignStairs = 7,
-    kDescribeAhead = 8,
-    kRepeat = 9,
-    kHelp = 10,
+    kAlignStairs = 6,   // "帮我对准楼梯"
+    kStopAlign = 7,     // 不用对准了，回到出行图
+    kWhatsAhead = 8,    // "前面有什么"
+    kRepeat = 9,        // "再说一遍"：重说上一句
+    kHelp = 10,         // "求助"：Session 调 on_help_request
+    kStopAlignStairs = kStopAlign,
+    kDescribeAhead = kWhatsAhead,
   };
   Kind kind = Kind::kHandleButton;
   std::string target;  // 只有 kFind 用
@@ -87,14 +102,7 @@ struct FindUpdate {
   int64_t capture_time_ns = 0;
 };
 
-// 突发风险预警。谁来发、哪些情况算，等风险清单定了再说；显示已定，见文件头。
-struct HazardAlert {
-  bool active = false;  // true = 开始，false = 解除
-  std::string kind;     // 什么风险，清单待定
-};
-
-// 消费感知方的楼梯结果，不检测楼梯、不自行判定对准。角度均相对当前朝向，右为正。
-// 暂放在消费者接口中，避免替感知方定义 types.h / StairView 的生产者接口。
+// 兼容先前消费者的可选字段输入；正式 StairView 使用 types.h::StairUpdate。
 struct SessionStairUpdate {
   uint64_t source_frame_id = 0;
   int64_t capture_time_ns = 0;
@@ -107,8 +115,6 @@ struct SessionStairUpdate {
   bool aligned = false;
   std::optional<double> extension_heading_deg;
 };
-
-// 只接实测物体；类别只有提供者确实给出时才填写。必须和出行图同帧才用于描述。
 struct SceneObservation {
   std::string label;
   double bearing_deg = 0;
@@ -119,14 +125,12 @@ struct SessionSceneUpdate {
   int64_t capture_time_ns = 0;
   std::vector<SceneObservation> observations;
 };
-
 struct SessionOptions {
-  // 单调时钟可注入，主机测试不用真实等待。年龄限制仅隔离旧结果，不改变感知阈值。
   std::function<int64_t()> now_ns;
   int64_t max_data_age_ns = 3000000000LL;
-  bool announce_mode_changes = false;  // 切换播报尚未定，默认不擅自添加
-  // 高度图信号位尚未定：生产端不填时不发布不完整画面；测试可显式给定策略核对主阵。
-  std::optional<std::array<Dot, kSignalDots>> height_signal;
+  bool announce_mode_changes = true;
+  // 未经感知方标定时，只接受明确的 face_deg == 0；不擅自给出非零容差。
+  double stair_face_tolerance_deg = 0;
 };
 
 struct SessionCallbacks {
@@ -134,8 +138,9 @@ struct SessionCallbacks {
   std::function<void(const Announcement&)> on_announcement;   // 说这句话
   std::function<void(ViewMode)> on_mode_changed;              // 现在换成了这张图
   std::function<void(const std::string& target)> on_find_target;  // 开始找 target；空串 = 停
+  std::function<void()> on_help_request;                          // 用户说了"求助"
   std::function<void(const std::string& reason)> on_handle_unavailable;
-  std::function<void(bool)> on_stair_alignment;  // 感知方按需接入；不提供检测实现
+  std::function<void(bool)> on_stair_alignment;
 };
 
 class Session {
@@ -157,12 +162,11 @@ class Session {
   virtual void on_travel_grid(const OccupancyGrid& grid) = 0;
   virtual void on_height_grid(const HeightGrid& grid) = 0;
   virtual void on_find_update(const FindUpdate& update) = 0;
-  virtual void on_hazard(const HazardAlert& alert) = 0;
+  virtual void on_stair_update(const StairUpdate& update) = 0;
+  virtual void on_hazard(const HazardAlert& alert) = 0;  // HazardAlert 见 types.h
   virtual void on_stairs(const SessionStairUpdate& update) = 0;
   virtual void on_scene(const SessionSceneUpdate& update) = 0;
-  // 相机停止/新会话/断开时调用，清除旧结果；不修改当前用户模式。
   virtual void invalidate_perception() = 0;
-  // 平台定时调用：即使相机静默，旧画面也会失效。
   virtual void tick() = 0;
 };
 

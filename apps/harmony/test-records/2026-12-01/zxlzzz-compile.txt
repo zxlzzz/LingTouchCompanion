@@ -1,0 +1,208 @@
+> hvigor WARN: The version number of the 'entry' module does not comply with the SemVer specification.
+               This will affect the installation and publication by ohpm.
+               Make sure the value of version in the oh-package.json5 file of the module complies with the SemVer specification.
+> hvigor Finished :entry:default@PreBuild... after 104 ms 
+> hvigor Finished :entry:default@CreateModuleInfo... after 1 ms 
+> hvigor Finished :entry:default@ConfigureCmake... after 14 ms 
+> hvigor UP-TO-DATE :entry:default@MergeProfile...  
+> hvigor UP-TO-DATE :entry:default@CreateBuildProfile...  
+> hvigor Finished :entry:default@BuildNativeWithCmake... after 13 ms 
+> hvigor UP-TO-DATE :entry:default@GeneratePkgContextInfo...  
+> hvigor UP-TO-DATE :entry:default@ProcessProfile...  
+> hvigor UP-TO-DATE :entry:default@ProcessRouterMap...  
+> hvigor UP-TO-DATE :entry:default@ProcessShareConfig...  
+> hvigor Finished :entry:default@ProcessStartupConfig... after 2 ms 
+> hvigor UP-TO-DATE :entry:default@ProcessResource...  
+> hvigor UP-TO-DATE :entry:default@GenerateLoaderJson...  
+> hvigor UP-TO-DATE :entry:default@CompileResource...  
+> hvigor WARN: WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/usb/Cs30Usb.ets:135:17
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:44:12
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:45:15
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:45:30
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:48:8
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:52:32
+ The system capacity of this api 'createMd' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:52:32
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:53:21
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:55:23
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:60:22
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:62:18
+ The system capacity of this api 'update' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:62:18
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:65:20
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:66:29
+ The system capacity of this api 'digest' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:66:29
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:74:53
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:84:14
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:84:39
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:86:47
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:88:23
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:93:34
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:97:22
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:99:10
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:169:21
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:170:37
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:170:90
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:171:25
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:171:84
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:172:33
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:178:35
+ 'read' has been deprecated.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:200:34
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:216:26
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:243:22
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:244:80
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:245:25
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:245:84
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:246:32
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:253:32
+ 'write' has been deprecated.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:259:35
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:272:27
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/device/HandleLink.ets:335:46
+ The 'reason' API is supported since SDK version 20. However, the current compatible SDK version is 5.1.0(18).
+ It is recommended to use apiAvailable to safeguard API compatibility.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/device/HandleLink.ets:336:29
+ The 'reason' API is supported since SDK version 20. However, the current compatible SDK version is 5.1.0(18).
+ It is recommended to use apiAvailable to safeguard API compatibility.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/device/HandleLink.ets:338:52
+ The 'reasonMessage' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 5.1.0(18).
+ It is recommended to use apiAvailable to safeguard API compatibility.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/device/HandleLink.ets:339:25
+ The 'reasonMessage' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 5.1.0(18).
+ It is recommended to use apiAvailable to safeguard API compatibility.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/device/HandleLink.ets:366:20
+ This API is unavailable to tablet(earlier than API level 20).
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/device/HandleLink.ets:433:19
+ This API is unavailable to tablet(earlier than API level 20).
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/device/HandleLink.ets:433:19
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/device/WitImuLink.ets:154:20
+ This API is unavailable to tablet(earlier than API level 20).
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/pages/Index.ets:250:12
+ 'getContext' has been deprecated.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/usb/Cs30UsbController.ets:57:23
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/usb/Cs30UsbController.ets:107:33
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/usb/Cs30UsbController.ets:266:21
+ Function may throw exceptions. Special handling is required.
+
+
+> hvigor Finished :entry:default@CompileArkTS... after 5 s 76 ms 
+> hvigor WARN: When performing compilation for the arm64-v8a architecture:
+clang++: warning: argument unused during compilation: '--gcc-toolchain=D:/Program file/devecostudio/DevEco Studio/sdk/default/openharmony/native/llvm' [-Wunused-command-line-argument]
+clang++: warning: argument unused during compilation: '--gcc-toolchain=D:/Program file/devecostudio/DevEco Studio/sdk/default/openharmony/native/llvm' [-Wunused-command-line-argument]
+clang++: warning: argument unused during compilation: '--gcc-toolchain=D:/Program file/devecostudio/DevEco Studio/sdk/default/openharmony/native/llvm' [-Wunused-command-line-argument]
+clang++: warning: argument unused during compilation: '--gcc-toolchain=D:/Program file/devecostudio/DevEco Studio/sdk/default/openharmony/native/llvm' [-Wunused-command-line-argument]
+clang++: warning: argument unused during compilation: '--gcc-toolchain=D:/Program file/devecostudio/DevEco Studio/sdk/default/openharmony/native/llvm' [-Wunused-command-line-argument]
+clang++: warning: argument unused during compilation: '--gcc-toolchain=D:/Program file/devecostudio/DevEco Studio/sdk/default/openharmony/native/llvm' [-Wunused-command-line-argument]
+clang++: warning: argument unused during compilation: '--gcc-toolchain=D:/Program file/devecostudio/DevEco Studio/sdk/default/openharmony/native/llvm' [-Wunused-command-line-argument]
+clang++: warning: argument unused during compilation: '--gcc-toolchain=D:/Program file/devecostudio/DevEco Studio/sdk/default/openharmony/native/llvm' [-Wunused-command-line-argument]
+clang++: warning: argument unused during compilation: '--gcc-toolchain=D:/Program file/devecostudio/DevEco Studio/sdk/default/openharmony/native/llvm' [-Wunused-command-line-argument]
+clang++: warning: argument unused during compilation: '--gcc-toolchain=D:/Program file/devecostudio/DevEco Studio/sdk/default/openharmony/native/llvm' [-Wunused-command-line-argument]
+clang++: warning: argument unused during compilation: '--gcc-toolchain=D:/Program file/devecostudio/DevEco Studio/sdk/default/openharmony/native/llvm' [-Wunused-command-line-argument]
+clang++: warning: argument unused during compilation: '--gcc-toolchain=D:/Program file/devecostudio/DevEco Studio/sdk/default/openharmony/native/llvm' [-Wunused-command-line-argument]
+clang++: warning: argument unused during compilation: '--gcc-toolchain=D:/Program file/devecostudio/DevEco Studio/sdk/default/openharmony/native/llvm' [-Wunused-command-line-argument]
+clang++: warning: argument unused during compilation: '--gcc-toolchain=D:/Program file/devecostudio/DevEco Studio/sdk/default/openharmony/native/llvm' [-Wunused-command-line-argument]
+clang++: warning: argument unused during compilation: '--gcc-toolchain=D:/Program file/devecostudio/DevEco Studio/sdk/default/openharmony/native/llvm' [-Wunused-command-line-argument]
+clang++: warning: argument unused during compilation: '--gcc-toolchain=D:/Program file/devecostudio/DevEco Studio/sdk/default/openharmony/native/llvm' [-Wunused-command-line-argument]
+clang++: warning: argument unused during compilation: '--gcc-toolchain=D:/Program file/devecostudio/DevEco Studio/sdk/default/openharmony/native/llvm' [-Wunused-command-line-argument]
+clang++: warning: argument unused during compilation: '--gcc-toolchain=D:/Program file/devecostudio/DevEco Studio/sdk/default/openharmony/native/llvm' [-Wunused-command-line-argument]
+clang++: warning: argument unused during compilation: '--gcc-toolchain=D:/Program file/devecostudio/DevEco Studio/sdk/default/openharmony/native/llvm' [-Wunused-command-line-argument]
+clang++: warning: argument unused during compilation: '--gcc-toolchain=D:/Program file/devecostudio/DevEco Studio/sdk/default/openharmony/native/llvm' [-Wunused-command-line-argument]
+clang++: warning: argument unused during compilation: '--gcc-toolchain=D:/Program file/devecostudio/DevEco Studio/sdk/default/openharmony/native/llvm' [-Wunused-command-line-argument]
+clang++: warning: argument unused during compilation: '--gcc-toolchain=D:/Program file/devecostudio/DevEco Studio/sdk/default/openharmony/native/llvm' [-Wunused-command-line-argument]
+clang++: warning: argument unused during compilation: '--gcc-toolchain=D:/Program file/devecostudio/DevEco Studio/sdk/default/openharmony/native/llvm' [-Wunused-command-line-argument]
+
+> hvigor Finished :entry:default@BuildNativeWithNinja... after 9 s 738 ms 
+> hvigor BUILD SUCCESSFUL in 11 s 956 ms 
+
+16 tasks in total: 7 executed, 9 up-to-date

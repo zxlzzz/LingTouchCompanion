@@ -15,8 +15,8 @@ LT_TEST(defaults_parse_and_cover_every_key) {
   LT_CHECK(cfg.depth.min_valid_mm == 100);
   LT_CHECK(cfg.grid.height_band_min_m == 0.10);
   LT_CHECK(cfg.grid.height_band_max_m == 1.90);
-  // 状态 2 的表示方式：待 Hsinlung 定，默认未设定
-  LT_CHECK(!cfg.tactile.unknown_cell_policy.has_value());
+  // 状态 2 的表示方式：默认平
+  LT_CHECK(cfg.tactile.unknown_cell_policy == UnknownCellPolicy::kFlat);
   LT_CHECK(cfg.tactile.mirror_left_right);
   LT_CHECK(cfg.tactile.module_rot180);
   // 输出再读回应得到同样的参数
