@@ -1,0 +1,33 @@
+-- Configuring done
+-- Generating done
+-- Build files have been written to: C:/Users/yl231/Desktop/LingTouchCompanion/.build/interaction-verified
+[0/1] Re-running CMake...
+[1/29] Building CXX object agent/CMakeFiles/lingtouch_agent.dir/src/agent.cpp.obj
+[2/29] Building CXX object CMakeFiles/lingtouch_engine.dir/src/interaction.cpp.obj
+[3/29] Building CXX object agent/CMakeFiles/lingtouch_agent.dir/src/speech.cpp.obj
+[4/29] Linking CXX static library agent\liblingtouch_agent.a
+[5/29] Building CXX object CMakeFiles/lingtouch_engine.dir/src/session.cpp.obj
+[6/29] Building CXX object tests/CMakeFiles/test_agent.dir/test_agent.cpp.obj
+[7/29] Linking CXX static library liblingtouch_engine.a
+[8/29] Linking CXX executable tests\test_harmony_fd_usb_transport.exe
+[9/29] Linking CXX executable tests\speech_roundtrip.exe
+[10/29] Linking CXX executable tests\test_config.exe
+[11/29] Linking CXX executable tests\test_wit_ble_imu.exe
+[12/29] Linking CXX executable tests\test_android_usb_transport.exe
+[13/29] Linking CXX executable tests\test_cs30_sensor_adapter.exe
+[14/29] Linking CXX executable tests\test_tactile_legacy.exe
+[15/29] Linking CXX executable tests\test_interfaces.exe
+[16/29] Linking CXX executable tests\test_tactile_pcb12.exe
+[17/29] Linking CXX executable tests\test_agent.exe
+[18/29] Building CXX object tests/CMakeFiles/test_session.dir/test_session.cpp.obj
+[19/29] Linking CXX executable tests\test_interaction.exe
+[20/29] Linking CXX executable tests\speech_smoke.exe
+[21/29] Linking CXX executable perception_tests\test_uvc_assembler.exe
+[22/29] Linking CXX executable tests\test_session.exe
+[23/29] Linking CXX executable perception_tests\test_calibration.exe
+[24/29] Linking CXX executable perception_tests\test_depth_geometry.exe
+[25/29] Linking CXX executable perception_tests\test_cs30_protocol.exe
+[26/29] Linking CXX executable perception_tests\test_geometry_synthetic.exe
+[27/29] Linking CXX executable perception_tests\test_reference_frames.exe
+[28/29] Linking CXX executable perception_tests\lt_frame_tool.exe
+[29/29] Linking CXX executable perception_tests\test_engine.exe

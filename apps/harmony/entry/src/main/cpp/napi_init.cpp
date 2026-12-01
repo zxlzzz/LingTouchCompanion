@@ -4,8 +4,10 @@
 #include "napi/native_api.h"
 #include "camera_napi.h"
 #include "napi_bytes.h"
+#include "interaction_napi.h"
 
 #include <cstdint>
+#include <cmath>
 #include <cstring>
 #include <memory>
 #include <mutex>
@@ -28,6 +30,7 @@ namespace {
 
 std::mutex g_mutex;
 std::shared_ptr<Engine> g_engine;
+std::shared_ptr<agent::Interaction> g_interaction;
 ImuInput g_imu;
 std::string g_last_error;
 #ifdef LINGTOUCH_HARMONY_LIBUSB
@@ -91,6 +94,7 @@ napi_value Init(napi_env env, napi_callback_info) {
   Result<Config> config = default_config();
   if (!config) return str(env, "默认参数有误：" + config.error());
   g_engine = std::make_shared<Engine>(config.value());
+  g_interaction = std::make_shared<agent::Interaction>(config.value());
   return str(env, "");
 }
 
@@ -203,6 +207,7 @@ napi_value ResetStream(napi_env env, napi_callback_info) {
   Engine* e = engine(env);
   if (!e) return nullptr;
   e->reset_stream();
+  if(g_interaction)g_interaction->invalidate();
   return undefined(env);
 }
 
@@ -290,7 +295,11 @@ napi_value EncodeLatestPcb12(napi_env env, napi_callback_info info) {
   if (!e) return nullptr;
   double policy = 0;
   get_double(env, argv[0], &policy);
-  Result<Pcb12Encoded> f = e->encode_travel(e->latest_grid(), static_cast<UnknownCellPolicy>(static_cast<int>(policy)));
+  if(!std::isfinite(policy) || (policy!=1 && policy!=2)) {
+    std::lock_guard<std::mutex> lock(g_mutex);g_last_error="未知格表示必须选择平或凸";return undefined(env);
+  }
+  g_interaction->update(e->latest_grid());
+  Result<Pcb12Encoded> f = g_interaction->encode(static_cast<UnknownCellPolicy>(static_cast<int>(policy)));
   if (!f) {
     std::lock_guard<std::mutex> lock(g_mutex);
     g_last_error = f.error();
@@ -429,7 +438,13 @@ static napi_value RegisterExports(napi_env env, napi_value exports) {
       {"libusbLog", nullptr, LibusbLog, nullptr, nullptr, nullptr, napi_default, nullptr},
   };
   napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc);
-  register_camera_api(env,exports,[]{std::lock_guard<std::mutex> lock(g_mutex);return g_engine;});
+  register_camera_api(env,exports,[]{std::lock_guard<std::mutex> lock(g_mutex);return g_engine;},
+    []{std::shared_ptr<agent::Interaction> interaction;
+      {std::lock_guard<std::mutex> lock(g_mutex);interaction=g_interaction;}
+      if(interaction)interaction->invalidate();});
+  register_interaction_api(env,exports,
+    []{std::lock_guard<std::mutex> lock(g_mutex);return g_interaction;},
+    []{std::lock_guard<std::mutex> lock(g_mutex);return g_engine;});
   return exports;
 }
 EXTERN_C_END

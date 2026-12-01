@@ -93,6 +93,25 @@ class StreamService : Service(), HandleLink.Listener {
 
     lateinit var imuLink: WitImuLink
         private set
+    lateinit var voice: VoiceController
+        private set
+    @Volatile var interactionText = ""
+        private set
+    private val interactionTick = object : Runnable {
+        override fun run() {
+            if (destroying || handle == 0L) return
+            runCatching {
+                val snapshot = JSONObject(NativeCore.nativeInteractionState(handle))
+                interactionText = "模式：" + when (snapshot.optInt("mode")) {
+                    2 -> "高度图"; 3 -> "寻找 ${snapshot.optString("target")}"; 4 -> "楼梯对准"; else -> "出行图"
+                } + "\n" + snapshot.optString("announcement") + "\n" + snapshot.optString("unavailable") +
+                    "\n听到：" + snapshot.optString("transcript")
+                if (!snapshot.optBoolean("frameAvailable")) handleLink.cancelPending()
+                voice.onSnapshot(snapshot)
+            }.onFailure { lastLog = "交互状态读取失败：${it.message}" }
+            main.postDelayed(this, 200)
+        }
+    }
 
     @Volatile var cameraStatus = "未连接"
         private set
@@ -134,6 +153,8 @@ class StreamService : Service(), HandleLink.Listener {
         if (handle == 0L) cameraStatus = "核心初始化失败：" + NativeCore.nativeCreateError()
         else policy = NativeCore.nativeConfigUnknownPolicy(handle)
         handleLink = HandleLink(this, this)
+        voice = VoiceController(this, handle)
+        main.post(interactionTick)
         imuLink = WitImuLink(
             this,
             startInput = { if (handle == 0L) "核心未初始化" else NativeCore.nativeStartImu(handle) },
@@ -429,13 +450,19 @@ class StreamService : Service(), HandleLink.Listener {
         lastLog = "手柄：$state"
     }
 
+    override fun isFrameCurrent(frame: ByteArray): Boolean {
+        if (destroying || handle == 0L || policy == NativeCore.POLICY_UNSET) return false
+        return NativeCore.nativeEncodeLatestPcb12(handle, policy)?.contentEquals(frame) == true
+    }
+
     override fun onFrameDone(frame: ByteArray, shown: Boolean) {
         if (shown) framesShown++
         if (continuousSend) main.postDelayed(continuousTick, CONTINUOUS_GAP_MS)
     }
 
     override fun onHandleButton() {
-        lastLog = "手柄：按键扫描请求（0x04）"
+        if (handle != 0L) NativeCore.nativeHandleButton(handle)
+        lastLog = "手柄：模式切换请求（0x04）"
     }
 
     override fun onHandleLog(message: String) {
@@ -444,6 +471,7 @@ class StreamService : Service(), HandleLink.Listener {
 
     override fun onDestroy() {
         destroying = true
+        main.removeCallbacks(interactionTick)
         wantCamera = false
         cameraPoll?.cancel(false)
         unregisterReceiver(usbEvents)
@@ -452,7 +480,7 @@ class StreamService : Service(), HandleLink.Listener {
         imuLink.disconnect()
         val closingHandle = handle
         handle = 0
-        cameraWorker.execute {
+        voice.close { cameraWorker.execute {
             if (closingHandle != 0L) {
                 NativeCore.nativeCloseCamera(closingHandle)
                 NativeCore.nativeDestroy(closingHandle)
@@ -461,8 +489,7 @@ class StreamService : Service(), HandleLink.Listener {
             // Native may retain one isolated owner while cancellation finishes.
             // Its JNI global ref keeps this service's connection alive safely.
             releaseWakeLock()
-        }
-        cameraWorker.shutdown()
+        }; cameraWorker.shutdown() }
         super.onDestroy()
     }
 }

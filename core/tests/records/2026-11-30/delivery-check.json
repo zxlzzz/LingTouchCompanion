@@ -1,0 +1,27 @@
+{
+  "scope_check": "PASS",
+  "allowed_directories": [
+    "agent/native/",
+    "core/",
+    "apps/android/",
+    "apps/harmony/"
+  ],
+  "no_model_or_build_binaries_in_changes": true,
+  "tracked_diff_check": "PASS",
+  "new_source_whitespace_check": "PASS (raw logs and vendored sources preserved)",
+  "packages": {
+    "android": {
+      "sha256": "5184b8c24460ac23ede0758a2bbc557ecd22644dd15404dfadaf15922191a568",
+      "bytes": 68779039,
+      "resources": 17
+    },
+    "harmony": {
+      "sha256": "ae48e777169fdee30302c21f6178307c7d6a2f863fc25d8636add94853fdd8e0",
+      "bytes": 65694529,
+      "resources": 17
+    }
+  },
+  "real_device_validation": "deferred by user",
+  "git_commit_created": false,
+  "git_push_performed": false
+}

@@ -1,0 +1,3 @@
+PASS real NAPI text/Session, missing modules, input validation, bounded speech tasks
+PASS real sherpa ASR/TTS NAPI, WAV output, cancellation, final transcript
+INTERACTION HOST PASSED (not a real-device test)

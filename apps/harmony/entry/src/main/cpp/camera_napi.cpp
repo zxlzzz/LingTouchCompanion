@@ -71,6 +71,7 @@ struct Api {
   std::shared_ptr<HarmonyUsbBridge> bridge=std::make_shared<HarmonyUsbBridge>();
   std::shared_ptr<HarmonyCs30SensorAdapter> camera;
   std::function<std::shared_ptr<Engine>()> get_engine;
+  std::function<void()> reset_interaction;
   napi_threadsafe_function dispatcher=nullptr;
   std::mutex lifecycle;
   std::condition_variable task_done;
@@ -208,7 +209,9 @@ void execute(napi_env,void* value) {
               }
               api->receiving=bool(s);if(refresh_diagnostics)api->diagnostics=details;
             }
-          },[weak,engine]{engine->reset_stream();if(auto api=weak.lock())api->reset_preview();});
+          },[weak,engine]{engine->reset_stream();if(auto api=weak.lock()) {
+            if(api->reset_interaction)api->reset_interaction();api->reset_preview();
+          }});
     }
     auto& camera=*api->camera;
     if(connecting || job.operation=="start")api->update({CameraCode::kOk,"已发起取流，等待完整帧和标定"});
@@ -351,8 +354,10 @@ napi_value camera_preview(napi_env e,napi_callback_info i) {
 }
 } // namespace
 
-void register_camera_api(napi_env env,napi_value exports,std::function<std::shared_ptr<lingtouch::Engine>()> getter) {
+void register_camera_api(napi_env env,napi_value exports,std::function<std::shared_ptr<lingtouch::Engine>()> getter,
+    std::function<void()> reset_interaction) {
   auto* handle=new Handle(std::make_shared<Api>());(*handle)->get_engine=std::move(getter);
+  (*handle)->reset_interaction=std::move(reset_interaction);
   // Forced Worker termination also needs to wait for native producers. Abort
   // the bridge first, then wait off the ArkTS loop; USB dispatch cannot deadlock
   // the loop that would otherwise have to complete the aborted request.

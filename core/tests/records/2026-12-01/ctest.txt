@@ -1,0 +1,48 @@
+Internal ctest changing into directory: C:/Users/yl231/Desktop/LingTouchCompanion/.build/interaction-verified
+Test project C:/Users/yl231/Desktop/LingTouchCompanion/.build/interaction-verified
+      Start  1: test_tactile_legacy
+ 1/21 Test  #1: test_tactile_legacy ..............   Passed    0.05 sec
+      Start  2: test_tactile_pcb12
+ 2/21 Test  #2: test_tactile_pcb12 ...............   Passed    0.03 sec
+      Start  3: test_interfaces
+ 3/21 Test  #3: test_interfaces ..................   Passed    0.04 sec
+      Start  4: test_agent
+ 4/21 Test  #4: test_agent .......................   Passed    0.04 sec
+      Start  5: test_session
+ 5/21 Test  #5: test_session .....................   Passed    0.05 sec
+      Start  6: test_interaction
+ 6/21 Test  #6: test_interaction .................   Passed    0.06 sec
+      Start  7: test_config
+ 7/21 Test  #7: test_config ......................   Passed    0.05 sec
+      Start  8: test_wit_ble_imu
+ 8/21 Test  #8: test_wit_ble_imu .................   Passed    0.04 sec
+      Start  9: test_cs30_sensor_adapter
+ 9/21 Test  #9: test_cs30_sensor_adapter .........   Passed   28.04 sec
+      Start 10: test_android_usb_transport
+10/21 Test #10: test_android_usb_transport .......   Passed    6.16 sec
+      Start 11: test_harmony_fd_usb_transport
+11/21 Test #11: test_harmony_fd_usb_transport ....   Passed    6.15 sec
+      Start 12: legacy_vectors_up_to_date
+12/21 Test #12: legacy_vectors_up_to_date ........   Passed    0.34 sec
+      Start 13: pcb12_vectors_up_to_date
+13/21 Test #13: pcb12_vectors_up_to_date .........   Passed    0.07 sec
+      Start 14: test_uvc_assembler
+14/21 Test #14: test_uvc_assembler ...............   Passed    0.05 sec
+      Start 15: test_cs30_protocol
+15/21 Test #15: test_cs30_protocol ...............   Passed    0.05 sec
+      Start 16: test_calibration
+16/21 Test #16: test_calibration .................   Passed    0.05 sec
+      Start 17: test_depth_geometry
+17/21 Test #17: test_depth_geometry ..............   Passed    0.22 sec
+      Start 18: test_geometry_synthetic
+18/21 Test #18: test_geometry_synthetic ..........   Passed    3.73 sec
+      Start 19: test_reference_frames
+19/21 Test #19: test_reference_frames ............   Passed    0.71 sec
+      Start 20: test_engine
+20/21 Test #20: test_engine ......................   Passed    1.14 sec
+      Start 21: startup_sequence_up_to_date
+21/21 Test #21: startup_sequence_up_to_date ......   Passed    0.13 sec
+
+100% tests passed, 0 tests failed out of 21
+
+Total Test time (real) =  47.24 sec

@@ -32,6 +32,11 @@
       }
     ],
     "requestPermissions": [
+      {
+        "name": "ohos.permission.MICROPHONE",
+        "reason": "$string:reason_microphone",
+        "usedScene": { "abilities": ["EntryAbility"], "when": "inuse" }
+      },
       { "name": "ohos.permission.KEEP_BACKGROUND_RUNNING" },
       {
         "name": "ohos.permission.ACCESS_BLUETOOTH",

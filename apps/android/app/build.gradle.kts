@@ -12,8 +12,8 @@ android {
         applicationId = "com.lingtouch.companion"
         minSdk = 29  // startForeground(id, notification, type) 需要 API 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
         externalNativeBuild {
             cmake {
                 arguments += "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"

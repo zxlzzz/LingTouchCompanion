@@ -1,0 +1,14 @@
+(node:12540) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS real-SDK-style EEXIST directories, partial writes, large-file SHA256, reuse, corruption recovery, unsafe path
+PASS cancelled delayed capturer is released once, blocks overlapping restart and executes no command
+PASS cancellation while stopping playback cannot start a stale recording
+PASS page pause invalidates delayed synthesis before audio renderer creation
+PASS first direct recording prepares automatically and subsequent use reuses the loaded runtime
+[LTVoice] prepare: 离线语音准备失败：dlopen fixture failure；点击开始说话重试
+PASS preparation failure prevents recording, preserves root error and supports direct-button retry
+PASS hiding page while preparing cannot start the microphone later
+PASS authorized foreground enters wake mode; page pause invalidates pending recorder creation
+PASS no microphone authorization means no recording or background initialization
+PASS passive wake monitoring drains before speech output and rearms only after renderer release
+VOICE CONTROLLER HOST PASSED (mock SDK, not a real-device test)

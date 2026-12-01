@@ -20,6 +20,7 @@
 #include "cs30_sensor_adapter.h"
 #include "lingtouch/perception/pipeline.h"
 #include "lingtouch/report_json.h"
+#include "lingtouch/agent/interaction.h"
 
 using namespace lingtouch;
 
@@ -44,6 +45,7 @@ void log_line(const std::string& message) {
 
 struct NativeState {
   std::unique_ptr<Engine> engine;
+  std::unique_ptr<agent::Interaction> interaction;
   ImuInput imu;
   std::mutex camera_mutex;
   std::unique_ptr<AndroidCs30SensorAdapter> camera;
@@ -67,6 +69,7 @@ struct NativeState {
   }
   void reset_capture() {
     engine->reset_stream();
+    interaction->invalidate();
     std::lock_guard<std::mutex> lock(error_mutex);
     camera_receiving=false;++preview_epoch;
     received_frames=capture_frame=preview_copies=0;
@@ -161,6 +164,7 @@ JNIEXPORT jlong JNICALL Java_com_lingtouch_companion_NativeCore_nativeCreate(JNI
   }
   auto* s = new NativeState();
   s->engine = std::make_unique<Engine>(config.value());
+  s->interaction = std::make_unique<agent::Interaction>(config.value());
   return reinterpret_cast<jlong>(s);
 }
 
@@ -371,6 +375,7 @@ JNIEXPORT jobject JNICALL Java_com_lingtouch_companion_NativeCore_nativeCameraPr
 }
 
 JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeGridJson(JNIEnv* env, jclass, jlong handle) {
+  state(handle)->interaction->update(state(handle)->engine->latest_grid());
   return to_jstring(env, grid_json(state(handle)->engine->latest_grid(), monotonic_now_ns()));
 }
 
@@ -419,7 +424,8 @@ JNIEXPORT jbyteArray JNICALL Java_com_lingtouch_companion_NativeCore_nativeEncod
 JNIEXPORT jbyteArray JNICALL Java_com_lingtouch_companion_NativeCore_nativeEncodeLatestPcb12(JNIEnv* env, jclass,
                                                                                              jlong handle, jint policy) {
   NativeState* s = state(handle);
-  Result<Pcb12Encoded> f = s->engine->encode_travel(s->engine->latest_grid(), static_cast<UnknownCellPolicy>(policy));
+  s->interaction->update(s->engine->latest_grid());
+  Result<Pcb12Encoded> f = s->interaction->encode(static_cast<UnknownCellPolicy>(policy));
   if (!f) {
     s->set_error(f.error());
     return nullptr;
@@ -466,4 +472,49 @@ JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeProcessF
   return to_jstring(env, grid_json(g.value(), g.value().capture_time_ns));
 }
 
+JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeInteractionState(JNIEnv* env,jclass,jlong handle) {
+  auto* s=state(handle);s->interaction->update(s->engine->latest_grid());
+  return to_jstring(env,s->interaction->state_json());
+}
+JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeSubmitText(JNIEnv* env,jclass,jlong handle,jstring text) {
+  if(!text)return to_jstring(env,"指令不能为空");
+  const char* p=env->GetStringUTFChars(text,nullptr);if(!p)return nullptr;
+  const std::string value(p);env->ReleaseStringUTFChars(text,p);
+  const auto result=state(handle)->interaction->text(value);return result?nullptr:to_jstring(env,result.message);
+}
+JNIEXPORT void JNICALL Java_com_lingtouch_companion_NativeCore_nativeHandleButton(JNIEnv*,jclass,jlong handle) {
+  state(handle)->interaction->button();
+}
+JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeLoadSpeech(JNIEnv* env,jclass,jlong handle,jstring root) {
+  if(!root)return to_jstring(env,"语音资源路径为空");
+  const char* p=env->GetStringUTFChars(root,nullptr);if(!p)return nullptr;
+  const std::string path(p);env->ReleaseStringUTFChars(root,p);
+  const auto result=state(handle)->interaction->load_speech(path);return result?nullptr:to_jstring(env,result.message);
+}
+JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeBeginSpeech(JNIEnv* env,jclass,jlong handle,jboolean wait_for_wake) {
+  const auto result=state(handle)->interaction->begin_listening(wait_for_wake==JNI_TRUE);return result?nullptr:to_jstring(env,result.message);
+}
+JNIEXPORT void JNICALL Java_com_lingtouch_companion_NativeCore_nativeCancelSpeech(JNIEnv*,jclass,jlong handle) {
+  state(handle)->interaction->cancel_listening();
+}
+JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeAcceptSpeech(JNIEnv* env,jclass,jlong handle,jbyteArray data) {
+  if(!data)return to_jstring(env,"录音数据为空");
+  const auto n=env->GetArrayLength(data);if(n%2 || n>64000)return to_jstring(env,"录音批次长度无效");
+  std::vector<jbyte> bytes(static_cast<size_t>(n));env->GetByteArrayRegion(data,0,n,bytes.data());
+  std::vector<int16_t> pcm(static_cast<size_t>(n/2));
+  for(size_t i=0;i<pcm.size();++i)pcm[i]=static_cast<int16_t>(uint8_t(bytes[2*i])|uint16_t(uint8_t(bytes[2*i+1]))<<8);
+  const auto result=state(handle)->interaction->audio(pcm.data(),pcm.size());return result?nullptr:to_jstring(env,result.error());
+}
+JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeFinishSpeech(JNIEnv* env,jclass,jlong handle) {
+  const auto result=state(handle)->interaction->finish_listening();return result?nullptr:to_jstring(env,result.error());
+}
+JNIEXPORT jbyteArray JNICALL Java_com_lingtouch_companion_NativeCore_nativeSynthesize(JNIEnv* env,jclass,jlong handle,jstring text) {
+  if(!text)return nullptr;const char* p=env->GetStringUTFChars(text,nullptr);if(!p)return nullptr;
+  const std::string value(p);env->ReleaseStringUTFChars(text,p);
+  auto result=state(handle)->interaction->speak(value);
+  if(!result){state(handle)->set_error(result.error());return nullptr;}
+  auto out=env->NewByteArray(static_cast<jsize>(result.value().size()));
+  if(out)env->SetByteArrayRegion(out,0,static_cast<jsize>(result.value().size()),reinterpret_cast<const jbyte*>(result.value().data()));
+  return out;
+}
 }  // extern "C"

@@ -1,0 +1,191 @@
+{
+  "platform": "harmony",
+  "package": "apps/harmony/entry/build/default/outputs/default/entry-default-unsigned.hap",
+  "package_bytes": 65694529,
+  "package_sha256": "ae48e777169fdee30302c21f6178307c7d6a2f863fc25d8636add94853fdd8e0",
+  "resource_files": 17,
+  "resource_bytes": 45667257,
+  "manifest_sha256": "7b545726c48995ffc17f8833075910bec71fc037f4ed48cc2e7d502eb116bf09",
+  "all_resource_hashes_match": true,
+  "no_extra_or_obsolete_speech_resources": true,
+  "licenses_and_model_card_present": true,
+  "runtime_libraries_match_build_inputs": true,
+  "runtime_dependencies_resolved": true,
+  "android_all_elf_loads_16kb_aligned": null,
+  "library_comparison": "prepared runtime libraries",
+  "libraries": {
+    "libc++_shared.so": {
+      "bytes": 1262504,
+      "sha256": "f9e10eb9b8b560bd82d72a46882a2810ae2bd9d884e39d6db248f343d23649f6",
+      "architecture": "AArch64",
+      "load_alignments": [
+        4096,
+        4096,
+        4096,
+        4096
+      ],
+      "load_offsets_congruent_16kb": false,
+      "needed": [
+        "libc.so"
+      ]
+    },
+    "libentry.so": {
+      "bytes": 908000,
+      "sha256": "cc65d0a5b03aa1dbfaaf240a464c7d0935c42945ad0512a50d375585c5e24faa",
+      "architecture": "AArch64",
+      "load_alignments": [
+        4096,
+        4096,
+        4096,
+        4096
+      ],
+      "load_offsets_congruent_16kb": false,
+      "needed": [
+        "libace_napi.z.so",
+        "libusb-1.0.so",
+        "libc++_shared.so",
+        "libc.so"
+      ]
+    },
+    "libonnxruntime.so": {
+      "bytes": 12930856,
+      "sha256": "f9fd9080a10f2b93323d597225fbaa63d06f93b384bdfdd7285db9a9115fcc2b",
+      "architecture": "AArch64",
+      "load_alignments": [
+        4096,
+        4096,
+        4096,
+        4096,
+        65536
+      ],
+      "load_offsets_congruent_16kb": false,
+      "needed": [
+        "libc++_shared.so",
+        "libc.so"
+      ]
+    },
+    "libsherpa-onnx-c-api.so": {
+      "bytes": 4311672,
+      "sha256": "aad17f699955e6761603bee5f53080f13dff8aca2344a6a7edadf28a93435a61",
+      "architecture": "AArch64",
+      "load_alignments": [
+        4096,
+        4096,
+        4096,
+        4096
+      ],
+      "load_offsets_congruent_16kb": false,
+      "needed": [
+        "libhilog_ndk.z.so",
+        "librawfile.z.so",
+        "libonnxruntime.so",
+        "libc++_shared.so",
+        "libc.so"
+      ]
+    },
+    "libusb-1.0.so": {
+      "bytes": 156040,
+      "sha256": "376fb70e4500f55d0d8c5fc20d2b199c22113d76dc153c851bf309b68accabaf",
+      "architecture": "AArch64",
+      "load_alignments": [
+        4096,
+        4096,
+        4096,
+        4096
+      ],
+      "load_offsets_congruent_16kb": false,
+      "needed": [
+        "libc.so"
+      ]
+    }
+  },
+  "files": [
+    {
+      "path": "asr/README.md",
+      "bytes": 226,
+      "sha256": "515751f07faad368f0863ae41773ff09635eba5920122d549abb8e45d5c88282"
+    },
+    {
+      "path": "asr/decoder-epoch-99-avg-1.onnx",
+      "bytes": 7509745,
+      "sha256": "5ee0f03a2768ff1d5c83ef3a493243c7935d316cd41280037b14783a3467cc78"
+    },
+    {
+      "path": "asr/encoder-epoch-99-avg-1.int8.onnx",
+      "bytes": 15366685,
+      "sha256": "20d4998206e61f7aaf87f354f9cb6aa466d0ef8ae44d568fdee2f7d23672b1e2"
+    },
+    {
+      "path": "asr/joiner-epoch-99-avg-1.int8.onnx",
+      "bytes": 1795562,
+      "sha256": "a7cf9d82757bdcf786059454495a9ca95e4bd7347f72473fc08d794475c36169"
+    },
+    {
+      "path": "asr/notes.md",
+      "bytes": 213,
+      "sha256": "4cc5da477a3e3d68107b296bc98440affad925c383d64a70be7f7d3829805034"
+    },
+    {
+      "path": "asr/tokens.txt",
+      "bytes": 48697,
+      "sha256": "8b294db9045d6e5f94647f4c1eec1af4da143a75053c399611444b378ff966ac"
+    },
+    {
+      "path": "licenses/onnxruntime-LICENSE.txt",
+      "bytes": 1078,
+      "sha256": "1ac9b2d78d4fb073e94bd8ebd2093a2da48d5bfc0ae5785b15a1f8c0982e442c"
+    },
+    {
+      "path": "licenses/sherpa-onnx-LICENSE.txt",
+      "bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "speech.conf",
+      "bytes": 281,
+      "sha256": "398545acf12b1da982203b9ccc992067263525d6acd69718b2fb6c95e8226628"
+    },
+    {
+      "path": "tts/MODEL_CARD",
+      "bytes": 434,
+      "sha256": "5720e170d3872dcea10803c77a4a6b4424a9af366431fdc5668adafd95e33f42"
+    },
+    {
+      "path": "tts/date.fst",
+      "bytes": 59154,
+      "sha256": "eb8aa079ae3cb81d8f4404992f39d61a0cb990947512b5b8d1e54d1f6980e718"
+    },
+    {
+      "path": "tts/lexicon.txt",
+      "bytes": 2064505,
+      "sha256": "003e76f89fec389ec109b557f47cc315a1ac31a99091f0cc9d15949f9024416b"
+    },
+    {
+      "path": "tts/number.fst",
+      "bytes": 64482,
+      "sha256": "743f402181fcfebf76cc2f0546b71fa26476e626fbe4e460fb7b4c3a7a8bd5bd"
+    },
+    {
+      "path": "tts/phone.fst",
+      "bytes": 88630,
+      "sha256": "1ac2b6fa56b1442320c4de7db08353bab8963a2b57f365eebcdd3a2d3562f8d7"
+    },
+    {
+      "path": "tts/tokens.txt",
+      "bytes": 485,
+      "sha256": "e9e6d2838a2676749adbf0376c4cf3c3cd28eb27ed953dcc2adcab8db3c33ba7"
+    },
+    {
+      "path": "tts/zh_CN-xiao_ya-medium.onnx",
+      "bytes": 18652795,
+      "sha256": "d4145488f47914614116e4f77338532d827cfccf5f5d7a58c15c5e54cc5434ba"
+    },
+    {
+      "path": "tts/zh_CN-xiao_ya-medium.onnx.json",
+      "bytes": 2927,
+      "sha256": "e1ec027b7065959643c1463705398d413ed4fdaa626d7d8ef1d12ab87e9a0320"
+    }
+  ],
+  "result": "PASS",
+  "boundary": "Package inspection only; signature/ZIP alignment separate; no real-device claim"
+}

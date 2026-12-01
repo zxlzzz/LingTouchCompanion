@@ -3,7 +3,8 @@
  * 界面不放假数据：没连设备显示「未连接」，拿不到的值不显示。
  */
 import { abilityAccessCtrl, common, Permissions } from '@kit.AbilityKit';
-import core from 'libentry.so';
+import core, { InteractionState } from 'libentry.so';
+import { VoiceController } from '../common/VoiceController';
 import { cs30Usb } from '../usb/Cs30Usb';
 import { CameraGridCounts } from '../usb/CameraMessages';
 import { HandleCallbacks, HandleLink, HandleState } from '../device/HandleLink';
@@ -100,6 +101,11 @@ class PreviewCommit extends FrameCallback {
 struct Index {
   @State coreError: string = '';
   @State cameraText: string = '相机：未连接';
+  @State interactionText: string = '';
+  @State voiceText: string = '语音准备中';
+  @State wakeEnabled: boolean = true;
+  @State commandText: string = '';
+  private voice: VoiceController = new VoiceController(() => this.context());
   @State gridStatus: string = '栅格：未连接';
   @State rows: GridRow[] = [];
   @State handleText: string = '手柄：未连接';
@@ -194,24 +200,37 @@ struct Index {
       }
     };
     callbacks.onButton = () => {
-      this.sendText = '手柄：按键扫描请求（0x04）';
+      core.handleButton();
+      this.sendText = '手柄：模式切换请求（0x04）';
+    };
+    callbacks.isFrameCurrent = (queued: Uint8Array): boolean => {
+      if (this.policy === POLICY_UNSET) return false;
+      const encoded = core.encodeLatestPcb12(this.policy);
+      if (encoded === undefined) return false;
+      const latest = new Uint8Array(encoded);
+      if (latest.length !== queued.length) return false;
+      for (let i = 0; i < latest.length; i++) if (latest[i] !== queued[i]) return false;
+      return true;
     };
     this.requestPermissions();
     this.startPolling();
   }
 
   aboutToDisappear(): void {
+    this.voice.pause();
     this.preview.stop();
     imu.disconnect();
     this.stopPolling();
   }
 
   onPageShow(): void {
+    this.voice.resume();
     this.preview.start();
     this.startPolling();
   }
 
   onPageHide(): void {
+    this.voice.pause();
     this.preview.stop();
     this.stopPolling();
   }
@@ -234,14 +253,25 @@ struct Index {
   private async requestPermissions(): Promise<void> {
     const perms: Permissions[] = [
       'ohos.permission.ACCESS_BLUETOOTH',
+      'ohos.permission.MICROPHONE',
       'ohos.permission.APPROXIMATELY_LOCATION',
       'ohos.permission.LOCATION'
     ];
     try {
-      await abilityAccessCtrl.createAtManager().requestPermissionsFromUser(this.context(), perms);
+      const result = await abilityAccessCtrl.createAtManager().requestPermissionsFromUser(this.context(), perms);
+      this.voice.setMicrophoneAuthorized(result.authResults[1] === 0);
     } catch (e) {
       this.detailText = `申请权限失败：${JSON.stringify(e)}`;
     }
+  }
+
+  private async beginVoice(): Promise<void> {
+    try {
+      const result = await abilityAccessCtrl.createAtManager().requestPermissionsFromUser(this.context(), ['ohos.permission.MICROPHONE']);
+      const granted = result.authResults[0] === 0;
+      this.voice.setMicrophoneAuthorized(granted);
+      if (granted) this.voice.startListening();
+    } catch (e) { this.voiceText = '麦克风权限检查失败：' + (e as Error).message; }
   }
 
   private sendLatest(): string {
@@ -269,6 +299,15 @@ struct Index {
   }
 
   private refresh(): void {
+    if (this.coreError === '') {
+      try {
+        const state = JSON.parse(core.interactionState()) as InteractionState;
+        const mode = state.mode === 2 ? '高度图' : state.mode === 3 ? '寻找' + state.target : state.mode === 4 ? '楼梯对准' : '出行图';
+        this.interactionText = '模式：' + mode + '\n' + state.announcement + '\n' + state.unavailable + '\n听到：' + state.transcript;
+        if (!state.frameAvailable) handle.cancelPending();
+        this.voice.onSnapshot(state); this.voiceText = this.voice.status;
+      } catch (e) { this.voiceText = '交互状态读取失败：' + (e as Error).message; }
+    }
     const refreshAt = Date.now();
     if (this.lastRefreshAt !== 0) {
       this.maxRefreshLagMs = Math.max(this.maxRefreshLagMs, refreshAt - this.lastRefreshAt - POLL_MS);
@@ -374,6 +413,19 @@ struct Index {
   build() {
     Scroll() {
       Column({ space: 8 }) {
+        Text(this.interactionText).fontSize(18)
+        Text(this.voiceText).fontSize(16)
+        TextInput({ text: this.commandText, placeholder: '输入指令，例如：帮我找水杯' })
+          .onChange((value: string) => { this.commandText = value; })
+        Button('执行文字指令').onClick(() => { this.voiceText = core.submitText(this.commandText) || '指令已处理'; })
+        Row({ space: 8 }) {
+          Text('前台语音唤醒：灵触随行')
+          Toggle({ type: ToggleType.Switch, isOn: this.wakeEnabled })
+            .onChange((enabled: boolean) => { this.wakeEnabled = enabled; this.voice.setWakeEnabled(enabled); })
+        }
+        Button('开始说话').onClick(() => { this.beginVoice(); })
+        Button('结束说话并执行').onClick(() => { this.voice.stopListening(); })
+        Button('取消本次说话').onClick(() => { this.voice.stopListening(true); })
         Text('灵触 · 端侧骨架').fontSize(24)
         Text(this.cameraText).fontSize(16)
         Button('连接相机（深度和彩色）').onClick(async () => {

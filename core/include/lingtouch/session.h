@@ -31,7 +31,9 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
+#include <vector>
 
 #include "lingtouch/config.h"
 #include "lingtouch/result.h"
@@ -45,6 +47,7 @@ enum class ViewMode : uint8_t {
   kTravel = 1,  // 出行图（俯视）：9×6，每格 40 cm，前方 1.0–3.4 m。启动时是这张
   kHeight = 2,  // 高度图（正视）：9 列 × 离地 0–2.4 m，身前约 2 m（types.h 的 HeightGrid）
   kFind = 3,    // 正在找某样东西
+  kStairAlign = 4,  // 用户请求对准楼梯；检测与是否正对由感知方提供
 };
 
 // 用户发来的指令。手柄按键和语音都变成这个，交给 Session::submit()。
@@ -56,6 +59,11 @@ struct UserCommand {
     kShowHeight = 3,    // 说"看一下高度"之类
     kFind = 4,          // 说"找杯子"之类：target = 要找的东西，用用户说的原词
     kStopFind = 5,      // 不找了，回到出行图
+    kAlignStairs = 6,
+    kStopAlignStairs = 7,
+    kDescribeAhead = 8,
+    kRepeat = 9,
+    kHelp = 10,
   };
   Kind kind = Kind::kHandleButton;
   std::string target;  // 只有 kFind 用
@@ -85,11 +93,49 @@ struct HazardAlert {
   std::string kind;     // 什么风险，清单待定
 };
 
+// 消费感知方的楼梯结果，不检测楼梯、不自行判定对准。角度均相对当前朝向，右为正。
+// 暂放在消费者接口中，避免替感知方定义 types.h / StairView 的生产者接口。
+struct SessionStairUpdate {
+  uint64_t source_frame_id = 0;
+  int64_t capture_time_ns = 0;
+  bool seen = false;
+  std::optional<bool> ascending;
+  std::optional<int> steps;
+  std::optional<double> bearing_deg;
+  std::optional<double> distance_m;
+  std::optional<double> turn_right_deg;
+  bool aligned = false;
+  std::optional<double> extension_heading_deg;
+};
+
+// 只接实测物体；类别只有提供者确实给出时才填写。必须和出行图同帧才用于描述。
+struct SceneObservation {
+  std::string label;
+  double bearing_deg = 0;
+  double distance_m = 0;
+};
+struct SessionSceneUpdate {
+  uint64_t source_frame_id = 0;
+  int64_t capture_time_ns = 0;
+  std::vector<SceneObservation> observations;
+};
+
+struct SessionOptions {
+  // 单调时钟可注入，主机测试不用真实等待。年龄限制仅隔离旧结果，不改变感知阈值。
+  std::function<int64_t()> now_ns;
+  int64_t max_data_age_ns = 3000000000LL;
+  bool announce_mode_changes = false;  // 切换播报尚未定，默认不擅自添加
+  // 高度图信号位尚未定：生产端不填时不发布不完整画面；测试可显式给定策略核对主阵。
+  std::optional<std::array<Dot, kSignalDots>> height_signal;
+};
+
 struct SessionCallbacks {
   std::function<void(const HandleFrame&)> on_handle_frame;    // 手柄该换成这一帧
   std::function<void(const Announcement&)> on_announcement;   // 说这句话
   std::function<void(ViewMode)> on_mode_changed;              // 现在换成了这张图
   std::function<void(const std::string& target)> on_find_target;  // 开始找 target；空串 = 停
+  std::function<void(const std::string& reason)> on_handle_unavailable;
+  std::function<void(bool)> on_stair_alignment;  // 感知方按需接入；不提供检测实现
 };
 
 class Session {
@@ -112,9 +158,16 @@ class Session {
   virtual void on_height_grid(const HeightGrid& grid) = 0;
   virtual void on_find_update(const FindUpdate& update) = 0;
   virtual void on_hazard(const HazardAlert& alert) = 0;
+  virtual void on_stairs(const SessionStairUpdate& update) = 0;
+  virtual void on_scene(const SessionSceneUpdate& update) = 0;
+  // 相机停止/新会话/断开时调用，清除旧结果；不修改当前用户模式。
+  virtual void invalidate_perception() = 0;
+  // 平台定时调用：即使相机静默，旧画面也会失效。
+  virtual void tick() = 0;
 };
 
 // 实现的一方要写的
 std::unique_ptr<Session> make_session(const Config& config);
+std::unique_ptr<Session> make_session(const Config& config, SessionOptions options);
 
 }  // namespace lingtouch

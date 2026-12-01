@@ -38,6 +38,7 @@ const READY_STAGE = '已收到刷新 ACK';
 export type HandleState = 'disconnected' | 'scanning' | 'connecting' | 'connected';
 
 export class HandleCallbacks {
+  isFrameCurrent: (frame: Uint8Array) => boolean = (_frame: Uint8Array) => true;
   onState: (state: HandleState) => void = (state: HandleState) => {
   };
   onStatus: () => void = () => {};
@@ -313,6 +314,9 @@ export class HandleLink {
     this.pendingClear = undefined;
   }
 
+  /** Drop old unsent content when Session marks its current view unavailable. */
+  cancelPending(): void { this.pending = undefined; }
+
   private onConnState(client: ble.GattClientDevice, s: ble.BLEConnectionChangeState): void {
     if (client !== this.client) {
       return;
@@ -388,6 +392,10 @@ export class HandleLink {
   }
 
   private write(frame: HandleFrame): void {
+    if (!this.callbacks.isFrameCurrent(frame.bytes)) {
+      this.callbacks.onFrameDone(false);
+      return;
+    }
     const client = this.client;
     if (client === undefined) {
       return;

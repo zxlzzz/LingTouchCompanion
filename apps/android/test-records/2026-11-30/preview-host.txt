@@ -1,0 +1,6 @@
+PASS color and depth advance independently without duplicate frames
+PASS late color SDK result cannot overwrite its replacement
+PASS two stuck calls bound tasks while depth continues
+PASS reconnect resets frame counters and rejects old generation
+PASS repeated hide and reconnect never forget stuck physical tasks
+5 preview lifecycle cases passed

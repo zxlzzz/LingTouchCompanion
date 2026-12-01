@@ -1,0 +1,193 @@
+> hvigor UP-TO-DATE :entry:default@PreBuild...  
+> hvigor Finished :entry:default@CreateModuleInfo... after 2 ms 
+> hvigor UP-TO-DATE :entry:default@GenerateMetadata...  
+> hvigor Finished :entry:default@ConfigureCmake... after 26 ms 
+> hvigor UP-TO-DATE :entry:default@MergeProfile...  
+> hvigor UP-TO-DATE :entry:default@CreateBuildProfile...  
+> hvigor Finished :entry:default@PreCheckSyscap... after 1 ms 
+> hvigor Finished :entry:default@GeneratePkgSdkInfo... after 7 ms 
+> hvigor Finished :entry:default@ProcessIntegratedHsp... after 2 ms 
+> hvigor Finished :entry:default@BuildNativeWithCmake... after 29 ms 
+> hvigor UP-TO-DATE :entry:default@MakePackInfo...  
+> hvigor Finished :entry:default@SyscapTransform... after 16 ms 
+> hvigor UP-TO-DATE :entry:default@GeneratePkgContextInfo...  
+> hvigor UP-TO-DATE :entry:default@ProcessProfile...  
+> hvigor UP-TO-DATE :entry:default@ProcessRouterMap...  
+> hvigor UP-TO-DATE :entry:default@ProcessShareConfig...  
+> hvigor Finished :entry:default@ProcessStartupConfig... after 5 ms 
+> hvigor UP-TO-DATE :entry:default@ProcessResource...  
+> hvigor UP-TO-DATE :entry:default@GenerateLoaderJson...  
+> hvigor UP-TO-DATE :entry:default@CompileResource...  
+> hvigor Finished :entry:default@BuildJS... after 7 ms 
+> hvigor Finished :entry:default@BuildNativeWithNinja... after 116 ms 
+> hvigor UP-TO-DATE :entry:default@ProcessLibs...  
+> hvigor UP-TO-DATE :entry:default@DoNativeStrip...  
+> hvigor UP-TO-DATE :entry:default@CacheNativeLibs...  
+> hvigor WARN: WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/usb/Cs30Usb.ets:135:17
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:30:32
+ The system capacity of this api 'createMd' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:30:32
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:31:21
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:33:23
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:38:22
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:40:18
+ The system capacity of this api 'update' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:40:18
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:43:20
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:44:29
+ The system capacity of this api 'digest' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:44:29
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:52:53
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:57:8
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:62:14
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:62:39
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:63:10
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:64:47
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:65:23
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:67:34
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:69:22
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:71:10
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:98:21
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:99:37
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:99:90
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:100:25
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:100:84
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:101:33
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:107:35
+ 'read' has been deprecated.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:124:34
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:138:26
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:164:22
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:165:80
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:166:25
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:166:84
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:167:32
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:174:32
+ 'write' has been deprecated.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:180:35
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/common/VoiceController.ets:192:27
+ The system capacity of this api 'audio' is not supported on all devices
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/device/HandleLink.ets:335:46
+ The 'reason' API is supported since SDK version 20. However, the current compatible SDK version is 5.1.0(18).
+ It is recommended to use apiAvailable to safeguard API compatibility.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/device/HandleLink.ets:336:29
+ The 'reason' API is supported since SDK version 20. However, the current compatible SDK version is 5.1.0(18).
+ It is recommended to use apiAvailable to safeguard API compatibility.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/device/HandleLink.ets:338:52
+ The 'reasonMessage' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 5.1.0(18).
+ It is recommended to use apiAvailable to safeguard API compatibility.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/device/HandleLink.ets:339:25
+ The 'reasonMessage' API is supported since SDK version 26.0.0. However, the current compatible SDK version is 5.1.0(18).
+ It is recommended to use apiAvailable to safeguard API compatibility.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/device/HandleLink.ets:366:20
+ This API is unavailable to tablet(earlier than API level 20).
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/device/HandleLink.ets:433:19
+ This API is unavailable to tablet(earlier than API level 20).
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/device/HandleLink.ets:433:19
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/device/WitImuLink.ets:154:20
+ This API is unavailable to tablet(earlier than API level 20).
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/pages/Index.ets:249:12
+ 'getContext' has been deprecated.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/usb/Cs30UsbController.ets:57:23
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/usb/Cs30UsbController.ets:107:33
+ Function may throw exceptions. Special handling is required.
+
+WARN: ArkTS:WARN File: C:/Users/yl231/Desktop/LingTouchCompanion/apps/harmony/entry/src/main/ets/usb/Cs30UsbController.ets:266:21
+ Function may throw exceptions. Special handling is required.
+
+
+> hvigor Finished :entry:default@CompileArkTS... after 4 s 894 ms 
+> hvigor UP-TO-DATE :entry:default@GeneratePkgModuleJson...  
+> hvigor Finished :entry:default@ProcessCompiledResources... after 1 ms 
+> hvigor Finished :entry:default@PackageHap... after 963 ms 
+> hvigor Finished :entry:default@PackingCheck... after 12 ms 
+> hvigor WARN: Will skip sign 'hos_hap'. No signingConfigs profile is configured in current project.
+             If needed, configure the signingConfigs in C:\Users\yl231\Desktop\LingTouchCompanion\apps\harmony\build-profile.json5.
+> hvigor Finished :entry:default@SignHap... after 4 ms 
+> hvigor Finished :entry:default@CollectDebugSymbol... after 2 ms 
+> hvigor Finished :entry:assembleHap... after 1 ms 
+> hvigor BUILD SUCCESSFUL in 11 s 125 ms 
+
+33 tasks in total: 17 executed, 16 up-to-date

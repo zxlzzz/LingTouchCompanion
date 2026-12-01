@@ -51,6 +51,16 @@ object NativeCore {
     @JvmStatic external fun nativePushImuNotify(handle: Long, data: ByteArray, receivedNs: Long)
     @JvmStatic external fun nativeLatestImu(handle: Long): String
 
+    @JvmStatic external fun nativeInteractionState(handle: Long): String
+    @JvmStatic external fun nativeSubmitText(handle: Long, text: String): String?
+    @JvmStatic external fun nativeHandleButton(handle: Long)
+    @JvmStatic external fun nativeLoadSpeech(handle: Long, root: String): String?
+    @JvmStatic external fun nativeBeginSpeech(handle: Long, waitForWake: Boolean): String?
+    @JvmStatic external fun nativeAcceptSpeech(handle: Long, pcm: ByteArray): String?
+    @JvmStatic external fun nativeFinishSpeech(handle: Long): String?
+    @JvmStatic external fun nativeCancelSpeech(handle: Long)
+    @JvmStatic external fun nativeSynthesize(handle: Long, text: String): ByteArray?
+
     const val POLICY_UNSET = 0
     const val POLICY_FLAT = 1
     const val POLICY_RAISED = 2

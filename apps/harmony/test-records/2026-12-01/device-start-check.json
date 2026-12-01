@@ -1,0 +1,14 @@
+{
+  "model": "DAL-W00",
+  "os": "OpenHarmony-7.0.0.111",
+  "api": "26",
+  "bundle": "com.lingtouch.companion",
+  "ability": "EntryAbility",
+  "launch_result": "start ability successfully.",
+  "process_running": true,
+  "same_process_after_observation_seconds": 5,
+  "scope": "Installation/start only; camera, handle and speech not exercised",
+  "added_package_members": [
+    ".pages.info"
+  ]
+}

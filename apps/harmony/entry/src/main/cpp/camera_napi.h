@@ -4,4 +4,5 @@
 #include <functional>
 #include <memory>
 void register_camera_api(napi_env env,napi_value exports,
-    std::function<std::shared_ptr<lingtouch::Engine>()> get_engine);
+    std::function<std::shared_ptr<lingtouch::Engine>()> get_engine,
+    std::function<void()> reset_interaction = {});

@@ -33,6 +33,7 @@ import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.EditText
 import org.json.JSONObject
 
 /**
@@ -45,12 +46,18 @@ class MainActivity : Activity() {
         const val CS30_VENDOR_ID = 0x2207
         const val CS30_PRODUCT_ID = 0x0016
         const val REQUEST_PERMISSIONS = 1
+        const val REQUEST_MICROPHONE = 2
         const val POLL_MS = 200L
     }
 
     private val main = Handler(Looper.getMainLooper())
     private var service: StreamService? = null
     private var pendingUsbDevice: String? = null
+    private var voiceForeground = false
+    private var voicePermissionAsked = false
+    private var directVoiceRequested = false
+    private var devicePermissionsPending = false
+    private var wakeEnabled = true
 
     private lateinit var cameraText: TextView
     private lateinit var gridStatusText: TextView
@@ -65,6 +72,8 @@ class MainActivity : Activity() {
     private lateinit var planeText: TextView
     private lateinit var detailText: TextView
     private lateinit var usbLogText: TextView
+    private lateinit var interactionText: TextView
+    private lateinit var voiceText: TextView
 
     private var lastFrames = -1L
     private var lastFramesAt = 0L
@@ -78,6 +87,8 @@ class MainActivity : Activity() {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
             val s = (binder as StreamService.LocalBinder).service()
             service = s
+            s.voice.setWakeEnabled(wakeEnabled)
+            if (voiceForeground) enableForegroundVoice() else s.voice.pause()
             when (s.policy) {
                 NativeCore.POLICY_FLAT -> policyGroup.check(idFlat)
                 NativeCore.POLICY_RAISED -> policyGroup.check(idRaised)
@@ -119,11 +130,15 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        voiceForeground = true
+        enableForegroundVoice()
         preview.start()
         main.post(poller)
     }
 
     override fun onPause() {
+        voiceForeground = false
+        service?.voice?.pause()
         preview.stop()
         super.onPause()
         main.removeCallbacks(poller)
@@ -167,14 +182,37 @@ class MainActivity : Activity() {
 
     private fun requestRuntimePermissions() {
         val missing = neededPermissions()
-        if (missing.isEmpty()) startStreamService() else requestPermissions(missing.toTypedArray(), REQUEST_PERMISSIONS)
+        if (missing.isEmpty()) startStreamService() else {
+            devicePermissionsPending = true
+            requestPermissions(missing.toTypedArray(), REQUEST_PERMISSIONS)
+        }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_MICROPHONE) {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                if (voiceForeground) service?.voice?.resume()
+                if (directVoiceRequested) service?.voice?.startListening()
+            }
+            else voiceText.text = "未获得麦克风权限，仍可使用文字指令和设备功能"
+            directVoiceRequested = false
+            return
+        }
+        devicePermissionsPending = false
         val missing = neededPermissions()
         if (missing.isEmpty()) startStreamService()
         else detailText.text = "缺少权限：" + missing.joinToString("、") { it.substringAfterLast('.') }
+        if (voiceForeground) enableForegroundVoice()
+    }
+
+    private fun enableForegroundVoice() {
+        val voice = service?.voice ?: return
+        voice.resume()
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED && !voicePermissionAsked && !devicePermissionsPending) {
+            voicePermissionAsked = true
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_MICROPHONE)
+        }
     }
 
     // 安卓 14 起，connectedDevice 类型的前台服务要在蓝牙/USB 权限到手后才能启动
@@ -235,6 +273,7 @@ class MainActivity : Activity() {
     }
 
     private fun refresh() {
+        service?.let { interactionText.text = it.interactionText; voiceText.text = it.voice.status }
         val s = service
         if (s == null || s.handle == 0L) {
             gridStatusText.text = "栅格：未连接"
@@ -340,6 +379,26 @@ class MainActivity : Activity() {
         }
 
         text(22f).text = "灵触 · 端侧骨架"
+        interactionText = text()
+        voiceText = text().apply { text = "语音准备中" }
+        val command = EditText(this).apply { hint = "输入指令，例如：帮我找水杯"; column.addView(this) }
+        button("执行文字指令") {
+            service?.let { s -> voiceText.text = if (s.handle == 0L) "核心尚未初始化"
+                else NativeCore.nativeSubmitText(s.handle, command.text.toString()) ?: "指令已处理" }
+        }
+        Switch(this).apply {
+            text = "前台语音唤醒：灵触随行"; isChecked = true
+            setOnCheckedChangeListener { _, enabled -> wakeEnabled = enabled; service?.voice?.setWakeEnabled(enabled) }
+            column.addView(this)
+        }
+        button("开始说话") {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                directVoiceRequested = true
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_MICROPHONE)
+            } else service?.voice?.startListening()
+        }
+        button("结束说话并执行") { service?.voice?.stopListening() }
+        button("取消本次说话") { service?.voice?.stopListening(true) }
         cameraText = text()
         cameraText.text = "相机：未连接"
         button("连接相机（CS30）") { connectCamera() }

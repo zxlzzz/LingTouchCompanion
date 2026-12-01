@@ -54,6 +54,29 @@ export const startImu: () => string;
 export const stopImu: () => void;
 export const pushImuNotify: (data: ArrayBuffer) => void;
 export const latestImu: () => string;
+export interface InteractionState {
+  mode: number;
+  revision: number;
+  announcementId: number;
+  announcement: string;
+  unavailable: string;
+  target: string;
+  transcript: string;
+  frameAvailable: boolean;
+  speechReady: boolean;
+  listening: boolean;
+  waitingForWake: boolean;
+  wakeId: number;
+  speechError: string;
+  alignStairs: boolean;
+}
+export interface VoiceTaskResult { error: string; audio?: ArrayBuffer; }
+export const interactionState: () => string;
+export const submitText: (text: string) => string;
+export const handleButton: () => void;
+export const voiceBegin: (mode?: string) => string;
+export const voiceCancel: () => void;
+export const voiceTask: (operation: string, text: string, pcm: ArrayBuffer) => Promise<VoiceTaskResult>;
 
 export interface CameraUsbDevice { id: string; authorized: boolean; }
 export interface CameraResult { code: number; message: string; }

@@ -1,0 +1,39 @@
+C:\Users\yl231\Desktop\LingTouchCompanion\.build\interaction-verified\entry-ohos.node
+protocolInfo {
+  vendorId: 8711,
+  productId: 22,
+  isoEndpoint: 130,
+  controlTimeoutMs: 15000,
+  libusbAvailable: false
+}
+子型号 ；固件 ；序列号 ；标定 0 763 字节；标定 1 763 字节；内参 cs30:HV0130315L0294:640x480:fnv1a64-f5bb174e726f0ff8:inferred
+transfers 7 grid ground_fit_failed 地面内点 325 个，少于 ground.min_inliers = 500 222222222222222222222222222222222222222222222222222222
+stats {
+  transfers: 7,
+  packets: 201,
+  empty_packets: 23,
+  packet_errors: 0,
+  bad_header: 0,
+  uvc_errors: 0,
+  frames: 1,
+  incomplete: 0,
+  overflow: 0,
+  frames_processed: 1,
+  frames_dropped_busy: 0,
+  last_process_ms: 1.7164,
+  total_process_ms: 1.7164,
+  max_process_ms: 1.7164,
+  last_queue_wait_ms: 0.0093,
+  last_frame_age_ms: 1.8856,
+  last_processed_frame_id: 1
+}
+raised frame 0000000000003f3f3f3f3f3f3f3f3f
+pcb12 raised frame 000000000000273f0f3f
+openFd without libusb: 这次编译没有包含 libusb（LINGTOUCH_HARMONY_LIBUSB=OFF）
+NAPI TEST PASSED
+PASS real NAPI text/Session, missing modules, input validation, bounded speech tasks
+PASS real sherpa ASR/TTS NAPI, WAV output, cancellation, final transcript
+INTERACTION HOST PASSED (not a real-device test)
+(node:24400) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+FD AUTHORIZATION/RECOVERY HOST TEST PASSED (generic failure): native bridge, FD-only commands, invalid fds, denied/cancelled permission, close retention and cleanup

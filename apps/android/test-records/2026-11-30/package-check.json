@@ -1,0 +1,179 @@
+{
+  "platform": "android",
+  "package": "apps/android/app/build/outputs/apk/debug/app-debug.apk",
+  "package_bytes": 68779039,
+  "package_sha256": "5184b8c24460ac23ede0758a2bbc557ecd22644dd15404dfadaf15922191a568",
+  "resource_files": 17,
+  "resource_bytes": 45667257,
+  "manifest_sha256": "7b545726c48995ffc17f8833075910bec71fc037f4ed48cc2e7d502eb116bf09",
+  "all_resource_hashes_match": true,
+  "no_extra_or_obsolete_speech_resources": true,
+  "licenses_and_model_card_present": true,
+  "runtime_libraries_match_build_inputs": true,
+  "runtime_dependencies_resolved": true,
+  "android_all_elf_loads_16kb_aligned": true,
+  "library_comparison": "Gradle stripped build inputs",
+  "libraries": {
+    "libonnxruntime.so": {
+      "bytes": 22249552,
+      "sha256": "7a2fb92eb67037837c3f0e428bd732fd0d05ced0546d9e740090c07573d8249a",
+      "architecture": "AArch64",
+      "load_alignments": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "load_offsets_congruent_16kb": true,
+      "needed": [
+        "libdl.so",
+        "liblog.so",
+        "libm.so",
+        "libc.so"
+      ]
+    },
+    "libsherpa-onnx-c-api.so": {
+      "bytes": 5055368,
+      "sha256": "109347a4e3a0934cdbecfe1a09d0b524e74fb42039c1a57c74af43f4b26fafc1",
+      "architecture": "AArch64",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "load_offsets_congruent_16kb": true,
+      "needed": [
+        "libandroid.so",
+        "liblog.so",
+        "libonnxruntime.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    "libusb-1.0.so": {
+      "bytes": 153392,
+      "sha256": "e3229ca9a98f3e362d0510828734b0fec679742bd4a4dd19206acf9bec8ae3e5",
+      "architecture": "AArch64",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "load_offsets_congruent_16kb": true,
+      "needed": [
+        "liblog.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    "liblingtouch_jni.so": {
+      "bytes": 1710424,
+      "sha256": "e712a3ca091d1d3dcd96cd52bcddc255987371f870bbd4f91ec5c5f6f17e03fa",
+      "architecture": "AArch64",
+      "load_alignments": [
+        16384,
+        16384,
+        16384
+      ],
+      "load_offsets_congruent_16kb": true,
+      "needed": [
+        "libusb-1.0.so",
+        "liblog.so",
+        "libdl.so",
+        "libm.so",
+        "libc.so"
+      ]
+    }
+  },
+  "files": [
+    {
+      "path": "asr/README.md",
+      "bytes": 226,
+      "sha256": "515751f07faad368f0863ae41773ff09635eba5920122d549abb8e45d5c88282"
+    },
+    {
+      "path": "asr/decoder-epoch-99-avg-1.onnx",
+      "bytes": 7509745,
+      "sha256": "5ee0f03a2768ff1d5c83ef3a493243c7935d316cd41280037b14783a3467cc78"
+    },
+    {
+      "path": "asr/encoder-epoch-99-avg-1.int8.onnx",
+      "bytes": 15366685,
+      "sha256": "20d4998206e61f7aaf87f354f9cb6aa466d0ef8ae44d568fdee2f7d23672b1e2"
+    },
+    {
+      "path": "asr/joiner-epoch-99-avg-1.int8.onnx",
+      "bytes": 1795562,
+      "sha256": "a7cf9d82757bdcf786059454495a9ca95e4bd7347f72473fc08d794475c36169"
+    },
+    {
+      "path": "asr/notes.md",
+      "bytes": 213,
+      "sha256": "4cc5da477a3e3d68107b296bc98440affad925c383d64a70be7f7d3829805034"
+    },
+    {
+      "path": "asr/tokens.txt",
+      "bytes": 48697,
+      "sha256": "8b294db9045d6e5f94647f4c1eec1af4da143a75053c399611444b378ff966ac"
+    },
+    {
+      "path": "licenses/onnxruntime-LICENSE.txt",
+      "bytes": 1078,
+      "sha256": "1ac9b2d78d4fb073e94bd8ebd2093a2da48d5bfc0ae5785b15a1f8c0982e442c"
+    },
+    {
+      "path": "licenses/sherpa-onnx-LICENSE.txt",
+      "bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "speech.conf",
+      "bytes": 281,
+      "sha256": "398545acf12b1da982203b9ccc992067263525d6acd69718b2fb6c95e8226628"
+    },
+    {
+      "path": "tts/MODEL_CARD",
+      "bytes": 434,
+      "sha256": "5720e170d3872dcea10803c77a4a6b4424a9af366431fdc5668adafd95e33f42"
+    },
+    {
+      "path": "tts/date.fst",
+      "bytes": 59154,
+      "sha256": "eb8aa079ae3cb81d8f4404992f39d61a0cb990947512b5b8d1e54d1f6980e718"
+    },
+    {
+      "path": "tts/lexicon.txt",
+      "bytes": 2064505,
+      "sha256": "003e76f89fec389ec109b557f47cc315a1ac31a99091f0cc9d15949f9024416b"
+    },
+    {
+      "path": "tts/number.fst",
+      "bytes": 64482,
+      "sha256": "743f402181fcfebf76cc2f0546b71fa26476e626fbe4e460fb7b4c3a7a8bd5bd"
+    },
+    {
+      "path": "tts/phone.fst",
+      "bytes": 88630,
+      "sha256": "1ac2b6fa56b1442320c4de7db08353bab8963a2b57f365eebcdd3a2d3562f8d7"
+    },
+    {
+      "path": "tts/tokens.txt",
+      "bytes": 485,
+      "sha256": "e9e6d2838a2676749adbf0376c4cf3c3cd28eb27ed953dcc2adcab8db3c33ba7"
+    },
+    {
+      "path": "tts/zh_CN-xiao_ya-medium.onnx",
+      "bytes": 18652795,
+      "sha256": "d4145488f47914614116e4f77338532d827cfccf5f5d7a58c15c5e54cc5434ba"
+    },
+    {
+      "path": "tts/zh_CN-xiao_ya-medium.onnx.json",
+      "bytes": 2927,
+      "sha256": "e1ec027b7065959643c1463705398d413ed4fdaa626d7d8ef1d12ab87e9a0320"
+    }
+  ],
+  "result": "PASS",
+  "boundary": "Package inspection only; signature/ZIP alignment separate; no real-device claim"
+}

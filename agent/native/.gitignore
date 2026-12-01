@@ -1,0 +1,3 @@
+# Downloaded runtimes/models and temporary authoring/build files stay local.
+.deps/
+.runtime/

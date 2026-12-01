@@ -12,3 +12,6 @@ captures/
 .jdk/
 .gradle-find-home/
 .android-find-home/
+/app/src/main/assets/voice/
+/app/src/main/jniLibs/arm64-v8a/libsherpa-onnx-c-api.so
+/app/src/main/jniLibs/arm64-v8a/libonnxruntime.so

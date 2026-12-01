@@ -8,6 +8,7 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
@@ -34,6 +35,7 @@ class HandleLink(private val context: Context, private val listener: Listener) {
         fun onFrameDone(frame: ByteArray, shown: Boolean)
         fun onHandleButton()
         fun onHandleLog(message: String)
+        fun isFrameCurrent(frame: ByteArray): Boolean = true
     }
 
     companion object {
@@ -148,6 +150,9 @@ class HandleLink(private val context: Context, private val listener: Listener) {
         gatt = null
     }
 
+    /** 模式失效时只丢弃尚未写出的旧画面，在途刷新仍等待确认。 */
+    fun cancelPending() { pending = null }
+
     /** 请求显示一帧；返回 null 表示已发出或已排队，否则是不能发送的原因。 */
     fun show(frame: ByteArray): String? {
         if (frame.size != 10) return "新板帧必须为 10 字节"
@@ -159,12 +164,17 @@ class HandleLink(private val context: Context, private val listener: Listener) {
     }
 
     private fun write(frame: ByteArray) {
+        if (!listener.isFrameCurrent(frame)) {
+            listener.onHandleLog("已丢弃失效的待发画面")
+            listener.onFrameDone(frame, false)
+            return
+        }
         val g = gatt ?: return
         val ch = frameChar ?: return
         inflight = frame
         val ok = try {
             if (Build.VERSION.SDK_INT >= 33) {
-                g.writeCharacteristic(ch, frame, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == 0
+                g.writeCharacteristic(ch, frame, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == BluetoothStatusCodes.SUCCESS
             } else {
                 @Suppress("DEPRECATION")
                 ch.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT

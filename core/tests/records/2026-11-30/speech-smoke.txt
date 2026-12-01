@@ -1,0 +1,4 @@
+PASS load ASR+TTS 1.961s
+PASS ASR 0.157s text=对我做了介绍那么我想说的是呢大家如果对我的研究感兴趣
+PASS TTS 0.750s bytes=197676
+NOTE: file/model smoke only; no real microphone, speaker, device accuracy or latency acceptance.
