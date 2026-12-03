@@ -44,13 +44,14 @@ lingtouch_add_test(test_harmony_fd_usb_transport test_harmony_fd_usb_transport.c
 target_include_directories(test_harmony_fd_usb_transport PRIVATE
   "${LINGTOUCH_ROOT}/perception/native/third_party/libusb/libusb")
 
-# 已提交的测试向量必须仍与 frame_converter.py 一致（需要 Python 和 numpy；缺 numpy 时跳过）
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
+  # 录像写到一半进程被杀，已写下的部分仍能用 lt_frame_tool replay 读出
   add_test(NAME recording_crash_replay
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/test_recording_cli.py"
       $<TARGET_FILE:recording_crash_writer> $<TARGET_FILE:lt_frame_tool> "${CMAKE_CURRENT_BINARY_DIR}/recording-crash")
   set_tests_properties(recording_crash_replay PROPERTIES TIMEOUT 90)
+  # 已提交的测试向量必须仍与 frame_converter.py 一致（需要 Python 和 numpy；缺 numpy 时跳过）
   add_test(NAME legacy_vectors_up_to_date
            COMMAND ${Python3_EXECUTABLE} "${LINGTOUCH_ROOT}/core/tools/gen_legacy_vectors.py" --check)
   set_tests_properties(legacy_vectors_up_to_date PROPERTIES SKIP_RETURN_CODE 77)
