@@ -72,6 +72,7 @@ struct Api {
   std::shared_ptr<HarmonyCs30SensorAdapter> camera;
   std::function<std::shared_ptr<Engine>()> get_engine;
   std::function<void()> reset_interaction;
+  std::function<Status(Engine&, const FrameBundle&)> capture;
   napi_threadsafe_function dispatcher=nullptr;
   std::mutex lifecycle;
   std::condition_variable task_done;
@@ -182,8 +183,8 @@ void execute(napi_env,void* value) {
       auto transport=std::make_unique<HarmonyFdUsbTransport>(api->bridge);
       std::weak_ptr<Api> weak=api;
       api->camera=std::make_shared<HarmonyCs30SensorAdapter>(std::move(transport),
-          [weak,engine](const FrameBundle& f){
-            const auto s=engine->submit_frame(f);
+          [weak,engine,capture=api->capture](const FrameBundle& f){
+            const auto s=capture?capture(*engine,f):engine->submit_frame(f);
             if(auto api=weak.lock()){
               bool refresh_diagnostics=false;
               {
@@ -355,9 +356,11 @@ napi_value camera_preview(napi_env e,napi_callback_info i) {
 } // namespace
 
 void register_camera_api(napi_env env,napi_value exports,std::function<std::shared_ptr<lingtouch::Engine>()> getter,
-    std::function<void()> reset_interaction) {
+    std::function<void()> reset_interaction,
+    std::function<lingtouch::Status(lingtouch::Engine&, const lingtouch::FrameBundle&)> capture) {
   auto* handle=new Handle(std::make_shared<Api>());(*handle)->get_engine=std::move(getter);
   (*handle)->reset_interaction=std::move(reset_interaction);
+  (*handle)->capture=std::move(capture);
   // Forced Worker termination also needs to wait for native producers. Abort
   // the bridge first, then wait off the ArkTS loop; USB dispatch cannot deadlock
   // the loop that would otherwise have to complete the aborted request.

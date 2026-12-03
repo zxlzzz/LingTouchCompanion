@@ -27,6 +27,20 @@ bool same_intrinsics(const CameraIntrinsics& a,const CameraIntrinsics& b) {
       a.k1==b.k1 && a.k2==b.k2 && a.k3==b.k3 && a.p1==b.p1 && a.p2==b.p2;
 }
 
+Status validate_frame(const FrameBundle& bundle) {
+  const auto& frame = bundle.depth;
+  if (!bundle.calibration) return Status::failure("采集帧缺少标定");
+  const auto& in = bundle.calibration->depth;
+  for (double value : {in.fx,in.fy,in.cx,in.cy,in.k1,in.k2,in.k3,in.p1,in.p2})
+    if (!std::isfinite(value)) return Status::failure("采集帧标定包含非有限数值");
+  if (in.fx<=0 || in.fy<=0 || in.cx<0 || in.cy<0 || in.cx>=in.width || in.cy>=in.height)
+    return Status::failure("采集帧标定参数无效");
+  if (frame.width<=0 || frame.height<=0 || frame.width!=in.width || frame.height!=in.height ||
+      frame.depth_mm.size()!=static_cast<size_t>(frame.width)*static_cast<size_t>(frame.height))
+    return Status::failure("采集帧尺寸与标定不一致");
+  return Status::success();
+}
+
 }  // namespace
 
 Engine::Engine(const Config& config)
@@ -142,15 +156,9 @@ void Engine::reset_stream() {
 
 Status Engine::submit_frame(const FrameBundle& bundle) {
   const DepthFrame& frame = bundle.depth;
-  if (!bundle.calibration) return Status::failure("采集帧缺少标定");
+  const auto valid = validate_frame(bundle);
+  if (!valid) return valid;
   const auto& in = bundle.calibration->depth;
-  const double params[]={in.fx,in.fy,in.cx,in.cy,in.k1,in.k2,in.k3,in.p1,in.p2};
-  for(double p:params)if(!std::isfinite(p))return Status::failure("采集帧标定包含非有限数值");
-  if(in.fx<=0 || in.fy<=0 || in.cx<0 || in.cy<0 || in.cx>=in.width || in.cy>=in.height)
-    return Status::failure("采集帧标定参数无效");
-  if (frame.width <= 0 || frame.height <= 0 || frame.width != in.width || frame.height != in.height ||
-      frame.depth_mm.size() != static_cast<size_t>(frame.width) * static_cast<size_t>(frame.height))
-    return Status::failure("采集帧尺寸与标定不一致");
   std::lock_guard<std::mutex> pending(pending_mutex_);
   if (stopping_) return Status::failure("核心正在关闭");
   if (pending_ready_) {
@@ -295,6 +303,22 @@ Result<OccupancyGrid> Engine::process_frame_file(const std::string& path) {
   if (!s) return Result<OccupancyGrid>::failure(s.message);
   f.intrinsics_id = intrinsics_->id;
   return Result<OccupancyGrid>::success(pipeline.process(f));
+}
+
+Result<OccupancyGrid> Engine::process_frame(const FrameBundle& bundle) {
+  const auto valid = validate_frame(bundle);
+  if (!valid) return Result<OccupancyGrid>::failure(valid.message);
+  std::lock_guard<std::mutex> lock(replay_mutex_);
+  // Keep replay history independent of the live worker. The saved engine
+  // configuration supplies the same algorithm parameters as live processing.
+  if (!replay_pipeline_) replay_pipeline_ = std::make_unique<DepthPipeline>(config_);
+  const auto& in = bundle.calibration->depth;
+  if (!replay_intrinsics_ || !same_intrinsics(*replay_intrinsics_, in)) {
+    const auto configured = replay_pipeline_->set_intrinsics(in);
+    if (!configured) return Result<OccupancyGrid>::failure(configured.message);
+    replay_intrinsics_ = in;
+  }
+  return Result<OccupancyGrid>::success(replay_pipeline_->process(bundle.depth));
 }
 
 Result<LegacyFrame> Engine::encode_legacy(const OccupancyGrid& grid, UnknownCellPolicy policy) const {

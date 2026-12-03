@@ -117,6 +117,48 @@ class StreamService : Service(), HandleLink.Listener {
         private set
     @Volatile var lastLog = ""
         private set
+    @Volatile var recording = false
+        private set
+    @Volatile var recordingBusy = false
+        private set
+    @Volatile var recordingPath = ""
+        private set
+
+    fun requestRecording(enabled: Boolean, note: String, completed: (String?) -> Unit) {
+        if (recordingBusy || destroying || handle == 0L) {
+            completed("录制操作尚未就绪")
+            return
+        }
+        recordingBusy = true
+        try {
+            cameraWorker.execute {
+                val error = try {
+                    if (destroying || cameraHandle == 0L) "服务正在退出"
+                    else if (enabled) {
+                        val root = getExternalFilesDir(null) ?: filesDir
+                        val folder = java.io.File(root, "recordings/session_${System.currentTimeMillis()}_${System.nanoTime()}")
+                        NativeCore.nativeStartRecording(cameraHandle, folder.absolutePath, note).also {
+                            if (it == null) {
+                                recordingPath = folder.absolutePath
+                                recording = true
+                                acquireWakeLock()
+                            }
+                        }
+                    } else {
+                        NativeCore.nativeStopRecording(cameraHandle).also {
+                            recording = false
+                            if (!wantCamera) releaseWakeLock()
+                        }
+                    }
+                } catch (e: Exception) { "录制操作失败：${e.message}" }
+                finally { recordingBusy = false }
+                main.post { if (!destroying) completed(error) }
+            }
+        } catch (e: java.util.concurrent.RejectedExecutionException) {
+            recordingBusy = false
+            completed("服务正在退出")
+        }
+    }
 
     /** 状态 2 在触点上的表示：0 = 还没选（不能发帧），1 = 平，2 = 凸。 */
     @Volatile var policy = NativeCore.POLICY_UNSET
@@ -228,7 +270,7 @@ class StreamService : Service(), HandleLink.Listener {
         }
         if (error != null) {
             cameraStatus = "开流失败：$error"
-            releaseWakeLock()
+            if (!recording) releaseWakeLock()
         } else {
             cameraStatus = NativeCore.nativeCameraStatus(activeHandle)
         }
@@ -287,7 +329,7 @@ class StreamService : Service(), HandleLink.Listener {
     private fun closeCameraOnWorker(): String? {
         val error = if (cameraHandle != 0L) NativeCore.nativeCloseCamera(cameraHandle) else null
         // The native transport calls usbCloseFd only after real callback drain.
-        releaseWakeLock()
+        if (!recording) releaseWakeLock()
         cameraStatus = error ?: "未连接"
         if (error != null) lastLog = error
         healthySince = 0
@@ -417,6 +459,7 @@ class StreamService : Service(), HandleLink.Listener {
     fun requestPlaneCheck(completed: (String) -> Unit) {
         cameraWorker.execute {
             if (destroying || cameraHandle == 0L) return@execute
+            if (recording) { main.post { completed("录制中，算法暂停") }; return@execute }
             val report = NativeCore.nativePlaneCheck(cameraHandle)
             main.post { if (!destroying) completed(report) }
         }

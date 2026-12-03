@@ -74,6 +74,10 @@ class MainActivity : Activity() {
     private lateinit var usbLogText: TextView
     private lateinit var interactionText: TextView
     private lateinit var voiceText: TextView
+    private lateinit var recordingSwitch: Switch
+    private lateinit var recordingText: TextView
+    private var changingRecordingSwitch = false
+    private var recordingError = ""
 
     private var lastFrames = -1L
     private var lastFramesAt = 0L
@@ -207,6 +211,10 @@ class MainActivity : Activity() {
     }
 
     private fun enableForegroundVoice() {
+        if (service?.recording == true || service?.recordingBusy == true) {
+            service?.voice?.pause()
+            return
+        }
         val voice = service?.voice ?: return
         voice.resume()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED && !voicePermissionAsked && !devicePermissionsPending) {
@@ -280,6 +288,18 @@ class MainActivity : Activity() {
             return
         }
         cameraText.text = "相机：" + s.cameraStatus
+        recordingSwitch.isEnabled = !s.recordingBusy
+        if (!s.recordingBusy && recordingSwitch.isChecked != s.recording) {
+            changingRecordingSwitch = true
+            recordingSwitch.isChecked = s.recording
+            changingRecordingSwitch = false
+        }
+        val recording = JSONObject(NativeCore.nativeRecordingStats(s.handle))
+        recordingText.text = (if (s.recordingBusy) "录制操作处理中" else if (recording.optBoolean("active")) "录制中，算法暂停" else "录制已停止") +
+            "\n相机 ${recording.optLong("frames_written")} 帧，IMU ${recording.optLong("imu_notifies_written")} 条，" +
+            "丢弃相机 ${recording.optLong("frames_dropped")} 帧 / IMU ${recording.optLong("imu_notifies_dropped")} 条，" +
+            "${recording.optLong("bytes_written")} 字节\n${s.recordingPath}" +
+            (if (recordingError.isEmpty()) "" else "\n$recordingError")
         preview.update(s)
         handleText.text = "手柄：" + s.handleLink.state
         renderGrid(JSONObject(NativeCore.nativeGridJson(s.handle)))
@@ -438,6 +458,38 @@ class MainActivity : Activity() {
         button("扫描并连接 IMU") { service?.imuLink?.scanAndConnect() }
         button("断开 IMU") { service?.imuLink?.disconnect() }
 
+        val recordingNote = EditText(this).apply { hint = "调试录制备注（可选）"; column.addView(this) }
+        recordingSwitch = Switch(this).apply {
+            text = "调试录制相机与 IMU（录制时暂停算法）"
+            setOnCheckedChangeListener { _, enabled ->
+                if (!changingRecordingSwitch) {
+                    val activeService = service
+                    if (activeService == null) {
+                        recordingError = "服务尚未就绪"
+                        changingRecordingSwitch = true; isChecked = false; changingRecordingSwitch = false
+                    } else {
+                        try {
+                            if (enabled) { activeService.voice.pause(); startStreamService() }
+                            recordingError = ""
+                            activeService.requestRecording(enabled, recordingNote.text.toString()) { error ->
+                                recordingError = error ?: ""
+                                changingRecordingSwitch = true
+                                recordingSwitch.isChecked = activeService.recording
+                                changingRecordingSwitch = false
+                                if (!activeService.recording && voiceForeground) enableForegroundVoice()
+                            }
+                        } catch (e: RuntimeException) {
+                            recordingError = "录制启动失败：${e.message}"
+                            changingRecordingSwitch = true; isChecked = activeService.recording; changingRecordingSwitch = false
+                            if (!activeService.recording && voiceForeground) enableForegroundVoice()
+                        }
+                    }
+                }
+            }
+            column.addView(this)
+        }
+        recordingText = text(13f)
+
         text().text = "未知（状态 2）在触点上表示为：（默认平，测试时可改）"
         policyGroup = RadioGroup(this).apply {
             orientation = RadioGroup.HORIZONTAL
@@ -479,6 +531,7 @@ class MainActivity : Activity() {
         }
         button("核对帧文件（frame.bin → 栅格与摘要）") {
             val s = service ?: return@button
+            if (s.recording) { planeText.text = "录制中，算法暂停"; return@button }
             val file = java.io.File(getExternalFilesDir(null), "frame.bin")
             val g = JSONObject(NativeCore.nativeProcessFrameFile(s.handle, file.absolutePath))
             planeText.text = if (g.has("error")) "核对失败：${g.getString("error")}（${file.absolutePath}）"

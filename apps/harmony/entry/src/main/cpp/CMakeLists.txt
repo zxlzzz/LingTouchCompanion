@@ -15,7 +15,7 @@ set(LINGTOUCH_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(LINGTOUCH_WITH_LIBUSB ON CACHE BOOL "" FORCE)
 add_subdirectory("${LINGTOUCH_ROOT}/core" "${CMAKE_CURRENT_BINARY_DIR}/lingtouch_core")
 
-add_library(entry SHARED napi_init.cpp camera_napi.cpp interaction_napi.cpp cs30_sensor_adapter.cpp
+add_library(entry SHARED napi_init.cpp camera_napi.cpp interaction_napi.cpp recording_napi.cpp cs30_sensor_adapter.cpp
   harmony_usb_transport.cpp harmony_fd_usb_transport.cpp)
 target_link_libraries(entry PUBLIC libace_napi.z.so lingtouch_engine)
 target_compile_definitions(entry PRIVATE LINGTOUCH_HARMONY_LIBUSB=1)

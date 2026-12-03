@@ -10,6 +10,8 @@
 #include <vector>
 
 #include "lingtouch/config.h"
+#include "lingtouch/engine.h"
+#include "lingtouch/recording.h"
 #include "lingtouch/perception/cs30_calibration.h"
 #include "lingtouch/perception/pipeline.h"
 #include "lingtouch/report_json.h"
@@ -28,13 +30,63 @@ bool read_file(const char* path, std::vector<uint8_t>* out) {
 int usage() {
   std::fprintf(stderr,
                "用法：\n  lt_frame_tool grid  <帧文件> <标定 blob> [覆盖参数文件]\n"
-               "  lt_frame_tool plane <帧文件> <标定 blob>\n");
+               "  lt_frame_tool plane <帧文件> <标定 blob>\n"
+               "  lt_frame_tool replay <录像目录>\n");
   return 2;
 }
 
 }  // namespace
 
+int replay_recording(const char* directory) {
+  auto opened = open_recording(directory);
+  if (!opened) { std::fprintf(stderr, "%s\n", opened.error().c_str()); return 1; }
+  auto reader = std::move(opened.value());
+  auto config = parse_config(reader->info().config_text, Config{}, true);
+  if (!config) { std::fprintf(stderr, "录像参数错误：%s\n", config.error().c_str()); return 1; }
+  Engine engine(config.value());
+  auto imu = make_wit_ble_imu_adapter();
+  uint64_t samples = 0, frames = 0, notifications = 0, frame_errors = 0;
+  const auto started = imu->start([&](const ImuSample& sample) {
+    ++samples;
+    std::printf("IMU_SAMPLE time_ns=%lld accel_g=%.9g,%.9g,%.9g gyro_dps=%.9g,%.9g,%.9g euler_deg=%.9g,%.9g,%.9g\n",
+        static_cast<long long>(sample.time_ns), sample.accel_g[0], sample.accel_g[1], sample.accel_g[2],
+        sample.gyro_dps[0], sample.gyro_dps[1], sample.gyro_dps[2], sample.euler_deg[0], sample.euler_deg[1], sample.euler_deg[2]);
+  });
+  if (!started) { std::fprintf(stderr, "%s\n", started.message.c_str()); return 1; }
+  RecordedItem item;
+  for (;;) {
+    const auto next = reader->next(item);
+    if (!next) { std::fprintf(stderr, "%s\n", next.error().c_str()); return 1; }
+    if (!next.value()) break;
+    if (item.kind == RecordedItem::Kind::kFrame) {
+      ++frames;
+      auto grid = engine.process_frame(item.frame);
+      if (!grid) {
+        ++frame_errors;
+        std::fprintf(stderr, "frame %llu at %lld: %s\n", static_cast<unsigned long long>(item.frame.depth.frame_id),
+            static_cast<long long>(item.time_ns), grid.error().c_str());
+        continue;
+      }
+      std::printf("FRAME time_ns=%lld id=%llu jpeg_bytes=%llu status=%s digest=%s\n%s",
+          static_cast<long long>(item.time_ns), static_cast<unsigned long long>(item.frame.depth.frame_id),
+          static_cast<unsigned long long>(item.frame.color ? item.frame.color->jpeg.size() : 0),
+          grid_status_name(grid.value().status), grid_digest(grid.value()).c_str(), format_grid(grid.value()).c_str());
+    } else {
+      ++notifications;
+      std::printf("IMU_NOTIFY time_ns=%lld bytes=%llu\n", static_cast<long long>(item.time_ns),
+          static_cast<unsigned long long>(item.imu_notify.size()));
+      imu->push_notify(item.imu_notify.data(), item.imu_notify.size(), item.time_ns);
+    }
+  }
+  imu->stop();
+  std::printf("REPLAY_COMPLETE frames=%llu imu_notifies=%llu imu_samples=%llu frame_errors=%llu\n",
+      static_cast<unsigned long long>(frames), static_cast<unsigned long long>(notifications), static_cast<unsigned long long>(samples),
+      static_cast<unsigned long long>(frame_errors));
+  return frame_errors ? 1 : 0;
+}
+
 int main(int argc, char** argv) {
+  if (argc == 3 && std::string(argv[1]) == "replay") return replay_recording(argv[2]);
   if (argc < 4) return usage();
   const std::string mode = argv[1];
   std::vector<uint8_t> raw, blob, overrides;

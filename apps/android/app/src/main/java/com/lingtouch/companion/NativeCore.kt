@@ -50,6 +50,9 @@ object NativeCore {
     @JvmStatic external fun nativeStopImu(handle: Long)
     @JvmStatic external fun nativePushImuNotify(handle: Long, data: ByteArray, receivedNs: Long)
     @JvmStatic external fun nativeLatestImu(handle: Long): String
+    @JvmStatic external fun nativeStartRecording(handle: Long, directory: String, note: String): String?
+    @JvmStatic external fun nativeStopRecording(handle: Long): String?
+    @JvmStatic external fun nativeRecordingStats(handle: Long): String
 
     @JvmStatic external fun nativeInteractionState(handle: Long): String
     @JvmStatic external fun nativeSubmitText(handle: Long, text: String): String?

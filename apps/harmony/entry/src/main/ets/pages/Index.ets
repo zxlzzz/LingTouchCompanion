@@ -3,7 +3,7 @@
  * 界面不放假数据：没连设备显示「未连接」，拿不到的值不显示。
  */
 import { abilityAccessCtrl, common, Permissions } from '@kit.AbilityKit';
-import core, { InteractionState } from 'libentry.so';
+import core, { InteractionState, RecordingStats } from 'libentry.so';
 import { VoiceController } from '../common/VoiceController';
 import { cs30Usb } from '../usb/Cs30Usb';
 import { CameraGridCounts } from '../usb/CameraMessages';
@@ -110,6 +110,16 @@ struct Index {
   @State rows: GridRow[] = [];
   @State handleText: string = '手柄：未连接';
   @State imuText: string = 'IMU：未连接';
+  @State recording: boolean = false;
+  @State recordingBusy: boolean = false;
+  @State recordingText: string = '录制已停止';
+  @State recordingNote: string = '';
+  @State recordingPath: string = '';
+  private recordingError: string = '';
+  private recordingPending: Promise<string> | undefined = undefined;
+  private recordingAlive: boolean = true;
+  private recordingPageVisible: boolean = true;
+  private recordingSequence: number = 0;
   @State policy: number = POLICY_UNSET;
   @State sendText: string = '';
   @State continuous: boolean = false;
@@ -187,8 +197,11 @@ struct Index {
   }
 
   aboutToAppear(): void {
+    this.recordingAlive = true;
+    this.recordingPageVisible = true;
     this.coreError = core.init();
     if (!this.coreError) {
+      this.recording = (JSON.parse(core.recordingStats()) as RecordingStats).active;
       this.policy = core.configUnknownPolicy();  // 默认配置是平；配置留空时为 0，不预选
     }
     callbacks.onState = (s: HandleState) => {
@@ -217,6 +230,9 @@ struct Index {
   }
 
   aboutToDisappear(): void {
+    this.recordingAlive = false;
+    this.recordingPageVisible = false;
+    this.finishRecording().catch((e: Error) => console.error('关闭调试录制失败：' + e.message));
     this.voice.pause();
     this.preview.stop();
     imu.disconnect();
@@ -224,12 +240,14 @@ struct Index {
   }
 
   onPageShow(): void {
-    this.voice.resume();
+    this.recordingPageVisible = true;
+    if (!this.recording && !this.recordingBusy) this.voice.resume();
     this.preview.start();
     this.startPolling();
   }
 
   onPageHide(): void {
+    this.recordingPageVisible = false;
     this.voice.pause();
     this.preview.stop();
     this.stopPolling();
@@ -298,6 +316,45 @@ struct Index {
     return err;
   }
 
+  private async changeRecording(enabled: boolean): Promise<void> {
+    if (this.recordingBusy) return;
+    this.recordingBusy = true;
+    this.recording = enabled;
+    if (enabled) this.voice.pause();
+    this.recordingError = '';
+    const directory = enabled ? `${this.context().filesDir}/recordings/session_${Date.now()}_${++this.recordingSequence}` : '';
+    try {
+      const pending = core.recordingTask(enabled ? 'start' : 'stop', directory, this.recordingNote);
+      this.recordingPending = pending;
+      const error = await pending;
+      if (this.recordingAlive) {
+        this.recordingError = error;
+        if (enabled && error === '') this.recordingPath = directory;
+        this.recording = (JSON.parse(core.recordingStats()) as RecordingStats).active;
+      }
+    } catch (e) {
+      if (this.recordingAlive) {
+        this.recordingError = (e as Error).message;
+        this.recording = (JSON.parse(core.recordingStats()) as RecordingStats).active;
+      }
+    } finally {
+      this.recordingPending = undefined;
+      if (this.recordingAlive) this.recordingBusy = false;
+      if (this.recordingAlive && this.recordingPageVisible && !this.recording) this.voice.resume();
+    }
+  }
+
+  private async finishRecording(): Promise<void> {
+    const pending = this.recordingPending;
+    if (pending !== undefined) {
+      try { await pending; } catch (e) { console.warn('等待录制操作：' + (e as Error).message); }
+    }
+    if ((JSON.parse(core.recordingStats()) as RecordingStats).active) {
+      const error = await core.recordingTask('stop', '', '');
+      if (error !== '') console.error('关闭调试录制失败：' + error);
+    }
+  }
+
   private refresh(): void {
     if (this.coreError === '') {
       try {
@@ -318,6 +375,12 @@ struct Index {
       return;
     }
     usb.refresh();
+    const recordingStats = JSON.parse(core.recordingStats()) as RecordingStats;
+    if (!this.recordingBusy) this.recording = recordingStats.active;
+    this.recordingText = (this.recordingBusy ? '录制操作处理中' : recordingStats.active ? '录制中，算法暂停' : '录制已停止') +
+      `\n相机 ${recordingStats.frames_written} 帧，IMU ${recordingStats.imu_notifies_written} 条，` +
+      `丢弃相机 ${recordingStats.frames_dropped} 帧 / IMU ${recordingStats.imu_notifies_dropped} 条，` +
+      `${recordingStats.bytes_written} 字节\n${this.recordingPath}` + (this.recordingError ? '\n' + this.recordingError : '');
     const mode = usb.cameraStatus();
     const requested = usb.requestedTransport() === 'fd' ? '原生 FD' : '系统 USB';
     const actual = !mode.receiving ? '等待取流' :
@@ -486,6 +549,18 @@ struct Index {
         Button('断开 IMU').onClick(() => {
           imu.disconnect();
         })
+
+        TextInput({ text: this.recordingNote, placeholder: '调试录制备注（可选）' })
+          .onChange((text: string) => { this.recordingNote = text; })
+        Row({ space: 8 }) {
+          Toggle({ type: ToggleType.Switch, isOn: this.recording })
+            .enabled(!this.recordingBusy)
+            .onChange((enabled: boolean) => {
+              if (enabled !== this.recording && !this.recordingBusy) this.changeRecording(enabled);
+            })
+          Text('调试录制相机与 IMU（录制时暂停算法）')
+        }
+        Text(this.recordingText).fontSize(13)
 
         Text('未知（状态 2）在触点上表示为：（默认平，测试时可改）').fontSize(14)
         Row({ space: 12 }) {

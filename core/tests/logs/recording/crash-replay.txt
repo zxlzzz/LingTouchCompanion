@@ -1,0 +1,30 @@
+COMMAND "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\ctest.exe" --test-dir D:\Charles\ShandongUniversity(Weihai)\Lingjing\LingTouch_Companion\tmp\recording-playback-2026-12-03\.build\recording-host -R ^recording_crash_replay$ -V
+EXIT 0
+Internal ctest changing into directory: D:/Charles/ShandongUniversity(Weihai)/Lingjing/LingTouch_Companion/tmp/recording-playback-2026-12-03/.build/recording-host
+UpdateCTestConfiguration  from :D:/Charles/ShandongUniversity(Weihai)/Lingjing/LingTouch_Companion/tmp/recording-playback-2026-12-03/.build/recording-host/DartConfiguration.tcl
+UpdateCTestConfiguration  from :D:/Charles/ShandongUniversity(Weihai)/Lingjing/LingTouch_Companion/tmp/recording-playback-2026-12-03/.build/recording-host/DartConfiguration.tcl
+Test project D:/Charles/ShandongUniversity(Weihai)/Lingjing/LingTouch_Companion/tmp/recording-playback-2026-12-03/.build/recording-host
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 13
+    Start 13: recording_crash_replay
+
+13: Test command: D:\Charles\ShandongUniversity(Weihai)\Lingjing\LingTouch_Companion\.venv-rgbd-demo\Scripts\python.exe "D:/Charles/ShandongUniversity(Weihai)/Lingjing/LingTouch_Companion/tmp/recording-playback-2026-12-03/core/tests/test_recording_cli.py" "D:/Charles/ShandongUniversity(Weihai)/Lingjing/LingTouch_Companion/tmp/recording-playback-2026-12-03/.build/recording-host/tests/recording_crash_writer.exe" "D:/Charles/ShandongUniversity(Weihai)/Lingjing/LingTouch_Companion/tmp/recording-playback-2026-12-03/.build/recording-host/perception_tests/lt_frame_tool.exe" "D:/Charles/ShandongUniversity(Weihai)/Lingjing/LingTouch_Companion/tmp/recording-playback-2026-12-03/.build/recording-host/tests/recording-crash"
+13: Working Directory: D:/Charles/ShandongUniversity(Weihai)/Lingjing/LingTouch_Companion/tmp/recording-playback-2026-12-03/.build/recording-host/tests
+13: Test timeout computed to be: 90
+13: PASS abrupt exit recovers committed frames and raw IMU; replay order is monotonic
+13: PASS incomplete last record is discarded and the earlier prefix replays
+13: PASS complete record corruption reports its byte offset and fails replay
+13: REPLAY_COMPLETE frames=4 imu_notifies=3 imu_samples=3
+1/1 Test #13: recording_crash_replay ...........   Passed    0.96 sec
+
+The following tests passed:
+	recording_crash_replay
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   1.00 sec

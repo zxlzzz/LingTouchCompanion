@@ -1,0 +1,140 @@
+{
+  "sessions": [
+    {
+      "ok": true,
+      "input_frames": 0,
+      "input_imu_notifies": 40,
+      "replayed_frames": 0,
+      "replayed_imu_notifies": 40,
+      "mismatches": 0,
+      "ordered": true,
+      "live_algorithm_frames": 0,
+      "stats": {
+        "active": false,
+        "frames_written": 0,
+        "imu_notifies_written": 40,
+        "frames_dropped": 0,
+        "imu_notifies_dropped": 0,
+        "bytes_written": 3675
+      },
+      "mode": "imu-only",
+      "directory": "D:\\Charles\\ShandongUniversity(Weihai)\\Lingjing\\LingTouch_Companion\\tmp\\recording-playback-2026-12-03\\.build\\recording-hardware\\imu-only-1796268663049930600",
+      "imu_serial_port": "COM8",
+      "first_imu_chunks_hex": [
+        "5561ec0122061405000000000000ca235cf6f675",
+        "5561ec0121061505000000000000ca235cf6f675"
+      ],
+      "camera_adapter": null,
+      "errors": [],
+      "cli_summary": "REPLAY_COMPLETE frames=0 imu_notifies=40 imu_samples=40 frame_errors=0",
+      "final_cli_replay_ok": true
+    },
+    {
+      "ok": true,
+      "input_frames": 33,
+      "input_imu_notifies": 0,
+      "replayed_frames": 33,
+      "replayed_imu_notifies": 0,
+      "mismatches": 0,
+      "ordered": true,
+      "live_algorithm_frames": 0,
+      "stats": {
+        "active": false,
+        "frames_written": 33,
+        "imu_notifies_written": 0,
+        "frames_dropped": 0,
+        "imu_notifies_dropped": 0,
+        "bytes_written": 21910374
+      },
+      "mode": "camera-only",
+      "directory": "D:\\Charles\\ShandongUniversity(Weihai)\\Lingjing\\LingTouch_Companion\\tmp\\recording-playback-2026-12-03\\.build\\recording-hardware\\camera-only-1796268674371984700",
+      "imu_serial_port": null,
+      "first_imu_chunks_hex": [],
+      "camera_adapter": {
+        "sdk_reported_depth_calibration_size": [
+          640,
+          640
+        ],
+        "sdk_reported_rgb_calibration_size": [
+          960,
+          540
+        ],
+        "calibration_dimension_policy": "FrameBundle uses actual FrameInfo dimensions; numeric intrinsics retained from SDK",
+        "color_adapter": "SDK YUYV decoded and JPEG encoded once before FrameBundle; recording preserves those JPEG bytes",
+        "vision_calls_during_capture": false,
+        "registration_GetRGBD_called": false,
+        "frontend_frame_identity": "SDK payload changes; identical repeated buffers deduplicated; hardware frame counter unavailable",
+        "actual_depth_size": [
+          640,
+          480
+        ],
+        "actual_rgb_size": [
+          960,
+          540
+        ]
+      },
+      "errors": [],
+      "cli_summary": "REPLAY_COMPLETE frames=33 imu_notifies=0 imu_samples=0 frame_errors=0",
+      "final_cli_replay_ok": true
+    },
+    {
+      "ok": true,
+      "input_frames": 78,
+      "input_imu_notifies": 80,
+      "replayed_frames": 78,
+      "replayed_imu_notifies": 80,
+      "mismatches": 0,
+      "ordered": true,
+      "live_algorithm_frames": 0,
+      "stats": {
+        "active": false,
+        "frames_written": 78,
+        "imu_notifies_written": 80,
+        "frames_dropped": 0,
+        "imu_notifies_dropped": 0,
+        "bytes_written": 51797718
+      },
+      "mode": "camera-and-imu",
+      "directory": "D:\\Charles\\ShandongUniversity(Weihai)\\Lingjing\\LingTouch_Companion\\tmp\\recording-playback-2026-12-03\\.build\\recording-hardware\\camera-and-imu-1796268679711276000",
+      "imu_serial_port": "COM8",
+      "first_imu_chunks_hex": [
+        "5561ea0120061605000000000000c0235df6f675",
+        "5561eb0121061705000000000000c0235df6f675"
+      ],
+      "camera_adapter": {
+        "sdk_reported_depth_calibration_size": [
+          640,
+          640
+        ],
+        "sdk_reported_rgb_calibration_size": [
+          960,
+          540
+        ],
+        "calibration_dimension_policy": "FrameBundle uses actual FrameInfo dimensions; numeric intrinsics retained from SDK",
+        "color_adapter": "SDK YUYV decoded and JPEG encoded once before FrameBundle; recording preserves those JPEG bytes",
+        "vision_calls_during_capture": false,
+        "registration_GetRGBD_called": false,
+        "frontend_frame_identity": "SDK payload changes; identical repeated buffers deduplicated; hardware frame counter unavailable",
+        "actual_depth_size": [
+          640,
+          480
+        ],
+        "actual_rgb_size": [
+          960,
+          540
+        ]
+      },
+      "errors": [],
+      "cli_summary": "REPLAY_COMPLETE frames=78 imu_notifies=80 imu_samples=80 frame_errors=0",
+      "final_cli_replay_ok": true
+    }
+  ],
+  "validation_scope": {
+    "capture": "Windows CS30 vendor SDK and BWT901BLECL5.0 via CH340 COM8 at 115200 baud",
+    "imu_boundary": "PC serial read chunks are passed unchanged into write_imu_notify; mobile GATT boundaries require device acceptance",
+    "camera_boundary": "SDK YUYV is encoded as JPEG before FrameBundle; recorder preserves supplied depth, JPEG and calibration exactly",
+    "hardware_capture_libraries": "Before the final idle-writer stop/wakeup fix; final binaries re-read all three recordings successfully",
+    "mobile": "Android Kotlin/JNI and Harmony ArkTS/native compile; no mobile physical UI or BLE acceptance performed",
+    "crash_test": "Process _Exit and truncated-record recovery; physical power-loss not tested"
+  }
+}

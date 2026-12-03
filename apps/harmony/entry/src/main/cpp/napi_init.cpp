@@ -5,6 +5,7 @@
 #include "camera_napi.h"
 #include "napi_bytes.h"
 #include "interaction_napi.h"
+#include "recording_napi.h"
 
 #include <cstdint>
 #include <cmath>
@@ -15,6 +16,7 @@
 #include <vector>
 
 #include "../../../../../common/imu_input.h"
+#include "../../../../../common/debug_recording.h"
 #include "lingtouch/config.h"
 #include "lingtouch/engine.h"
 #include "lingtouch/perception/cs30_protocol.h"
@@ -32,6 +34,7 @@ std::mutex g_mutex;
 std::shared_ptr<Engine> g_engine;
 std::shared_ptr<Interaction> g_interaction;
 ImuInput g_imu;
+std::shared_ptr<DebugRecording> g_recording=std::make_shared<DebugRecording>();
 std::string g_last_error;
 #ifdef LINGTOUCH_HARMONY_LIBUSB
 std::unique_ptr<Cs30LibusbSource> g_libusb;
@@ -99,12 +102,12 @@ napi_value Init(napi_env env, napi_callback_info) {
 }
 
 napi_value StartImu(napi_env env, napi_callback_info) {
-  const Status started = g_imu.start();
+  const Status started = g_recording->start_imu(g_imu);
   return str(env, started.message);
 }
 
 napi_value StopImu(napi_env env, napi_callback_info) {
-  g_imu.stop();
+  g_recording->stop_imu(g_imu);
   return undefined(env);
 }
 
@@ -118,12 +121,12 @@ napi_value PushImuNotify(napi_env env, napi_callback_info info) {
     napi_throw_type_error(env, nullptr, "需要 IMU 通知原始字节");
     return nullptr;
   }
-  g_imu.push(data, size, received_ns);
+  g_recording->imu_notify(g_imu, data, size, received_ns);
   return undefined(env);
 }
 
 napi_value LatestImu(napi_env env, napi_callback_info) {
-  return str(env, g_imu.latest_text());
+  return str(env, g_recording->latest_imu(g_imu));
 }
 
 // protocolInfo(): { vendorId, productId, isoEndpoint, controlTimeoutMs, libusbAvailable }
@@ -318,6 +321,7 @@ napi_value LastError(napi_env env, napi_callback_info) {
 }
 
 napi_value PlaneCheck(napi_env env, napi_callback_info) {
+  if (g_recording->active()) return str(env, "录制中，算法暂停");
   Engine* e = engine(env);
   if (!e) return nullptr;
   DepthFrame frame;
@@ -351,6 +355,7 @@ napi_value SaveLatestFrame(napi_env env, napi_callback_info info) {
 
 // processFrameFile(path): string —— 栅格 JSON（含 digest）；失败时 {"error": …}。真机验收第 3 条
 napi_value ProcessFrameFile(napi_env env, napi_callback_info info) {
+  if (g_recording->active()) return str(env, "{\"error\":\"录制中，算法暂停\"}");
   napi_value argv[1];
   if (!get_args(env, info, 1, argv)) return nullptr;
   Engine* e = engine(env);
@@ -439,6 +444,12 @@ static napi_value RegisterExports(napi_env env, napi_value exports) {
   };
   napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc);
   register_camera_api(env,exports,[]{std::lock_guard<std::mutex> lock(g_mutex);return g_engine;},
+    []{std::shared_ptr<Interaction> interaction;
+      {std::lock_guard<std::mutex> lock(g_mutex);interaction=g_interaction;}
+      if(interaction)interaction->invalidate();},
+    [](Engine& engine,const FrameBundle& frame){return g_recording->frame(engine,frame);});
+  register_recording_api(env,exports,
+    []{std::lock_guard<std::mutex> lock(g_mutex);return g_engine;},g_recording,&g_imu,
     []{std::shared_ptr<Interaction> interaction;
       {std::lock_guard<std::mutex> lock(g_mutex);interaction=g_interaction;}
       if(interaction)interaction->invalidate();});

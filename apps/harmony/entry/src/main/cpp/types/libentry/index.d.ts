@@ -54,6 +54,16 @@ export const startImu: () => string;
 export const stopImu: () => void;
 export const pushImuNotify: (data: ArrayBuffer) => void;
 export const latestImu: () => string;
+export interface RecordingStats {
+  active: boolean;
+  frames_written: number;
+  imu_notifies_written: number;
+  frames_dropped: number;
+  imu_notifies_dropped: number;
+  bytes_written: number;
+}
+export const recordingTask: (operation: string, directory: string, note: string) => Promise<string>;
+export const recordingStats: () => string;
 export interface InteractionState {
   mode: number;
   revision: number;

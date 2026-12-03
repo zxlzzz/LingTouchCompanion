@@ -14,6 +14,7 @@
 #endif
 
 #include "../../../../../common/imu_input.h"
+#include "../../../../../common/debug_recording.h"
 #include "lingtouch/config.h"
 #include "lingtouch/engine.h"
 #include "android_usb_transport.h"
@@ -47,6 +48,7 @@ struct NativeState {
   std::unique_ptr<Engine> engine;
   std::unique_ptr<Interaction> interaction;
   ImuInput imu;
+  DebugRecording recording;
   std::mutex camera_mutex;
   std::unique_ptr<AndroidCs30SensorAdapter> camera;
   AndroidUsbTransport* transport=nullptr; // Valid only while camera_mutex owns camera.
@@ -179,6 +181,8 @@ JNIEXPORT void JNICALL Java_com_lingtouch_companion_NativeCore_nativeDestroy(JNI
     std::lock_guard<std::mutex> lock(s->camera_mutex);
     s->transport=nullptr;s->camera.reset();
   }
+  const auto recording_stop = s->recording.stop(s->imu);
+  if (!recording_stop) log_line(recording_stop.message);
   delete s;
 }
 
@@ -187,26 +191,54 @@ JNIEXPORT jlong JNICALL Java_com_lingtouch_companion_NativeCore_nativeImuTimeNs(
 }
 
 JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeStartImu(JNIEnv* env, jclass, jlong handle) {
-  const Status started = state(handle)->imu.start();
+  auto* s = state(handle);
+  const Status started = s->recording.start_imu(s->imu);
   return started ? nullptr : to_jstring(env, started.message);
 }
 
 JNIEXPORT void JNICALL Java_com_lingtouch_companion_NativeCore_nativeStopImu(JNIEnv*, jclass, jlong handle) {
-  state(handle)->imu.stop();
+  auto* s = state(handle); s->recording.stop_imu(s->imu);
 }
 
 JNIEXPORT void JNICALL Java_com_lingtouch_companion_NativeCore_nativePushImuNotify(
     JNIEnv* env, jclass, jlong handle, jbyteArray bytes, jlong received_ns) {
   const jsize size = env->GetArrayLength(bytes);
-  if (size == 0) return;
+  if (size == 0) {
+    auto* s = state(handle); s->recording.imu_notify(s->imu,nullptr,0,received_ns); return;
+  }
   jbyte* data = env->GetByteArrayElements(bytes, nullptr);
   if (data == nullptr) return;
-  state(handle)->imu.push(reinterpret_cast<const uint8_t*>(data), static_cast<size_t>(size), received_ns);
+  auto* s = state(handle);
+  s->recording.imu_notify(s->imu, reinterpret_cast<const uint8_t*>(data), static_cast<size_t>(size), received_ns);
   env->ReleaseByteArrayElements(bytes, data, JNI_ABORT);
 }
 
 JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeLatestImu(JNIEnv* env, jclass, jlong handle) {
-  return to_jstring(env, state(handle)->imu.latest_text());
+  auto* s = state(handle); return to_jstring(env, s->recording.latest_imu(s->imu));
+}
+
+JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeStartRecording(
+    JNIEnv* env, jclass, jlong handle, jstring directory, jstring note) {
+  const char* path = env->GetStringUTFChars(directory, nullptr);
+  if (!path) return nullptr;
+  const std::string saved_path(path); env->ReleaseStringUTFChars(directory, path);
+  const char* comment = env->GetStringUTFChars(note, nullptr);
+  if (!comment) return nullptr;
+  const std::string saved_note(comment); env->ReleaseStringUTFChars(note, comment);
+  auto* s = state(handle);
+  const auto result = s->recording.start(*s->engine, saved_path, saved_note);
+  if (result) s->interaction->invalidate();
+  return result ? nullptr : to_jstring(env, result.message);
+}
+
+JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeStopRecording(JNIEnv* env, jclass, jlong handle) {
+  auto* s = state(handle);
+  const auto result = s->recording.stop(s->imu);
+  return result ? nullptr : to_jstring(env, result.message);
+}
+
+JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeRecordingStats(JNIEnv* env, jclass, jlong handle) {
+  return to_jstring(env, state(handle)->recording.stats_json());
 }
 
 // 返回 null 表示成功，否则是错误说明。fd 来自 UsbDeviceConnection.getFileDescriptor()，由 Kotlin 侧关闭。
@@ -228,7 +260,7 @@ JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeOpenCame
   auto transport=std::make_unique<AndroidUsbTransport>(std::move(callbacks));s->transport=transport.get();
   s->camera=std::make_unique<AndroidCs30SensorAdapter>(std::move(transport),
       [s](const FrameBundle& frame){
-        const auto result=s->engine->submit_frame(frame);
+        const auto result=s->recording.frame(*s->engine, frame);
         if(result) {
           std::lock_guard<std::mutex> lock(s->error_mutex);
           s->camera_status={CameraCode::kOk,frame.color?"正在接收深度和彩色":"正在接收深度"};
@@ -443,6 +475,7 @@ JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeLastErro
 
 // 对最近一帧做平面检查（对着平整的墙或斜看地面时用）
 JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativePlaneCheck(JNIEnv* env, jclass, jlong handle) {
+  if (state(handle)->recording.active()) return to_jstring(env,"录制中，算法暂停");
   Engine& e = *state(handle)->engine;
   DepthFrame frame;
   if (!e.latest_frame(&frame)) return to_jstring(env, "还没有收到帧");
@@ -464,6 +497,7 @@ JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeSaveLate
 // 对帧文件算栅格（真机验收第 3 条：两个平台、电脑比对摘要）。返回栅格 JSON，失败时返回 {"error": …}
 JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeProcessFrameFile(JNIEnv* env, jclass,
                                                                                          jlong handle, jstring path) {
+  if (state(handle)->recording.active()) return to_jstring(env,"{\"error\":\"录制中，算法暂停\"}");
   const char* p = env->GetStringUTFChars(path, nullptr);
   const std::string file(p);
   env->ReleaseStringUTFChars(path, p);

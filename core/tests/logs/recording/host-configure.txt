@@ -1,0 +1,5 @@
+COMMAND "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" -S D:\Charles\ShandongUniversity(Weihai)\Lingjing\LingTouch_Companion\tmp\recording-playback-2026-12-03\core -B D:\Charles\ShandongUniversity(Weihai)\Lingjing\LingTouch_Companion\tmp\recording-playback-2026-12-03\.build\recording-host -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TRY_COMPILE_CONFIGURATION=Release "-DCMAKE_CXX_FLAGS=/DNOMINMAX /EHsc" "-DCMAKE_MAKE_PROGRAM=C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/Common7/IDE/CommonExtensions/Microsoft/CMake/Ninja/ninja.exe" -DPython3_EXECUTABLE=D:\Charles\ShandongUniversity(Weihai)\Lingjing\LingTouch_Companion\.venv-rgbd-demo\Scripts\python.exe
+EXIT 0
+-- Configuring done (1.4s)
+-- Generating done (0.2s)
+-- Build files have been written to: D:/Charles/ShandongUniversity(Weihai)/Lingjing/LingTouch_Companion/tmp/recording-playback-2026-12-03/.build/recording-host

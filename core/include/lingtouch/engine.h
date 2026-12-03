@@ -79,7 +79,7 @@ class Engine {
   Status save_latest_frame(const std::string& path) const;
   Result<OccupancyGrid> process_frame_file(const std::string& path);
   // ---- 回放录像用（recording.h）：同步算这一帧，不经后台线程、不丢帧、不影响 latest_grid。
-  //      标定取 frame.calibration。按录像顺序逐帧调用时，跨帧的状态和在线时一样延续。尚未实现。
+  //      标定取 frame.calibration。按录像顺序逐帧调用时，跨帧的状态和在线时一样延续。
   Result<OccupancyGrid> process_frame(const FrameBundle& frame);
 
   // ---- 触觉：状态 2 的表示方式必须显式传入
@@ -102,6 +102,10 @@ class Engine {
   mutable std::mutex pipeline_mutex_;
   std::unique_ptr<DepthPipeline> pipeline_;
   std::optional<CameraIntrinsics> intrinsics_;
+
+  std::mutex replay_mutex_;
+  std::unique_ptr<DepthPipeline> replay_pipeline_;
+  std::optional<CameraIntrinsics> replay_intrinsics_;
 
   std::mutex assembler_mutex_;
   UvcFrameAssembler assembler_;

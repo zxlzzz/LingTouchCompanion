@@ -23,6 +23,12 @@ target_link_libraries(speech_roundtrip PRIVATE lingtouch_engine)
 lingtouch_target_defaults(speech_roundtrip)
 lingtouch_add_test(test_config test_config.cpp)
 lingtouch_add_test(test_wit_ble_imu test_wit_ble_imu.cpp)
+lingtouch_add_test(test_recording test_recording.cpp)
+target_compile_definitions(test_recording PRIVATE LINGTOUCH_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/recording")
+set_tests_properties(test_recording PROPERTIES TIMEOUT 60)
+add_executable(recording_crash_writer recording_crash_writer.cpp)
+target_link_libraries(recording_crash_writer PRIVATE lingtouch_engine)
+lingtouch_target_defaults(recording_crash_writer)
 # 相机驱动的平台部分（apps/ 下的适配器与 USB 传输）在主机上用模拟 USB 测
 lingtouch_add_test(test_cs30_sensor_adapter test_cs30_sensor_adapter.cpp
   "${LINGTOUCH_ROOT}/apps/android/app/src/main/cpp/cs30_sensor_adapter.cpp"
@@ -41,6 +47,10 @@ target_include_directories(test_harmony_fd_usb_transport PRIVATE
 # 已提交的测试向量必须仍与 frame_converter.py 一致（需要 Python 和 numpy；缺 numpy 时跳过）
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
+  add_test(NAME recording_crash_replay
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/test_recording_cli.py"
+      $<TARGET_FILE:recording_crash_writer> $<TARGET_FILE:lt_frame_tool> "${CMAKE_CURRENT_BINARY_DIR}/recording-crash")
+  set_tests_properties(recording_crash_replay PROPERTIES TIMEOUT 90)
   add_test(NAME legacy_vectors_up_to_date
            COMMAND ${Python3_EXECUTABLE} "${LINGTOUCH_ROOT}/core/tools/gen_legacy_vectors.py" --check)
   set_tests_properties(legacy_vectors_up_to_date PROPERTIES SKIP_RETURN_CODE 77)
