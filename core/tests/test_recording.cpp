@@ -308,7 +308,11 @@ LT_TEST(debug_routes_record_raw_data_without_running_live_algorithms_then_resume
   Folder folder;
   Engine engine(default_config().value());
   ImuInput imu; DebugRecording debug;
-  LT_CHECK(debug.start_imu(imu));
+  int samples = 0;
+  LT_CHECK(debug.start_imu(imu, [&](const ImuSample&) { ++samples; }));
+  const uint8_t packet[20] = {0x55, 0x61};
+  debug.imu_notify(imu, packet, sizeof(packet), 100);
+  LT_CHECK(samples == 1);
   LT_CHECK(engine.submit_frame(frame()));
   for(int i=0;i<300 && engine.stats().frames_processed==0;++i)
     std::this_thread::sleep_for(std::chrono::milliseconds(2));
@@ -325,6 +329,9 @@ LT_TEST(debug_routes_record_raw_data_without_running_live_algorithms_then_resume
   LT_CHECK(debug.stop(imu));
   auto items = read_all(folder.path);
   LT_CHECK(items.size() == 2);
+  LT_CHECK(samples == 1);
+  debug.imu_notify(imu, packet, sizeof(packet), 200);
+  LT_CHECK(samples == 2); // The task-two callback survives raw recording stop.
   LT_CHECK(!debug.active() && debug.frame(engine,value));
   for (int i = 0; i < 300 && engine.stats().frames_processed == 1; ++i)
     std::this_thread::sleep_for(std::chrono::milliseconds(2));
