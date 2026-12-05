@@ -1,0 +1,26 @@
+{
+  "actual_depth_size": [
+    640,
+    480
+  ],
+  "sdk_calibration_size": [
+    640,
+    640
+  ],
+  "fx": 364.8752746582031,
+  "fy": 364.7783203125,
+  "cx": 324.41571044921875,
+  "cy": 231.05052185058594,
+  "distortion_k1_k2_p1_p2_k3": [
+    -0.3164460062980652,
+    0.14035899937152863,
+    -0.0003020000003743917,
+    -0.0004820000031031668,
+    -0.03490100055932999
+  ],
+  "dimension_inferred": true,
+  "depth_unit": "millimeter",
+  "depth_meaning": "optical_z_assumed",
+  "freshness": "changed native depth payload; SDK hardware frame counter unverified",
+  "time_source": "host_monotonic_receipt"
+}

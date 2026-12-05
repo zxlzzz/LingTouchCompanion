@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "dataset": "2026-12-05-pc-rig",
+  "date_local": "2026-12-05",
+  "timezone": "Asia/Shanghai",
+  "hardware": {
+    "camera": "Synexens CS30",
+    "imu": "WitMotion BWT901BLECL5.0",
+    "imu_transport": "USB CH340 serial, 115200 baud",
+    "runtime": "Windows CPU"
+  },
+  "files": {
+    "acquisition.json": "0f4e1554034a34461e579478284e7f9b4d70227888d210550fbe27c1abf6d716",
+    "calibration/down.jsonl": "1a063ebd2e40800cd80af2f456585f227785845058a8ba70cf9005eb9a6ac8c9",
+    "calibration/horizontal.jsonl": "c8a13208f079a7fc94b1a0530a9fdb1eb83bdfbfc84ab8ea4b7078adaae4f398",
+    "calibration/reference.json": "8aa8c799be4931c8778e9171bfd550b92a021ed7738e18221dbe0b43ca2c3ad5",
+    "calibration/stability.json": "eb63ee772c143c441c5c73ec654851a3b6348cf730ef3b1f095afd0f56060df7",
+    "compatibility.json": "15c64b186d4dd396e2b98ff600716df1b453cba7074267d72c8ca5bba8e7598f",
+    "scene/camera.json": "44b1e5b55728188a3ed641de39c7bd146d4f42596e54998f6e0b31c03f9e4b47",
+    "scene/comparison.png": "7342ff5296ab01362cfecdd6c46ef55de6507388728dfe7ceef9f756b6996c78",
+    "scene/depth.raw": "8d60540175c5abd0620a0d6a08540739a543d2949b7a247b8d3c673633e702fd",
+    "scene/frame.json": "20a8370e9324cb34796c1d4a3c11b325efac82adede9dafe3f39fa028dab51eb",
+    "scene/matrix.json": "29a07489bf3ff26bdf58dc6fa1f858b835ed61543d08cfb170270050bcc65cd7",
+    "scene/rgb.jpg": "90746484f01f65d39464e7c661f029180a9236b83f130c090d36e84256513ace",
+    "scene/sequence.jsonl": "7ec7daf6defbb0bb2d7f71914fb52ff3c61dacf9350fed78f1fca41b714dc70b"
+  },
+  "revisions": {
+    "upstream_base": "60399b2014a0b4e7e45c4b39ffa584cc2337f329",
+    "reviewed_pr12": "c7da86447f371028f2ca2d18e2b849dd6e9f9a8c",
+    "reviewed_pr15": "a5d3d795496669ff127f5e2685ef16078362c7b6",
+    "prototype_shared_core_base": "f62ceeeebca4baf1b1df656ae1dd3b458d71e9b0"
+  },
+  "calibration": {
+    "horizontal_samples": 29,
+    "down_samples": 30,
+    "quaternion_storage": "xyzw",
+    "pr15_quaternion_api": "wxyz",
+    "imu_euler_convention": "Rz(yaw) Ry(pitch) Rx(roll)",
+    "matrix_convention": "p_reference_camera = R * p_current_camera",
+    "heading_policy": "Remove current horizontal heading before spatial projection; preserve pitch and roll."
+  },
+  "scene": {
+    "depth_file": "scene/depth.raw",
+    "depth_width": 640,
+    "depth_height": 480,
+    "depth_encoding": "little-endian uint16 millimeters",
+    "depth_meaning": "optical_z assumed, not independently verified",
+    "validity_counters": "Display fraction uses raw [100,6000] mm; native valid_pixels uses [100,5000] mm and an invertible undistortion ray, before neighborhood/reflection filtering.",
+    "sdk_intrinsics_size": [
+      640,
+      640
+    ],
+    "actual_depth_size": [
+      640,
+      480
+    ],
+    "intrinsics_policy": "Numeric SDK intrinsics retained with actual frame size; marked inferred.",
+    "rgb_role": "Scene reference only, SDK YUYV encoded as JPEG; RGB is not registered to depth or used for obstacle inference.",
+    "frame_time": "Host receipt monotonic clock shared with the IMU samples; not hardware exposure synchronization.",
+    "camera_height_m": 0.5,
+    "manual_ground_truth_available": false
+  },
+  "prototype": {
+    "name": "local no-YOLO IMU-depth prototype",
+    "implementation_in_this_pr": false,
+    "ground_plane_fit": false,
+    "yolo": false,
+    "camera_height_m": 0.5,
+    "min_height_m": 0.15,
+    "max_height_m": 2.4,
+    "min_voxel_points": 4,
+    "max_imu_skew_ms": 100,
+    "default_k": 3,
+    "coarse_shape": [
+      6,
+      9
+    ],
+    "fine_shape": [
+      24,
+      36
+    ],
+    "x_bounds_m": [
+      -1.8,
+      1.8
+    ],
+    "forward_bounds_m": [
+      1.0,
+      3.4
+    ],
+    "fine_cell_m": 0.1,
+    "coarse_cell_m": 0.4,
+    "depth_parameters": {
+      "depth.meaning": "optical_z",
+      "depth.undistort": "true",
+      "depth.image_mirrored": "false",
+      "depth.min_valid_mm": "100",
+      "depth.max_valid_mm": "5000",
+      "depth.reject_value_one": "true",
+      "depth.wrap_window_radius_px": "3",
+      "depth.wrap_invalid_fraction": "0.7",
+      "depth.wrap_max_depth_mm": "1500",
+      "depth.flying_min_consistent_neighbors": "1",
+      "depth.flying_abs_tolerance_mm": "50",
+      "depth.flying_rel_tolerance": "0.05"
+    },
+    "local_source_sha256": {
+      "imu_depth.cpp": "6849bcc88cd235107fd719f08742545e983775843b2e685daa17f44df1fb53ab",
+      "imu_depth.h": "f2214709aff093c48ccab55f1d6b1ddc7533b42a786376882697a50016a59ddc",
+      "native_bridge.cpp": "bde28d7b88d3281ff645c700c260ef8d849d62d3adf118fea56d1bf8a3d5cb0b",
+      "level_calibration.py": "5a9b10c9b79bd9a5be0399b47e4bf3b3da46447545cef46f203ab48991932d38"
+    }
+  },
+  "output_semantics": {
+    "one": "At least K occupied 10 cm subcells in the 40 cm cell.",
+    "zero": "Not enough occupied subcells; may be unobserved, not a traversability guarantee.",
+    "row_order": "far_to_near",
+    "column_order": "left_to_right"
+  },
+  "validated": [
+    "Same-reference/mount matrix agreement with PR15 core",
+    "This rig reverses pitch sign if another rig's default mounting is reused",
+    "Depth input presence, fine-to-coarse aggregation and K-dependent JSON output"
+  ],
+  "not_measured": [
+    "Absolute angular accuracy",
+    "Obstacle precision/recall",
+    "Mobile runtime acceptance",
+    "Long-term zero stability",
+    "Guaranteed fixed 2 Hz throughput"
+  ],
+  "reproduce": {
+    "offline": "python perception/tests/imu_depth/verify.py",
+    "native_optional": "Build perception/tests/imu_depth/probe against a PR15 checkout; run verify.py --pr15-probe <executable>."
+  }
+}
