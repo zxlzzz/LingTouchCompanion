@@ -1,0 +1,51 @@
+{
+  "reference_world_from_imu_xyzw": [
+    0.022056571820065263,
+    0.16724444824651483,
+    0.9822016088011841,
+    0.08260025326008902
+  ],
+  "camera_from_imu": [
+    [
+      0.9998660564186784,
+      -0.009579972716873164,
+      -0.013270016748448698
+    ],
+    [
+      -0.015699133089601976,
+      -0.33217928909836,
+      -0.9430856043405302
+    ],
+    [
+      0.004626709629435102,
+      0.9431676118362272,
+      -0.3322851930814142
+    ]
+  ],
+  "reference_euler_deg": [
+    19.40359003319219,
+    -0.899531020781615,
+    170.23201900144957
+  ],
+  "samples": 29,
+  "max_angular_spread_deg": 1.1185910403468697,
+  "max_tilt_spread_deg": 0.3807155015752673,
+  "yaw_policy": "remove current horizontal heading before depth projection",
+  "camera_axes": "x right, y down, z forward",
+  "reference_samples": "horizontal.jsonl",
+  "down_samples": "down.jsonl",
+  "down_sample_count": 30,
+  "computed_down_pitch_deg": 42.44994151261895,
+  "mean_down_euler_deg": [
+    -23.04785125149645,
+    -0.4978786671733408,
+    170.73596100027777
+  ],
+  "computed_down_roll_deg": -0.017738870875875286,
+  "input_sample_kind": "Decoded 55 61 values and host receipt times; original serial/BLE notification bytes were not saved.",
+  "camera_height_m": 0.5,
+  "camera_height_source": "User estimate, camera supported on a table.",
+  "reference_action": "User held lens level and still; no independent level or angular gauge measurement.",
+  "down_action": "User performed a downward nod to identify mounting axis; computed angle is not an angle-gauge ground truth.",
+  "mounting_scope": "This fixed rig only; do not apply to a different installation."
+}

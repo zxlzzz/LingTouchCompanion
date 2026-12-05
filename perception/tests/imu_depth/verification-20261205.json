@@ -1,0 +1,84 @@
+{
+  "fixture": "2026-12-05-pc-rig",
+  "fixture_files_checked": 13,
+  "horizontal_samples": 29,
+  "down_samples": 30,
+  "same_zero_and_mount_pitch_deg": 42.44994151261887,
+  "same_pose_other_rig_mount_pitch_deg": -42.441285183214504,
+  "saved_frame_lit_cells": 17,
+  "sequence_states": 12,
+  "raw_range_100_5000_pixels": 138841,
+  "recorded_native_valid_pixels": 133725,
+  "polled_processing_ms_median": 188.00000000010186,
+  "native_probe_run": true,
+  "scope": "Data integrity and numerical compatibility; no annotated obstacle accuracy or absolute angle ground truth.",
+  "native_probe_revision": "a5d3d795496669ff127f5e2685ef16078362c7b6",
+  "native_real_pose_matrix_max_difference": 4.3209880118411093e-13,
+  "native_composite_pose_cases": 24,
+  "native_composite_max_matrix_difference": 4.973244038808389e-13,
+  "session_replay_time_model": "Downward mean is explicitly retimed to horizontal_end + 100 ms; calibration arithmetic only, not hardware synchronization.",
+  "session_calibration_arithmetic_replay": [
+    {
+      "configuration": "actual_measured_mount",
+      "reference_ok": true,
+      "estimate": {
+        "status": "ok",
+        "frame_id": 1,
+        "capture_time_ns": 17372412000000,
+        "reference_time_ns": 17372312000000,
+        "imu_before_ns": 17372412000000,
+        "imu_after_ns": 17372412000000,
+        "nearest_delta_ns": 0,
+        "interpolated": false,
+        "euler_valid": true,
+        "rotation": [
+          0.999851906225,
+          -0.0120616364089,
+          0.0122752819151,
+          0.000548848147655,
+          0.735272977874,
+          0.677770865982,
+          -0.0172007088419,
+          -0.67766375507,
+          0.735170708529
+        ],
+        "angles": {
+          "yaw_right_deg": 0.956589384927,
+          "pitch_down_deg": 42.6696952709,
+          "roll_clockwise_deg": 0.0427687097988
+        }
+      }
+    },
+    {
+      "configuration": "pr15_global_default_mount",
+      "reference_ok": true,
+      "estimate": {
+        "status": "ok",
+        "frame_id": 1,
+        "capture_time_ns": 17372412000000,
+        "reference_time_ns": 17372312000000,
+        "imu_before_ns": 17372412000000,
+        "imu_after_ns": 17372412000000,
+        "nearest_delta_ns": 0,
+        "interpolated": false,
+        "euler_valid": true,
+        "rotation": [
+          0.999824693764,
+          0.0150820685161,
+          0.0110956274923,
+          -0.00356987204649,
+          0.735272977874,
+          -0.677761686747,
+          -0.0183803632647,
+          0.677603260926,
+          0.73519792099
+        ],
+        "angles": {
+          "yaw_right_deg": 0.86464385713,
+          "pitch_down_deg": -42.6689799879,
+          "roll_clockwise_deg": -0.278178310195
+        }
+      }
+    }
+  ]
+}

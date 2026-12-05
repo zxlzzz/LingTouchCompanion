@@ -1,0 +1,109 @@
+{
+  "sampled_states": 12,
+  "completed_frame_span": 11,
+  "ready_states": 12,
+  "valid_depth_fraction_range": [
+    0.3976236979166667,
+    0.48425130208333333
+  ],
+  "lit_dots_range": [
+    4,
+    18
+  ],
+  "processing_ms_median": 188.00000000010186,
+  "pitch_down_deg_last": 7.23971643826487,
+  "roll_right_down_deg_last": 2.875915953653562,
+  "raw_depth_min_max": [
+    0,
+    6906
+  ],
+  "raw_depth_nonzero_fraction": 0.645849609375,
+  "raw_depth_top_values": [
+    {
+      "value": 0,
+      "count": 108795
+    },
+    {
+      "value": 1,
+      "count": 13703
+    },
+    {
+      "value": 21,
+      "count": 919
+    },
+    {
+      "value": 22,
+      "count": 883
+    },
+    {
+      "value": 23,
+      "count": 795
+    },
+    {
+      "value": 24,
+      "count": 753
+    },
+    {
+      "value": 20,
+      "count": 738
+    },
+    {
+      "value": 26,
+      "count": 707
+    },
+    {
+      "value": 30,
+      "count": 670
+    },
+    {
+      "value": 25,
+      "count": 667
+    },
+    {
+      "value": 33,
+      "count": 661
+    },
+    {
+      "value": 32,
+      "count": 656
+    }
+  ],
+  "raw_depth_nonzero_percentiles": [
+    1.0,
+    22.0,
+    464.0,
+    4013.0,
+    6906.0
+  ],
+  "byteswapped_valid_fraction_100_6000": 0.109306640625,
+  "k_export_checks": [
+    {
+      "k": 1,
+      "lit": 23
+    },
+    {
+      "k": 3,
+      "lit": 17
+    },
+    {
+      "k": 16,
+      "lit": 0
+    }
+  ],
+  "sequence_file": "scene/sequence.jsonl",
+  "performance_scope": "12 real-time polls, not a fixed-scene benchmark; scene and pose were allowed to change.",
+  "later_runtime_window": {
+    "completed_frames_at_check": 831,
+    "recent_window_frames": 120,
+    "recent_processing_ms_p50_p95_max": [
+      350.99999999874854,
+      829.7500000013315,
+      1000.0
+    ],
+    "recent_frame_interval_s_p50_p95": [
+      0.515,
+      0.8304999999999999
+    ]
+  },
+  "later_runtime_scope": "Aggregated process telemetry only; the full 120-frame input/output sequence is not included."
+}
