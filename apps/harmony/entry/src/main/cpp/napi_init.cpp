@@ -3,6 +3,7 @@
 // 主应用使用 camera_napi 的异步 SensorAdapter 接口。以下旧协议接口保留供离线工具验证。
 #include "napi/native_api.h"
 #include "camera_napi.h"
+#include "harmony_rotation.h"
 #include "napi_bytes.h"
 #include "interaction_napi.h"
 #include "recording_napi.h"
@@ -102,12 +103,14 @@ napi_value Init(napi_env env, napi_callback_info) {
 }
 
 napi_value StartImu(napi_env env, napi_callback_info) {
-  const Status started = g_recording->start_imu(g_imu);
+  harmony_rotation().reset("imu_start");
+  const Status started = g_recording->start_imu(g_imu, [](const ImuSample& sample) { harmony_rotation().push(sample); });
   return str(env, started.message);
 }
 
 napi_value StopImu(napi_env env, napi_callback_info) {
   g_recording->stop_imu(g_imu);
+  harmony_rotation().reset("imu_stop");
   return undefined(env);
 }
 
@@ -341,6 +344,27 @@ bool get_string(napi_env env, napi_value v, std::string* out) {
   return true;
 }
 
+napi_value ConfigureRotation(napi_env env, napi_callback_info info) {
+  napi_value args[1];
+  if (!get_args(env, info, 1, args)) return nullptr;
+  std::string config;
+  if (!get_string(env, args[0], &config)) return str(env, "无效配置文本");
+  return str(env, harmony_rotation().configure_text(config).message);
+}
+napi_value ReferenceRotation(napi_env env, napi_callback_info) {
+  return str(env, harmony_rotation().level_reference(monotonic_time_ns()).message);
+}
+napi_value StartRotationLog(napi_env env, napi_callback_info info) {
+  napi_value args[1];
+  if (!get_args(env, info, 1, args)) return nullptr;
+  std::string path;
+  if (!get_string(env, args[0], &path)) return str(env, "无效日志路径");
+  return str(env, harmony_rotation().start_log(path).message);
+}
+napi_value StopRotationLog(napi_env env, napi_callback_info) {
+  return str(env, harmony_rotation().stop_log().message);
+}
+
 // saveLatestFrame(path): string —— 真机验收第 1 条；空串表示成功
 napi_value SaveLatestFrame(napi_env env, napi_callback_info info) {
   napi_value argv[1];
@@ -416,6 +440,10 @@ EXTERN_C_START
 static napi_value RegisterExports(napi_env env, napi_value exports) {
   napi_property_descriptor desc[] = {
       {"init", nullptr, Init, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"configureRotation", nullptr, ConfigureRotation, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"referenceRotation", nullptr, ReferenceRotation, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"startRotationLog", nullptr, StartRotationLog, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"stopRotationLog", nullptr, StopRotationLog, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"startImu", nullptr, StartImu, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"stopImu", nullptr, StopImu, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"pushImuNotify", nullptr, PushImuNotify, nullptr, nullptr, nullptr, napi_default, nullptr},
