@@ -63,3 +63,5 @@ if(LINGTOUCH_NODE)
   add_test(NAME pcb12_vectors_up_to_date
            COMMAND ${LINGTOUCH_NODE} "${LINGTOUCH_ROOT}/core/tools/gen_pcb12_vectors.mjs" --check)
 endif()
+lingtouch_add_test(test_camera_rotation test_camera_rotation.cpp)
+lingtouch_add_test(test_rotation_session test_rotation_session.cpp)

@@ -11,9 +11,12 @@ namespace lingtouch {
 // App 在其事件线程上驱动同一 BLE 会话。核心解析回调同步返回最新样本。
 class ImuInput {
  public:
-  Status start() {
+  Status start(ImuAdapter::SampleCallback on_sample = {}) {
     stop();
-    return adapter_->start([this](const ImuSample& sample) { latest_ = sample; });
+    return adapter_->start([this, on_sample](const ImuSample& sample) {
+      latest_ = sample;
+      if (on_sample) on_sample(sample);
+    });
   }
 
   void stop() {

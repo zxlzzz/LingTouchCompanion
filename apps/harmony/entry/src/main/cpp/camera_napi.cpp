@@ -1,4 +1,5 @@
 #include "camera_napi.h"
+#include "harmony_rotation.h"
 #include "cs30_sensor_adapter.h"
 #include "harmony_usb_transport.h"
 #include "harmony_fd_usb_transport.h"
@@ -91,11 +92,13 @@ struct Api {
   CameraStreamProfile profile;
   void update(CameraStatus s,bool frames=false,std::string details={}){
     std::lock_guard<std::mutex> lock(mutex);status=std::move(s);receiving=frames;
-    if(!frames){preview.reset();preview_requested=true;}
+    if(!frames){stop_rotation_frames();preview.reset();preview_requested=true;}
     if(!details.empty())diagnostics=std::move(details);
   }
   void reset_preview(){
-    std::lock_guard<std::mutex> lock(mutex);preview.reset();receiving=false;++preview_epoch;
+    std::lock_guard<std::mutex> lock(mutex);
+    reset_rotation_frames();
+    preview.reset();receiving=false;++preview_epoch;
     preview_requested=true;received_frames=0;capture_frame_id=0;preview_copies=0;
     last_capture_ns=0;last_diagnostics_ns=0;last_depth_diagnostics_ns=0;
   }
@@ -208,7 +211,9 @@ void execute(napi_env,void* value) {
               } else {
                 api->status={CameraCode::kStreamInterrupted,s.message};api->preview.reset();api->preview_requested=true;
               }
-              api->receiving=bool(s);if(refresh_diagnostics)api->diagnostics=details;
+              api->receiving=bool(s);
+              publish_rotation_frame(f.depth.frame_id, f.depth.capture_time_ns, bool(s));
+              if(refresh_diagnostics)api->diagnostics=details;
             }
           },[weak,engine]{engine->reset_stream();if(auto api=weak.lock()) {
             if(api->reset_interaction)api->reset_interaction();api->reset_preview();
@@ -296,6 +301,9 @@ napi_value operation(napi_env e,napi_callback_info i) {
     napi_resolve_deferred(e,job->deferred,result(e,{CameraCode::kIoError,error.what()}));return promise;
   }
   job.release();return promise;
+}
+napi_value rotation_snapshot(napi_env env, napi_callback_info) {
+  return text(env, harmony_rotation_snapshot(monotonic_now_ns()));
 }
 napi_value camera_status(napi_env e,napi_callback_info i) {
   size_t n=0;auto api=api_arg(e,i,n,nullptr);std::lock_guard<std::mutex> lock(api->mutex);
@@ -386,6 +394,7 @@ void register_camera_api(napi_env env,napi_value exports,std::function<std::shar
     {"cameraSetUsbHandler",nullptr,set_handler,nullptr,nullptr,nullptr,napi_default,handle},
     {"cameraCompleteUsb",nullptr,complete_usb,nullptr,nullptr,nullptr,napi_default,handle},
     {"cameraOperation",nullptr,operation,nullptr,nullptr,nullptr,napi_default,handle},
+    {"rotationSnapshot",nullptr,rotation_snapshot,nullptr,nullptr,nullptr,napi_default,handle},
     {"cameraStatus",nullptr,camera_status,nullptr,nullptr,nullptr,napi_default,handle},
     {"cameraPreview",nullptr,camera_preview,nullptr,nullptr,nullptr,napi_default,handle}
   };

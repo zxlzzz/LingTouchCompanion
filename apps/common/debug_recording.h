@@ -33,7 +33,7 @@ class DebugRecording {
     std::lock_guard<std::mutex> control(control_mutex_);
     {
       std::lock_guard<std::mutex> route(route_mutex_);
-      if (active_) imu.start(); // Discard any pre-recording partial BLE packet.
+      if (active_) imu.start(on_sample_); // Discard any pre-recording partial BLE packet.
       active_ = false;
     }
     return recorder_->stop();
@@ -54,9 +54,10 @@ class DebugRecording {
     else imu.push(data, size, received_ns);
   }
 
-  Status start_imu(ImuInput& imu) {
+  Status start_imu(ImuInput& imu, ImuAdapter::SampleCallback on_sample = {}) {
     std::lock_guard<std::mutex> route(route_mutex_);
-    return imu.start();
+    on_sample_ = std::move(on_sample);
+    return imu.start(on_sample_);
   }
   void stop_imu(ImuInput& imu) {
     std::lock_guard<std::mutex> route(route_mutex_);
@@ -82,6 +83,7 @@ class DebugRecording {
   }
 
  private:
+  ImuAdapter::SampleCallback on_sample_;
   std::unique_ptr<Recorder> recorder_ = make_recorder();
   mutable std::mutex route_mutex_;
   std::mutex control_mutex_;
