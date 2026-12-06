@@ -1,0 +1,38 @@
+{
+  "horizontal": {
+    "samples": 29,
+    "euler_first_deg": [
+      19.2425537109375,
+      -0.8953857421875,
+      169.903564453125
+    ],
+    "euler_last_deg": [
+      19.62158203125,
+      -0.9173583984375,
+      171.23291015625
+    ],
+    "max_rotation_from_mean_deg": 1.1185910403468697,
+    "max_tilt_from_mean_deg": 0.3807155015752673,
+    "max_gyro_norm_dps": 6.578785806479074,
+    "max_tilt_gyro_norm_dps": 2.7381197449564145,
+    "max_accel_norm_error_g": 0.035068493848009696
+  },
+  "down": {
+    "samples": 30,
+    "euler_first_deg": [
+      -23.00537109375,
+      -0.494384765625,
+      170.6341552734375
+    ],
+    "euler_last_deg": [
+      -23.0877685546875,
+      -0.494384765625,
+      170.7769775390625
+    ],
+    "max_rotation_from_mean_deg": 0.1227629051395703,
+    "max_tilt_from_mean_deg": 0.10876511302637261,
+    "max_gyro_norm_dps": 1.241881710777332,
+    "max_tilt_gyro_norm_dps": 1.0325117030667361,
+    "max_accel_norm_error_g": 0.024267078833615896
+  }
+}

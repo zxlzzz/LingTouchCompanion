@@ -1,0 +1,8 @@
+*.py text eol=lf
+*.cpp text eol=lf
+CMakeLists.txt text eol=lf
+*.json text eol=lf
+*.jsonl text eol=lf
+*.raw -text
+*.jpg -text
+*.png -text
