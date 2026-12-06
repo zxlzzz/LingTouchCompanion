@@ -67,7 +67,10 @@ LT_TEST(tilted_mount_levels_from_gravity_and_preserves_yaw) {
   RotationSession session;
   const auto config = default_config();
   LT_CHECK(config);
-  LT_CHECK(session.configure_text(format_config(config.value())));
+  LT_CHECK(!session.configure_text(format_config(config.value())));
+  Config mounted = config.value();
+  mounted.imu.axes_in_camera = std::array<int, 3>{{-1, -3, -2}};
+  LT_CHECK(session.configure_text(format_config(mounted)));
   LT_CHECK(!session.level_reference(T));
   constexpr int64_t period = 100'000'000;
   auto imu = sample();

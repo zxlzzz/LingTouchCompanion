@@ -50,10 +50,8 @@ LT_TEST(number_parsing_ignores_locale_style_commas) {
 
 LT_TEST(imu_mount) {
   const Config base = default_config().value();
-  const std::array<int,3> mount{{-1,-3,-2}};
-  LT_CHECK(base.imu.axes_in_camera == mount);
-  auto unset = parse_config("imu.axes_in_camera =\n", base, false);
-  LT_CHECK(unset && !unset.value().imu.axes_in_camera);
+  // 装法没定：默认留空
+  LT_CHECK(!base.imu.axes_in_camera.has_value());
   LT_CHECK(!base.imu.offset_in_camera_mm.has_value());
   Result<Config> c = parse_config("imu.axes_in_camera = +z, -x, -y\nimu.offset_in_camera_mm = 0, -35.5, 12\n", base, false);
   LT_CHECK_MSG(c, c.error());

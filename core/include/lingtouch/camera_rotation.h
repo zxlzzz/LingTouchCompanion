@@ -38,7 +38,7 @@ class CameraRotationEstimator {
   virtual Status configure(const CameraRotationConfig& config) = 0;
   virtual void reset() = 0; // 保留已验证的安装配置
   // 支持厂家融合欧拉角 R_WI=Rz(yaw)Ry(pitch)Rx(roll)，或 wxyz 四元数。
-  // 该厂家轴/姿态约定仍须真机确认；不对加速度二次积分，不积分陀螺漂移。
+  // BWT901BLECL5.0 融合欧拉角约定已真机方向验证并与独立标定数据核对；不对加速度二次积分，不积分陀螺漂移。
   // 乱序、非正时间、非法姿态拒绝；同时间戳取最后一个完整测量包。
   virtual Status push(const ImuSample& sample) = 0;
   virtual Status set_reference(int64_t host_time_ns) = 0;
