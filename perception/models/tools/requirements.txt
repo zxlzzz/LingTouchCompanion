@@ -1,0 +1,6 @@
+ultralytics>=8.3,<9
+onnx>=1.17,<2
+onnxslim>=0.1.71,<1
+onnxruntime>=1.22,<2
+opencv-python>=4.10,<5
+git+https://github.com/ultralytics/CLIP.git
