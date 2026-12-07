@@ -112,3 +112,10 @@ sth
 /deliverables/
 # Superseded model versions, backups and logs moved out of the tree; local only.
 /_local_archive/
+
+# Edge-model benchmark outputs are reproducible local artifacts.
+/weights/
+/perception/models/_generated/
+/perception/models/_upstream/
+/perception/models/**/*.onnx
+/perception/models/**/*.pt

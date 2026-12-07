@@ -1,0 +1,12 @@
+run=01 TOTAL PSS:   243660            TOTAL RSS:   410695       TOTAL SWAP PSS:       78
+run=02 TOTAL PSS:   236296            TOTAL RSS:   409479       TOTAL SWAP PSS:       40
+run=03 TOTAL PSS:   234081            TOTAL RSS:   404911       TOTAL SWAP PSS:       63
+run=04 TOTAL PSS:   238672            TOTAL RSS:   409531       TOTAL SWAP PSS:       40
+run=05 TOTAL PSS:   238638            TOTAL RSS:   409491       TOTAL SWAP PSS:       40
+run=06 TOTAL PSS:   238264            TOTAL RSS:   408703       TOTAL SWAP PSS:       44
+run=07 TOTAL PSS:   239046            TOTAL RSS:   409531       TOTAL SWAP PSS:       40
+run=08 TOTAL PSS:   239433            TOTAL RSS:   409883       TOTAL SWAP PSS:       40
+run=09 TOTAL PSS:   239099            TOTAL RSS:   409555       TOTAL SWAP PSS:       40
+run=10 TOTAL PSS:   239089            TOTAL RSS:   409539       TOTAL SWAP PSS:       40
+run=11 TOTAL PSS:   239209            TOTAL RSS:   409647       TOTAL SWAP PSS:       41
+run=12 TOTAL PSS:   239137            TOTAL RSS:   409547       TOTAL SWAP PSS:       41
