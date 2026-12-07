@@ -1,0 +1,25 @@
+Test date: 2026-12-03
+Device: vivo S30 Pro mini / V2465A
+OS: Android 16, API 36
+ABI: arm64-v8a
+RAM: 15664016 kB MemTotal
+App: com.tianchi.minicpmv 2.6 (versionCode 18)
+Model: MiniCPM-V-4.6 Q4_K_M (1.2B), F16 mmproj
+
+Observed on every launch after model verification:
+
+Fatal signal 6 (SIGABRT) in process com.tianchi.minicpmv
+  libggml-base.so: ggml_abort
+  libggml-base.so: ggml_backend_sched_split_graph
+  libggml-base.so: ggml_backend_sched_reserve
+  libmtmd.so: clip_model_loader::reserve_compute_meta
+  libmtmd.so: clip_model_loader::warmup
+  libmtmd.so: mtmd_init_from_file
+  libminicpm_v_demo.so: LlamaEngine_loadMmproj
+
+Idle TOTAL PSS: 82460 KiB
+Download-stage TOTAL PSS: 117323 KiB
+
+Interpretation:
+The official demo crashes during vision-model warm-up before inference. No
+latency, inference peak memory, or accuracy value is reported for this device.

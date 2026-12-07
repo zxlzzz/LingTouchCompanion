@@ -1,0 +1,21 @@
+设备：vivo S30 Pro mini（V2465A），Android 16 / API 36，arm64-v8a
+测试包：com.tianchi.minicpmv.cpu，基于官方 Android v2.6 源码构建
+测试改动：强制 use_gpu=false，并使用基础 arm64 CPU 库；未启用 Vulkan/GPU 推理
+模型：MiniCPM-V 4.6 Q4_K_M + F16 mmproj
+时间：2026-12-04 23:44:53 +0800
+
+结果：模型下载完成后，在加载视觉投影模型时稳定异常退出，无法进入推理阶段。
+
+关键日志：
+Fatal signal 6 (SIGABRT) in DefaultDispatch, process com.tianchi.minicpmv.cpu
+#01 libggml-base.so ggml_abort
+#02 libggml-base.so ggml_backend_sched_split_graph
+#03 libggml-base.so ggml_backend_sched_reserve
+#04 libmtmd.so clip_model_loader::reserve_compute_meta
+#05 libmtmd.so clip_model_loader::warmup
+#08 libmtmd.so mtmd_context::load_clip_weights
+#10 libmtmd.so mtmd_init_from_file
+#11 libminicpm_v_demo.so Java_com_example_minicpm_1v_1demo_LlamaEngine_loadMmproj
+
+判断：纯 CPU 构建仍在 mtmd/CLIP warmup 的 GGML 调度阶段崩溃，排除“仅 GPU 后端不兼容”。
+本设备上该实现不具备可测试性；重新下载模型、打开 GPU 调试层或重复安装不能解决此问题。
