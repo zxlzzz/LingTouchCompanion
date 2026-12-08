@@ -42,6 +42,51 @@ class StreamService : Service(), HandleLink.Listener {
         const val CONTINUOUS_GAP_MS = 50L
     }
 
+    var rotationMessage = ""
+        private set
+    var rotationRecording = false
+        private set
+    var rotationFile: java.io.File? = null
+        private set
+    var rotationSnapshot = "{\"status\":\"no_recent_frame\",\"angles\":null}"
+        private set
+    private var activeRotationFile: java.io.File? = null
+
+    // Main-thread polling continues while the activity is paused for file export.
+    private val rotationTick = object : Runnable {
+        override fun run() {
+            if (destroying || handle == 0L) return
+            rotationSnapshot = NativeCore.nativeRotationSnapshot(handle)
+            main.postDelayed(this, 200)
+        }
+    }
+
+    fun referenceRotation() {
+        if (handle == 0L) return
+        rotationMessage = NativeCore.nativeReferenceRotation(handle) ?: "参考姿态已设置"
+    }
+
+    fun startRotationLog() {
+        if (handle == 0L || rotationRecording) return
+        val file = java.io.File(filesDir, "rotation-${System.currentTimeMillis()}.jsonl")
+        val error = NativeCore.nativeStartRotationLog(handle, file.absolutePath)
+        if (error != null) {
+            rotationMessage = error
+            return
+        }
+        activeRotationFile = file
+        rotationRecording = true
+        rotationMessage = "正在记录，请保持镜头水平静止后设置参考姿态"
+    }
+
+    fun stopRotationLog() {
+        if (handle == 0L || !rotationRecording) return
+        val error = NativeCore.nativeStopRotationLog(handle)
+        rotationRecording = false
+        if (error == null) rotationFile = activeRotationFile
+        rotationMessage = error ?: "记录已结束，可以导出 JSONL"
+    }
+
     private val binder = LocalBinder()
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var connection: UsbDeviceConnection? = null
@@ -193,7 +238,11 @@ class StreamService : Service(), HandleLink.Listener {
         handle = NativeCore.nativeCreate()
         cameraHandle = handle
         if (handle == 0L) cameraStatus = "核心初始化失败：" + NativeCore.nativeCreateError()
-        else policy = NativeCore.nativeConfigUnknownPolicy(handle)
+        else {
+            policy = NativeCore.nativeConfigUnknownPolicy(handle)
+            rotationMessage = NativeCore.nativeConfigureRotation(handle, NativeCore.nativeConfigText(handle)) ?: ""
+            main.post(rotationTick)
+        }
         handleLink = HandleLink(this, this)
         voice = VoiceController(this, handle)
         main.post(interactionTick)
@@ -513,6 +562,8 @@ class StreamService : Service(), HandleLink.Listener {
     }
 
     override fun onDestroy() {
+        main.removeCallbacks(rotationTick)
+        stopRotationLog()
         destroying = true
         main.removeCallbacks(interactionTick)
         wantCamera = false

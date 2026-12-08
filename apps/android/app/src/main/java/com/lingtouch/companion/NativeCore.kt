@@ -64,6 +64,12 @@ object NativeCore {
     @JvmStatic external fun nativeCancelSpeech(handle: Long)
     @JvmStatic external fun nativeSynthesize(handle: Long, text: String): ByteArray?
 
+    @JvmStatic external fun nativeConfigureRotation(handle: Long, configText: String): String?
+    @JvmStatic external fun nativeReferenceRotation(handle: Long): String?
+    @JvmStatic external fun nativeRotationSnapshot(handle: Long): String
+    @JvmStatic external fun nativeStartRotationLog(handle: Long, path: String): String?
+    @JvmStatic external fun nativeStopRotationLog(handle: Long): String?
+
     const val POLICY_UNSET = 0
     const val POLICY_FLAT = 1
     const val POLICY_RAISED = 2
