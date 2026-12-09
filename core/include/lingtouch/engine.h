@@ -70,7 +70,8 @@ class Engine {
   Status submit_frame(const FrameBundle& frame);
 
   // ---- 结果
-  OccupancyGrid latest_grid() const;
+  // 在同一把锁下取出同一帧的出行图与高度图。
+  OccupancyGrid latest_grid(HeightGrid* height = nullptr) const;
   bool latest_frame(DepthFrame* out) const;
   EngineStats stats() const;
 
@@ -123,6 +124,7 @@ class Engine {
 
   mutable std::mutex result_mutex_;
   OccupancyGrid latest_grid_;
+  HeightGrid latest_height_;
   DepthFrame latest_frame_;
   bool has_frame_ = false;
   EngineStats stats_;
