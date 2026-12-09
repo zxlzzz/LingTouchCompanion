@@ -8,6 +8,7 @@ add_library(lingtouch_perception STATIC
   src/depth_geometry.cpp
   src/ground_fit.cpp
   src/occupancy.cpp
+  src/height_view.cpp
   src/pipeline.cpp)
 target_include_directories(lingtouch_perception
   PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"

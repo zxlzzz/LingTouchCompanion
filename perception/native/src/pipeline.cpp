@@ -8,7 +8,7 @@
 
 namespace lingtouch {
 
-DepthPipeline::DepthPipeline(const Config& config) : config_(config), builder_(config.grid) {}
+DepthPipeline::DepthPipeline(const Config& config) : config_(config), builder_(config.grid), height_view_(make_height_view(config)) {}
 
 Status DepthPipeline::set_intrinsics(const CameraIntrinsics& intrinsics) {
   Result<DepthCameraModel> m = DepthCameraModel::create(intrinsics, config_.depth.undistort);
@@ -17,10 +17,16 @@ Status DepthPipeline::set_intrinsics(const CameraIntrinsics& intrinsics) {
   return Status::success();
 }
 
-OccupancyGrid DepthPipeline::process(const DepthFrame& frame) {
+OccupancyGrid DepthPipeline::process(const DepthFrame& frame, HeightGrid* height) {
   OccupancyGrid g;
   g.source_frame_id = frame.frame_id;
   g.capture_time_ns = frame.capture_time_ns;
+  if (height) {
+    *height = HeightGrid{};
+    height->source_frame_id = frame.frame_id;
+    height->capture_time_ns = frame.capture_time_ns;
+    height->status = GridStatus::kNoCalibration;
+  }
   if (!model_) {
     g.status = GridStatus::kNoCalibration;
     g.ground.failure = "没有可用内参";
@@ -61,6 +67,7 @@ OccupancyGrid DepthPipeline::process(const DepthFrame& frame) {
 
   g.ground = fit_ground_plane(candidates_, config_.ground, inliers_);
   if (!g.ground.ok) {
+    if (height) height->status = GridStatus::kGroundFitFailed;
     g.status = GridStatus::kGroundFitFailed;  // 降级：整张图为 2（cells 默认就是 kUnknown）
     return g;
   }
@@ -71,6 +78,7 @@ OccupancyGrid DepthPipeline::process(const DepthFrame& frame) {
     if (mask_.valid[i]) ground_points_.push_back(gf.to_ground(backproject(m, i, frame.depth_mm[i], meaning)));
   }
   builder_.build(ground_points_, &g);
+  if (height) height_view_->build(ground_points_, gf.height, height);
   g.status = GridStatus::kOk;
   return g;
 }

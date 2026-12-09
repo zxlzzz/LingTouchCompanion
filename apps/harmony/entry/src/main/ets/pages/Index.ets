@@ -16,6 +16,7 @@ import { PreviewImage } from '../camera/PreviewImage';
 import { PreviewSurface, PreviewView, PreviewTile } from '../camera/PreviewSurface';
 import { FrameCallback } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
+import { HeightGridView } from '../components/HeightGridView';
 
 interface RotationAngles {
   yaw_right_deg: number;
@@ -39,6 +40,10 @@ interface GroundJson {
 }
 
 interface GridJson {
+  height_cells?: string;
+  height_status?: string;
+  height_max_forward_m?: number;
+  age_ms?: number | null;
   error?: string;
   digest?: string;
   status: string;
@@ -122,6 +127,11 @@ struct Index {
   @State wakeEnabled: boolean = true;
   @State commandText: string = '';
   private voice: VoiceController = new VoiceController(() => this.context());
+  @State heightCells: string = '';
+  @State heightStatus: string = '等待相机数据';
+  @State heightForwardM: number = 2;
+  @State heightFrameId: number = 0;
+  @State heightAgeMs: number = -1;
   @State gridStatus: string = '栅格：未连接';
   @State rows: GridRow[] = [];
   @State handleText: string = '手柄：未连接';
@@ -433,6 +443,8 @@ struct Index {
     this.lastRefreshAt = refreshAt;
     if (this.coreError) {
       this.gridStatus = `核心初始化失败：${this.coreError}`;
+      this.heightStatus = this.gridStatus;
+      this.heightCells = '';
       return;
     }
     usb.refresh();
@@ -469,6 +481,25 @@ struct Index {
     const sample = core.latestImu();
     this.imuText = sample ? `IMU：${imu.state}\n${sample}` : `IMU：${imu.state}`;
     const g = JSON.parse(core.gridJson()) as GridJson;
+    this.heightForwardM = g.height_max_forward_m ?? 2;
+    this.heightFrameId = g.frame_id ?? 0;
+    this.heightAgeMs = g.age_ms ?? -1;
+    this.heightCells = g.height_cells ?? '';
+    if (recordingStats.active || !mode.receiving) {
+      this.heightCells = '';
+      this.heightFrameId = 0;
+      this.heightAgeMs = -1;
+      this.heightStatus = recordingStats.active ? '录制中，算法暂停' : '等待相机数据';
+    } else if (g.height_status === 'ok') {
+      this.heightStatus = '高度图正常';
+    } else if (g.height_status === 'ground_fit_failed') {
+      this.heightStatus = '地面拟合失败，本帧为未知';
+    } else if (g.height_status === 'no_calibration') {
+      this.heightStatus = '没有可用内参，本帧为未知';
+    } else {
+      this.heightCells = '';
+      this.heightStatus = '等待高度图';
+    }
     if (g.status === 'ok') {
       this.gridStatus = '栅格：正常';
     } else if (g.status === 'ground_fit_failed') {
@@ -613,6 +644,8 @@ struct Index {
             .accessibilityText(row.label)
         }, (row: GridRow) => row.key)
         Text(this.groundDetail).fontSize(13)
+        HeightGridView({ cells: this.heightCells, status: this.heightStatus,
+          forwardM: this.heightForwardM, frameId: this.heightFrameId, ageMs: this.heightAgeMs })
 
         Text(this.handleText).fontSize(16)
         Button('扫描并连接手柄').onClick(() => {

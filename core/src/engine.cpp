@@ -151,6 +151,7 @@ void Engine::reset_stream() {
   std::lock_guard<std::mutex> result(result_mutex_);
   latest_frame_ = DepthFrame{};
   latest_grid_ = OccupancyGrid{};
+  latest_height_ = HeightGrid{};
   has_frame_ = false;
 }
 
@@ -216,6 +217,7 @@ void Engine::worker_loop() {
     const auto t0 = std::chrono::steady_clock::now();
     const double queue_wait_ms = std::max(0.0,double(monotonic_time_ns()-enqueued_ns)/1000000.0);
     OccupancyGrid grid;
+    HeightGrid height;
     {
       std::lock_guard<std::mutex> lock(pipeline_mutex_);
       {
@@ -230,13 +232,14 @@ void Engine::worker_loop() {
         intrinsics_ = captured_intrinsics;
       }
       frame.intrinsics_id = intrinsics_ ? intrinsics_->id : std::string();
-      grid = pipeline_->process(frame);
+      grid = pipeline_->process(frame, &height);
     }
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     std::lock_guard<std::mutex> pending(pending_mutex_);
     if (session != capture_session_) continue;
     std::lock_guard<std::mutex> lock(result_mutex_);
     latest_grid_ = grid;
+    latest_height_ = height;
     latest_frame_ = frame;
     has_frame_ = true;
     ++stats_.frames_processed;
@@ -250,8 +253,9 @@ void Engine::worker_loop() {
   }
 }
 
-OccupancyGrid Engine::latest_grid() const {
+OccupancyGrid Engine::latest_grid(HeightGrid* height) const {
   std::lock_guard<std::mutex> lock(result_mutex_);
+  if (height) *height = latest_height_;
   return latest_grid_;
 }
 

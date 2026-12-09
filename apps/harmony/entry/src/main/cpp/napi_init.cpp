@@ -245,7 +245,17 @@ napi_value PushIsoTransfer(napi_env env, napi_callback_info info) {
 
 napi_value GridJson(napi_env env, napi_callback_info) {
   Engine* e = engine(env);
-  return e ? str(env, grid_json(e->latest_grid(), monotonic_now_ns())) : nullptr;
+  if (!e) return nullptr;
+  HeightGrid height;
+  const OccupancyGrid travel = e->latest_grid(&height);
+  std::string json = grid_json(travel, monotonic_now_ns());
+  json.pop_back();
+  json += ",\"height_status\":\"" + std::string(grid_status_name(height.status)) + "\"";
+  json += ",\"height_max_forward_m\":" + std::to_string(e->config().height_view.max_forward_m);
+  json += ",\"height_cells\":\"";
+  for (CellState cell : height.cells) json += static_cast<char>('0' + static_cast<int>(cell));
+  json += "\"}";
+  return str(env, json);
 }
 
 napi_value StatsJson(napi_env env, napi_callback_info) {
