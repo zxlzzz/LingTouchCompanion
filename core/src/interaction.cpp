@@ -49,7 +49,8 @@ Status Interaction::text(const std::string& text) {
 void Interaction::button(){std::lock_guard<std::recursive_mutex> lock(mutex_);session_->submit({UserCommand::Kind::kHandleButton,{}});}
 void Interaction::update(const OccupancyGrid& grid) {
   std::lock_guard<std::recursive_mutex> lock(mutex_);
-  if(grid.status==GridStatus::kNoFrame || grid.status==GridStatus::kNoCalibration) {
+  if(grid.status==GridStatus::kNoFrame || grid.status==GridStatus::kNoCalibration ||
+     grid.status==GridStatus::kPoseUnavailable) {
     if(last_frame_id_!=0){last_frame_id_=0;last_capture_ns_=0;session_->invalidate_perception();}
   } else if(grid.source_frame_id!=last_frame_id_ || grid.capture_time_ns!=last_capture_ns_) {
     last_frame_id_=grid.source_frame_id;last_capture_ns_=grid.capture_time_ns;session_->on_travel_grid(grid);

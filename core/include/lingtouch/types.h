@@ -73,6 +73,7 @@ enum class GridStatus : uint8_t {
   kOk = 0,
   kNoFrame = 1,        // 还没有收到帧
   kNoCalibration = 2,  // 没有可用内参
+  kPoseUnavailable = 4,  // IMU 检障已启用，但本帧没有可用的水平参考或姿态
   kGroundFitFailed = 3,  // 地面拟合失败：降级，整张图为 2
 };
 
@@ -110,6 +111,7 @@ struct OccupancyGrid {
   std::array<CellDiagnostics, kGridCells> diag{};
   GroundEstimate ground;
   PipelineCounts counts;
+  bool imu_depth = false;  // 使用实测镜头高度与 IMU，不做地面拟合
 
   OccupancyGrid() { cells.fill(CellState::kUnknown); }
 };

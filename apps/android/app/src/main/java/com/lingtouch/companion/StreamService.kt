@@ -61,6 +61,16 @@ class StreamService : Service(), HandleLink.Listener {
         }
     }
 
+    fun configureImuDepth(axes: String, height: Double, enable: Boolean) {
+        if (handle == 0L) return
+        if (enable && (!height.isFinite() || height !in 0.1..3.0)) {
+            rotationMessage = "请填写实测镜头高度（0.1–3 米）"
+            return
+        }
+        rotationMessage = NativeCore.nativeConfigureImuDepth(handle, axes, if (enable) height else 0.0)
+            ?: if (enable) "已启用 IMU 检障，请保持镜头水平静止并设置参考" else "已恢复地面拟合"
+    }
+
     fun referenceRotation() {
         if (handle == 0L) return
         rotationMessage = NativeCore.nativeReferenceRotation(handle) ?: "参考姿态已设置"

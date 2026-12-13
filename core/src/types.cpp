@@ -10,6 +10,8 @@ const char* grid_status_name(GridStatus s) {
       return "no_frame";
     case GridStatus::kNoCalibration:
       return "no_calibration";
+    case GridStatus::kPoseUnavailable:
+      return "pose_unavailable";
     case GridStatus::kGroundFitFailed:
       return "ground_fit_failed";
   }

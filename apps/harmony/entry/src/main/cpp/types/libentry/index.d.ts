@@ -149,6 +149,7 @@ export const cameraStatus: () => CameraState;
 // Undefined after stop/reset/disconnect or while waiting for a newer snapshot.
 export const cameraPreview: (afterFrameId: number, channels?: number) => CameraPreviewFrame | undefined;
 
+export const configureImuDepth: (axes: string, height: number) => string;
 export const configureRotation: (configText: string) => string;
 export const referenceRotation: () => string;
 export const startRotationLog: (path: string) => string;

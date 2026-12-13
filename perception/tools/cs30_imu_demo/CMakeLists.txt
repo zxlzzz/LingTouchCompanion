@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.16)
+project(cs30_imu_demo LANGUAGES C CXX)
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../../core" "${CMAKE_CURRENT_BINARY_DIR}/core")
+add_library(level_bridge SHARED native_bridge.cpp)
+target_link_libraries(level_bridge PRIVATE lingtouch_imu_depth)
+lingtouch_target_defaults(level_bridge)
+set_target_properties(level_bridge PROPERTIES RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}")

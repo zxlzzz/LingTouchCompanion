@@ -403,7 +403,8 @@ class MainActivity : Activity() {
     private fun renderGrid(g: JSONObject) {
         val status = g.getString("status")
         val gridMessage = when (status) {
-            "ok" -> "栅格：正常"
+            "ok" -> if (g.optBoolean("imu_depth")) "栅格：IMU 检障（实验）" else "栅格：正常"
+            "pose_unavailable" -> "栅格：等待 IMU 与水平参考，当前帧未知"
             "ground_fit_failed" -> "栅格：地面拟合失败，整张为未知"
             "no_calibration" -> "栅格：没有可用内参，整张为未知"
             else -> "栅格：未连接"
@@ -413,7 +414,8 @@ class MainActivity : Activity() {
         if (status != lastGridStatus || now - lastGroundAt >= 1000) {
             groundDetailText.text = if (status == "ok") {
                 val ground = g.getJSONObject("ground")
-                "地面估计：离地 %.2f m，俯仰 %.0f°".format(ground.getDouble("height_m"), ground.getDouble("pitch_deg"))
+                val source = if (g.optBoolean("imu_depth")) "IMU 检障" else "地面估计"
+                "$source：离地 %.2f m，俯仰 %.0f°".format(ground.getDouble("height_m"), ground.getDouble("pitch_deg"))
             } else g.optString("failure").let { if (it.isEmpty()) "" else "地面诊断：$it" }
             lastGridStatus = status
             lastGroundAt = now
@@ -522,6 +524,15 @@ class MainActivity : Activity() {
 
         text(18f).text = "任务二 · 相机相对姿态"
         rotationText = text().apply { text = "等待深度帧" }
+        text().text = "实验性 IMU 检障 · 仅用于联调。按实物填写方向与高度，启用后重新设置水平参考。"
+        val axes = EditText(this).apply { hint = "IMU 三轴方向，格式如 +z,-x,-y"; column.addView(this) }
+        val lensHeight = EditText(this).apply { hint = "镜头离地高度（米）"; column.addView(this) }
+        button("启用 IMU 检障") {
+            val height = lensHeight.text.toString().toDoubleOrNull() ?: Double.NaN
+            service?.configureImuDepth(axes.text.toString().trim(), height, true)
+            refresh()
+        }
+        button("恢复地面拟合") { service?.configureImuDepth("", 0.0, false); refresh() }
         button("镜头水平朝前，静止后设为参考") { service?.referenceRotation(); refresh() }
         rotationRecordButton = button("开始记录") {
             service?.let { if (it.rotationRecording) it.stopRotationLog() else it.startRotationLog() }

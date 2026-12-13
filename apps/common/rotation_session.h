@@ -114,6 +114,11 @@ class RotationSession {
     return result;
   }
  public:
+  // Typed estimate for live perception. Keep UI polling and diagnostic logging independent.
+  CameraRotationEstimate estimate(uint64_t id, int64_t capture) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return estimator_->estimate(id, capture);
+  }
   std::string snapshot(uint64_t id,int64_t capture,int64_t now,bool streaming) {
     std::lock_guard<std::mutex> lock(mutex_);
     // 停流/旧帧不展示旧角度。帧与样本均由 native steady_clock 取时。
