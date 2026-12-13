@@ -40,6 +40,7 @@ interface GroundJson {
 }
 
 interface GridJson {
+  imu_depth?: boolean;
   height_cells?: string;
   height_status?: string;
   height_max_forward_m?: number;
@@ -137,6 +138,8 @@ struct Index {
   @State handleText: string = '手柄：未连接';
   @State rotationText: string = '等待深度帧';
   @State rotationMessage: string = '';
+  @State imuDepthAxes: string = '';
+  @State imuDepthHeight: string = '';
   @State rotationRecording: boolean = false;
   @State rotationFile: string = '';
   private activeLog: string = '';
@@ -492,6 +495,8 @@ struct Index {
       this.heightStatus = recordingStats.active ? '录制中，算法暂停' : '等待相机数据';
     } else if (g.height_status === 'ok') {
       this.heightStatus = '高度图正常';
+    } else if (g.height_status === 'pose_unavailable') {
+      this.heightStatus = '等待 IMU 与水平参考，当前帧未知';
     } else if (g.height_status === 'ground_fit_failed') {
       this.heightStatus = '地面拟合失败，本帧为未知';
     } else if (g.height_status === 'no_calibration') {
@@ -501,7 +506,9 @@ struct Index {
       this.heightStatus = '等待高度图';
     }
     if (g.status === 'ok') {
-      this.gridStatus = '栅格：正常';
+      this.gridStatus = g.imu_depth ? '栅格：IMU 检障（实验）' : '栅格：正常';
+    } else if (g.status === 'pose_unavailable') {
+      this.gridStatus = '栅格：等待 IMU 与水平参考，当前帧未知';
     } else if (g.status === 'ground_fit_failed') {
       this.gridStatus = '栅格：地面拟合失败，整张为未知';
     } else if (g.status === 'no_calibration') {
@@ -514,7 +521,7 @@ struct Index {
     const groundNow = Date.now();
     if (g.status !== this.lastGridStatus || groundNow - this.lastGroundAt >= 1000) {
       this.groundDetail = g.status === 'ok' ?
-        `地面估计：离地 ${(g.ground.height_m ?? 0).toFixed(2)} m，俯仰 ${(g.ground.pitch_deg ?? 0).toFixed(0)}°` :
+        (g.imu_depth ? 'IMU 检障' : '地面估计') + `：离地 ${(g.ground.height_m ?? 0).toFixed(2)} m，俯仰 ${(g.ground.pitch_deg ?? 0).toFixed(0)}°` :
         (g.failure ? `地面诊断：${g.failure}` : '');
       this.lastGridStatus = g.status;
       this.lastGroundAt = groundNow;
@@ -662,6 +669,23 @@ struct Index {
 
         Text('任务二 · 相机相对姿态').fontSize(18)
         Text(this.rotationText)
+        Text('实验性 IMU 检障 · 仅用于联调。按实物填写方向与高度，启用后重新设置水平参考。')
+        TextInput({ text: this.imuDepthAxes, placeholder: 'IMU 三轴方向，格式如 +z,-x,-y' })
+          .onChange((value: string) => { this.imuDepthAxes = value; })
+        TextInput({ text: this.imuDepthHeight, placeholder: '镜头离地高度（米）' })
+          .onChange((value: string) => { this.imuDepthHeight = value; })
+        Button('启用 IMU 检障').onClick(() => {
+          const h = Number(this.imuDepthHeight);
+          if (!(h >= 0.1 && h <= 3)) {
+            this.rotationMessage = '请填写实测镜头高度（0.1–3 米）';
+            return;
+          }
+          this.rotationMessage = core.configureImuDepth(this.imuDepthAxes.trim(), h) ||
+            '已启用 IMU 检障，请保持镜头水平静止并设置参考';
+        })
+        Button('恢复地面拟合').onClick(() => {
+          this.rotationMessage = core.configureImuDepth('', 0) || '已恢复地面拟合';
+        })
         Button('镜头水平朝前，静止后设为参考').onClick(() => {
           this.rotationMessage = core.referenceRotation() || '参考姿态已设置';
         })

@@ -111,6 +111,7 @@ napi_value StartImu(napi_env env, napi_callback_info) {
 napi_value StopImu(napi_env env, napi_callback_info) {
   g_recording->stop_imu(g_imu);
   harmony_rotation().reset("imu_stop");
+  if (g_engine) g_recording->reset_imu_grid(*g_engine);
   return undefined(env);
 }
 
@@ -361,15 +362,31 @@ napi_value ConfigureRotation(napi_env env, napi_callback_info info) {
   if (!get_string(env, args[0], &config)) return str(env, "无效配置文本");
   return str(env, harmony_rotation().configure_text(config).message);
 }
+napi_value ConfigureImuDepth(napi_env env, napi_callback_info info) {
+  napi_value args[2];
+  Engine* e = engine(env);
+  if (!e || !get_args(env, info, 2, args)) return nullptr;
+  std::string axes;
+  double height;
+  if (!get_string(env, args[0], &axes) || !get_double(env, args[1], &height))
+    return str(env, "安装方向或高度无效");
+  const auto result = g_recording->configure_imu_depth(*e, harmony_rotation(), axes, height);
+  if (result) g_interaction->invalidate();
+  return str(env, result.message);
+}
 napi_value ReferenceRotation(napi_env env, napi_callback_info) {
-  return str(env, harmony_rotation().level_reference(monotonic_time_ns()).message);
+  const auto result = harmony_rotation().level_reference(monotonic_time_ns());
+  if (result && g_engine) g_recording->reset_imu_grid(*g_engine);
+  return str(env, result.message);
 }
 napi_value StartRotationLog(napi_env env, napi_callback_info info) {
   napi_value args[1];
   if (!get_args(env, info, 1, args)) return nullptr;
   std::string path;
   if (!get_string(env, args[0], &path)) return str(env, "无效日志路径");
-  return str(env, harmony_rotation().start_log(path).message);
+  const auto result = harmony_rotation().start_log(path);
+  if (result && g_engine) g_recording->reset_imu_grid(*g_engine);
+  return str(env, result.message);
 }
 napi_value StopRotationLog(napi_env env, napi_callback_info) {
   return str(env, harmony_rotation().stop_log().message);
@@ -450,6 +467,7 @@ EXTERN_C_START
 static napi_value RegisterExports(napi_env env, napi_value exports) {
   napi_property_descriptor desc[] = {
       {"init", nullptr, Init, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"configureImuDepth", nullptr, ConfigureImuDepth, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"configureRotation", nullptr, ConfigureRotation, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"referenceRotation", nullptr, ReferenceRotation, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"startRotationLog", nullptr, StartRotationLog, nullptr, nullptr, nullptr, napi_default, nullptr},
@@ -485,7 +503,7 @@ static napi_value RegisterExports(napi_env env, napi_value exports) {
     []{std::shared_ptr<Interaction> interaction;
       {std::lock_guard<std::mutex> lock(g_mutex);interaction=g_interaction;}
       if(interaction)interaction->invalidate();},
-    [](Engine& engine,const FrameBundle& frame){return g_recording->frame(engine,frame);});
+    [](Engine& engine,const FrameBundle& frame){return g_recording->frame(engine,frame,&harmony_rotation());});
   register_recording_api(env,exports,
     []{std::lock_guard<std::mutex> lock(g_mutex);return g_engine;},g_recording,&g_imu,
     []{std::shared_ptr<Interaction> interaction;

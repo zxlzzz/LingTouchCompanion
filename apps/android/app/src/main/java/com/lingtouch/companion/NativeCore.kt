@@ -64,6 +64,7 @@ object NativeCore {
     @JvmStatic external fun nativeCancelSpeech(handle: Long)
     @JvmStatic external fun nativeSynthesize(handle: Long, text: String): ByteArray?
 
+    @JvmStatic external fun nativeConfigureImuDepth(handle: Long, axes: String, height: Double): String?
     @JvmStatic external fun nativeConfigureRotation(handle: Long, configText: String): String?
     @JvmStatic external fun nativeReferenceRotation(handle: Long): String?
     @JvmStatic external fun nativeRotationSnapshot(handle: Long): String

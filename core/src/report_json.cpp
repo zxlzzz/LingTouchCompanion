@@ -108,6 +108,7 @@ std::string grid_json(const OccupancyGrid& g, int64_t now_ns) {
   for (CellState c : g.cells) cells += static_cast<char>('0' + static_cast<int>(c));
   std::string j = "{";
   j += "\"status\":\"" + std::string(grid_status_name(g.status)) + "\"";
+  if (g.imu_depth) j += ",\"imu_depth\":true";
   j += ",\"failure\":\"" + json_escape(g.ground.failure) + "\"";
   j += ",\"frame_id\":" + (has_frame ? number(g.source_frame_id) : std::string("null"));
   j += ",\"age_ms\":" + (has_frame ? number(static_cast<double>(now_ns - g.capture_time_ns) / 1e6) : std::string("null"));

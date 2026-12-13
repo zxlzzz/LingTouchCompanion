@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IMU＋深度检障模拟</title>
+<style>
+body{margin:32px auto;max-width:1280px;padding:0 20px;color:#111;background:#fff;font:17px/1.6 system-ui,sans-serif}
+h1{font-size:28px;font-weight:600}select,button{font:inherit;padding:8px 12px;background:#fff;color:#111;border:1px solid #777;border-radius:4px}
+.controls{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin:24px 0}.controls input{width:240px;accent-color:#111}
+img{display:block;width:100%;height:auto;border:1px solid #ccc}.output{display:flex;gap:40px;align-items:center;margin:28px 0;flex-wrap:wrap}
+.dots{display:grid;grid-template-columns:repeat(9,32px);gap:18px}.dot{width:25px;height:25px;border:2px solid #111;border-radius:50%;box-sizing:border-box}.lit{background:#111}
+.muted{color:#555;font-size:15px}pre{font-size:16px;line-height:1.6;margin:0}#metrics{max-width:600px}
+</style>
+<h1>IMU＋深度检障模拟</h1>
+<p>所有图像和 IMU 通知均为模拟。点阵沿用俯视范围，左右 ±1.8 m、前方 1.0–3.4 m，上远下近。原生处理器采用 10 cm 体素，按每个 40 cm 格内的障碍小格数判定。</p>
+<div class="controls">
+  <select id="scene" aria-label="选择模拟场景"></select>
+  <label>K = <b id="kvalue">3</b> / 16 <input id="k" aria-label="K阈值" type="range" min="1" max="16" value="3"></label>
+  <button id="download">导出当前 0/1 JSON</button>
+</div>
+<img id="preview" alt="模拟深度图、细格投影与初始点阵">
+<p class="muted">上图保存的是初始 K。下方点阵与导出结果跟随滑块，直接使用 C++ 处理器输出的小格计数。</p>
+<div class="output"><div><div class="muted">远 3.4 m</div><div id="dots" class="dots"></div><div class="muted">近 1.0 m</div></div><pre id="matrix"></pre><p id="metrics"></p></div>
+<p class="muted">黑点表示障碍小格数 ≥ K。空心点包含未知区域，0/1 文件中的 0 只表示未达到 K。附带 states 中，0 表示有空闲证据，1 表示达到 K，2 表示未知。高度可通过 simulate.py --height 或原生 CLI --height 调整后重新计算。</p>
+<script>
+const scenes=/*SCENES*/[];
+const select=document.getElementById('scene');
+const slider=document.getElementById('k');
+for(const [index,scene] of scenes.entries()){
+  const option=document.createElement('option');option.value=String(index);option.textContent=scene.label;select.append(option);
+}
+function current(){
+  const original=scenes[Number(select.value)].result;
+  const k=Number(slider.value);
+  const matrix=original.obstacle_subblocks.map(row=>row.map(count=>count>=k?1:0));
+  const states=matrix.map((row,r)=>row.map((value,c)=>value?1:original.free_subblocks[r][c]===16?0:2));
+  return {...original,k,matrix,states};
+}
+function update(){
+  const scene=scenes[Number(select.value)];const result=current();
+  document.getElementById('kvalue').textContent=result.k;
+  document.getElementById('preview').src=scene.preview;
+  document.getElementById('dots').replaceChildren(...result.matrix.flat().map(value=>{const dot=document.createElement('div');dot.className='dot'+(value?' lit':'');return dot;}));
+  document.getElementById('matrix').textContent=result.matrix.map(row=>row.join(' ')).join('\n');
+  document.getElementById('metrics').textContent=`模拟高度 ${result.camera_height_m} m。姿态 Roll/Pitch/Yaw = ${result.synthetic_imu_euler_deg.join(' / ')}°。保留 ${result.filtered_pixels} 个深度像素，反光可疑 ${result.reflection_suspect_pixels} 个。点亮 ${result.matrix.flat().reduce((a,b)=>a+b,0)} 点。`;
+}
+select.addEventListener('change',update);slider.addEventListener('input',update);
+document.getElementById('download').addEventListener('click',()=>{
+  const result=current();const blob=new Blob([JSON.stringify(result,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=`${scenes[Number(select.value)].name}-K${result.k}.json`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+slider.value=String(scenes[0].result.k);update();
+</script>
+</html>

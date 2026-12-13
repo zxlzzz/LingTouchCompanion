@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CS30 · IMU 相对姿态检障</title>
+<style>
+*{box-sizing:border-box}body{max-width:1300px;margin:24px auto;padding:0 20px;font:16px/1.5 system-ui,"Microsoft YaHei",sans-serif;color:#161616;background:#fff}h1{font-size:26px;margin:0 0 10px}h2{font-size:16px;margin:0 0 8px}.controls{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 0;border-bottom:1px solid #ccc}button,input{font:inherit}button{border:1px solid #333;padding:6px 16px;background:white;cursor:pointer}input[type=number]{width:80px;padding:5px}input[type=range]{width:160px;vertical-align:middle}#status{white-space:pre-line;padding:14px 0}#note{padding:10px;border:1px solid #999;margin-bottom:18px}.panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}.panel{border:1px solid #ccc;padding:12px}.panel img{display:block;width:100%;height:330px;object-fit:contain;background:#fafafa}.caption{font-size:13px;color:#555;margin:8px 0 0}#dots{display:block;width:100%;height:360px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}#message{padding-top:10px}.wide{grid-column:1/-1}a{color:#222}@media(max-width:750px){.panels{grid-template-columns:1fr}.wide{grid-column:auto}.panel img{height:auto}}
+</style>
+<h1>CS30 深度 + IMU 相对姿态</h1>
+<div>已保存水平零点 · 消去水平转向 · 无 YOLO · 无地面拟合</div>
+<div class="controls">
+<button id="toggle">暂停处理</button>
+<label>K = <b id="kvalue">3</b> / 16 <input id="k" type="range" min="1" max="16" value="3"></label>
+<label>镜头离地 <input id="height" type="number" min="0.1" max="3" step="0.01" value="0.5"> m</label><button id="setheight">应用高度</button>
+<button id="save">保存当前帧</button><a href="/matrix.json" download="matrix.json">导出 9×6 JSON</a>
+</div>
+<div id="status">等待设备…</div><div id="note">点阵区域：左右 ±1.8 m，前方 1.0–3.4 m；每个 40 cm 格包含 16 个 10 cm 小格。</div>
+<div class="panels">
+<div class="panel"><h2>RGB 原图</h2><img id="rgb" alt="RGB 原图"><p class="caption">仅供观察场景；检障使用深度与 IMU，不运行语义模型。</p></div>
+<div class="panel"><h2>相机原始深度</h2><img id="depth" alt="原始深度"><p class="caption">近处偏红、远处偏蓝；黑色无有效深度。</p></div>
+<div class="panel"><h2>校正到水平视角的深度</h2><img id="level" alt="水平深度"><p class="caption">按相对俯仰和横滚旋转三维点，再投影。黑色包含旋转后未观测区域，不作补全。</p></div>
+<div class="panel"><h2>10 cm 障碍小格 · 俯视图</h2><img id="fine" alt="障碍小格"><p class="caption">上远下近、左至右；黑格来自去噪和可疑反光排除后的三维障碍证据。</p></div>
+<div class="panel"><h2>最终 9×6 点阵 · 黑白</h2><svg id="dots" viewBox="0 0 540 390" aria-label="9列6行点阵"></svg><p class="caption">上方远 3.4 m，下方近 1.0 m。达到 K 才填黑并导出 1；空心点可能尚未观测。</p></div>
+<div class="panel"><h2>本帧信息</h2><pre id="details"></pre><div id="message"></div></div>
+</div>
+<script>
+let current={},busy=false,lastFrame=-1;
+const $=id=>document.getElementById(id);
+async function post(path,body={}){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Error(data.error||r.status);return data}
+function dots(state){let html='';for(let row=0;row<6;row++)for(let col=0;col<9;col++){const bit=state.matrix?.[row]?.[col]===1;html+=`<circle cx="${30+60*col}" cy="${35+60*row}" r="19" fill="${bit?'black':'white'}" stroke="black" stroke-width="2"/>`}$('dots').innerHTML=html}
+function draw(s){current=s;$('toggle').textContent=s.running?'暂停处理':'继续处理';$('kvalue').textContent=s.k;$('k').value=s.k;
+if(!s.ready){$('status').textContent=(s.error||'等待新帧')+'\n当前没有可用点阵，暂不导出。';$('note').textContent='图像可能来自上一帧；空白点阵不表示没有障碍。';dots({});if(s.frames>0&&s.frames!==lastFrame){for(const name of ['rgb','depth','level','fine'])$(name).src='/image/'+name+'?frame='+s.frames;lastFrame=s.frames}return}
+$('status').textContent=`相对俯仰：下俯 ${s.pitch_down_deg.toFixed(2)}°　相对横滚：右倾 ${s.roll_right_down_deg.toFixed(2)}°\n完成帧 ${s.frames}　IMU ${s.imu_samples} 条　深度/IMU 时间差 ${s.imu_skew_ms.toFixed(1)} ms　处理 ${s.process_ms.toFixed(0)} ms　${s.running?'自动处理，目标 2 次/秒':'已暂停，保留最后结果'}`;
+$('note').textContent=s.observation_note;
+$('details').textContent=`有效深度：${(s.valid_depth_fraction*100).toFixed(1)}%\n目标范围内的原始像素：${s.roi_pixels_before_filter}\n原始高度候选像素：${s.roi_height_candidates_before_filter}\n去噪后有效像素：${s.filtered_pixels}\n可疑反光排除像素：${s.reflection_suspect_pixels}\n障碍体素：${s.occupied_voxels}\n点亮：${s.lit_dots}/54；未知格：${s.unknown_cells}/54\n本帧高度参考：${s.camera_height_m} m；K=${s.k}\n相机坐标中的向前距离P10/50/90：${s.forward_m_percentiles?.map(v=>v.toFixed(2)).join(' / ')} m\n更新时间：${s.received_local}\n日志：${s.run_directory}`;
+dots(s);if(s.frames!==lastFrame){for(const name of ['rgb','depth','level','fine'])$(name).src='/image/'+name+'?frame='+s.frames;lastFrame=s.frames}}
+async function poll(){if(busy)return;busy=true;try{draw(await(await fetch('/state')).json())}catch(e){$('status').textContent='服务连接失败：'+e.message}finally{busy=false}}
+$('toggle').onclick=async()=>{try{draw(await post('/configure',{running:!current.running}))}catch(e){$('message').textContent=e.message}};
+$('k').oninput=async()=>{const k=Number($('k').value);$('kvalue').textContent=k;try{draw(await post('/configure',{k}))}catch(e){$('message').textContent=e.message}};
+$('setheight').onclick=async()=>{try{draw(await post('/configure',{height_m:Number($('height').value)}))}catch(e){$('message').textContent=e.message}};
+$('save').onclick=async()=>{try{$('message').textContent='已保存：'+(await post('/save')).directory}catch(e){$('message').textContent=e.message}};
+dots({});poll();setInterval(poll,500);
+</script></html>

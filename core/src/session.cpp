@@ -321,11 +321,11 @@ class SessionImpl final : public Session {
     if (hazard_) { frame.signal.fill(Dot::kRaised); publish(frame); return; }
     if (mode_ == ViewMode::kTravel) {
       if (!travel_ || !fresh(travel_->capture_time_ns) || travel_->status == GridStatus::kNoFrame ||
-          travel_->status == GridStatus::kNoCalibration) { unavailable("暂无有效出行图",requested); return; }
+          travel_->status == GridStatus::kNoCalibration || travel_->status == GridStatus::kPoseUnavailable) { unavailable("暂无有效出行图",requested); return; }
       publish(travel_frame(travel_->cells));
     } else if (mode_ == ViewMode::kHeight) {
       if (!height_ || !fresh(height_->capture_time_ns)) { unavailable("高度图感知结果尚未就绪",requested); return; }
-      if (height_->status == GridStatus::kNoFrame || height_->status == GridStatus::kNoCalibration) {
+      if (height_->status == GridStatus::kNoFrame || height_->status == GridStatus::kNoCalibration || height_->status == GridStatus::kPoseUnavailable) {
         unavailable("暂无有效高度图",requested); return;
       }
       frame.main = travel_frame(height_->cells).main; publish(frame);

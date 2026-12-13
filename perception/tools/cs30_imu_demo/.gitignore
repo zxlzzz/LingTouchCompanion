@@ -1,0 +1,7 @@
+/.build/
+/runs/
+/log/
+*.dll
+*.lib
+*.exp
+*.pdb
