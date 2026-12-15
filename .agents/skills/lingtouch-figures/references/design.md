@@ -1,28 +1,37 @@
-# Design for the printed figure
+# Visual reasoning and layout
 
-## Size first
+## From paragraph to picture
 
-Measure usable width from the target document. If unavailable start at 150 mm wide for a full-width competition figure. Fit height to content and surrounding text. Avoid a slide header, page number, logo or repeated caption unless requested. Keep the figure number and caption in Word for automatic numbering.
+Write a private one-sentence takeaway. Identify what the reader must compare, locate, trace or infer. Sketch the actual spatial relationship first. Delete generic steps that do no explanatory work. Let the surrounding text carry background and secondary caveats. Keep conditions that change the interpretation visible.
 
-At final size start with 10–11 pt main labels, 9 pt notes and 12–14 pt section headings when needed. Use Microsoft YaHei or Source Han Sans SC if installed, with consistent Latin and digit styles. For a 300 mm source inserted at 150 mm, double all source type and stroke sizes. At 150 mm, 300 dpi requires about 1772 px. Judge legibility on the page.
+For example, “将前方障碍映射为触觉信息” leaves the mapping unexplained. A chain of nouns still leaves that question open. Draw the occupied cells and actual tactile positions on the same axes, using an asymmetric obstacle. Trace one near-right cell through to its main dot and summary point. The reader should be able to predict what moves if the obstacle moves.
 
-Use a common alignment grid. Start with 4 mm edge clearance, 2 mm between related items and 5–8 mm between groups. Use 0.75–1 pt strokes and consistent arrowheads at print size. Leave room around labels and arrow tips. Reroute lines before shrinking text. Split dense content into aligned panels or separate figures.
+| Reader question | Useful visual operation | Check before delivery |
+|---|---|---|
+| Where does processing happen? | Put software inside its physical host. Label each boundary crossing with the payload or protocol. | Can the reader distinguish a device, an operation and a link? |
+| How is an input transformed? | Align input, meaningful intermediate state and output using the same example. | Can one object be followed end to end? |
+| Why does this algorithm produce this result? | Expose the decisive rule on a small worked case. Show what survives a filter or changes under a threshold. | Can the reader reproduce the shown output? |
+| How do parts fit? | Use a verified view with a local enlargement, section or exploded arrangement. Keep leader lines short and noncrossing. | Is the viewing direction clear? Are conceptual geometry and dimensions distinguishable? |
+| What does someone do next? | Align user action, system response and feedback over time. Add labelled branches only where choices matter. | Is it clear who initiates each action and when it ends? |
+| Which outcome differs? | Align series on a common scale, start bars at zero and label units, condition, population and denominator. | Check values against original data, including exclusions and rounding. |
+| What depends on what? | Use a shared timeline for dates or directed links for dependencies. | Distinguish planned and completed work. |
 
-## Colour
+## Compose
 
-Default to white paper, dark brown #382417 text, #695347 secondary text, #C8520C emphasis, #E46800 highlights and #FFF3E8 pale fills. Use dark text on pale fills. Reserve bright orange for marks and short accents. Use colour to direct attention to the important path or difference.
+- Establish a primary visual anchor through position, area or contrast. Place explanation close to the mark it explains. Use shared axes for comparisons, containment for ownership, and arrows for direction or change.
+- Preserve object identity, left/right orientation, units and colors between views. If viewpoint changes, add a direction marker. Label an enlargement so it cannot be mistaken for a second part.
+- Align related items. Give the information-rich view more space. Group by proximity before adding containers. Reserve space for arrowheads. Separate crossing edges by rerouting or by splitting views.
+- Use descriptive labels over paragraphs. Avoid automatic card grids, ornamental gradients, repeated icons and banners. Keep figure number and caption in the document when it handles numbering. No filler to balance empty space.
+- Test the design by covering the caption. Can the reader locate the main difference, explain the relationship and tell which parts are illustrative? Restore the caption and remove duplicate prose.
 
-Choose another palette freely when it explains a figure better. Keep repeated meanings consistent across a set. Distinguish categories with labels, shapes or line patterns as well as hue. Check grayscale readability. Let real photos and data scales keep their meaning.
+## Actual size and palette
 
-## Choose by relationship
+Measure the available width in the target document. If unavailable start at 150 mm for full width. At final size start with 10–11 pt labels, 9 pt notes, 12–14 pt headings and 0.75–1 pt strokes. Prefer Microsoft YaHei or Source Han Sans SC where installed. Keep numbers and Latin letters consistent. With a 300 mm original at 150 mm, double source type sizes and line weights. For half width simplify or split the view before shrinking labels. A 150 mm PNG needs 1772 pixels for 300 ppi.
 
-- Architecture: show component boundaries and interface labels. For LingTouch, a head-mounted camera, on-device processing and a tactile handle are distinct physical locations. Show software inside its host. Verify the actual link types.
-- Algorithm or technical route: show intermediate representations, e.g. a depth view, a spatial grid and the resulting touch pattern. Match orientation and mark the user's forward direction. Confirm mapping from supplied material.
-- Interaction: separate user action, system response and feedback. Show decisions with labelled exits and a clear return path.
-- Hardware or scene: use a verified photo or a simple schematic with short leader lines. Distinguish conceptual drawings from measured geometry.
-- Results: use a common scale, units, sample size when known and a clear legend. Start bar axes at zero. Keep source values editable. Never simulate a missing observation.
-- Schedule: align milestones on a shared time axis. Confirm planned versus completed work.
+Start with 4 mm edge clearance, 2 mm within related groups and 5–8 mm between groups. Adapt to content. Respect the document template. Default to white, #382417 text, #695347 secondary labels, #C8520C emphasis, #E46800 highlights and #FFF3E8 pale fills. Use dark type on pale backgrounds. Each figure may use a more suitable palette. Preserve repeated meanings across the document. Reinforce color with shape, pattern, direct labels or position. Compare grayscale proofs.
 
-Example: for a paragraph explaining where perception runs, put the processing steps inside a phone outline and label the outgoing BLE link. A row of equal boxes labelled camera, algorithm, BLE and handle obscures which item is a protocol and which device runs the algorithm.
+## Assets
 
-Avoid automatic card grids, ornamental gradients, decorative icons on every label, paragraphs inside nodes and unsupported summary slogans. Add an icon only if it makes recognition faster. Keep perspective, line weight and icon family consistent.
+Prefer supplied photographs, models, screenshots and measurements, then project assets. For generic concepts draw simple native vectors or use a consistent licensed icon family. For an exact product, check manufacturer material and reuse terms. Web research for suitable references and assets is allowed. Borrow a layout principle, never copy a published result as project evidence. Avoid generated imagery by default. Do not upload private project material without authorization.
+
+Preserve aspect ratio, scale cues, orientation and evidence when cropping. Check resolution of each embedded photo at final size. A sharp export cannot recover a blurred source. Keep a source note beside the output with figure name, asset or dataset, author, URL or repository path, usage terms, changes and calculations as relevant. Include required attribution.

@@ -1,29 +1,29 @@
 ---
 name: lingtouch-figures
-description: Create, revise, render and inspect editable Figma or PowerPoint figures for LingTouch competition documents. Use for 灵触随行、比赛文档配图、技术路线图、架构图、算法示意图、交互流程、实验图表 or editable FIG/PPTX illustrations for a report.
+description: Create, revise or inspect editable Figma and PowerPoint figures for LingTouch competition documents and reports. Use for document illustrations, 比赛文档配图、技术路线图、架构图、算法示意图、交互流程图、实验图表 and FIG/PPTX figure exports.
 ---
 
 # LingTouch document figures
 
-Work in the user's language. Produce a figure ready to insert into the document and an editable original. Keep the surrounding prose in mind.
+Use the user's language. Aim for a figure the reader can understand at its actual size in the document, with an original the team can revise.
 
-## Brief and approval
+## Understand the assignment
 
-Read the supplied section, template, adjacent figures and existing instructions first. Ask only for missing context in one short message. Offer a concrete recommendation based on the content. For example:
+Read the supplied paragraph, template, adjacent figures and prior decisions. Find out where the figure will appear and what kind of visual the user wants. Ask about missing preferences together, with a specific recommendation. For example:
 
-“这张图放在哪份材料、哪一段？默认按比赛文档正文插图处理。你希望偏简洁的原理图，还是带产品细节的场景说明？结合这段文字，我建议用左右对照，突出同一障碍如何映射到触点。”
+“这张图放在比赛文档正文里吗？我建议把前方栅格和手柄触点并排，标出同一处障碍。你希望突出映射原理，还是让读者先看懂实际使用场景？”
 
-Adapt the options to this figure. If the user delegates, decide. If they ask for direct production, proceed using available evidence and state assumptions. Otherwise briefly show the intended takeaway, reading order and layout for approval before drawing. Reuse an approved direction across a batch.
+Default to a competition document. When the user delegates or asks for direct work, infer the visual treatment from the content and proceed. Otherwise show the intended takeaway, reading order and layout for approval. Combine questions and proposal when possible. Carry approved choices across a batch.
 
-## Design
+## Decide what the picture adds
 
-1. Write one sentence describing what readers should understand. List the minimum entities, relationships and evidence. Check names, direction, dimensions, units and status against supplied sources. Resolve material ambiguities with the user. Never invent performance, product details or experiment results.
-2. Read [visual guide](references/design.md). Choose the structure that expresses the relationship. Preserve explicit template requirements. Allow independent palettes and compositions for individual figures.
-3. Read [production guide](references/production.md). Respect the requested format. When unspecified choose a locally testable editable route. Prefer native text and geometry, charts with data, real photos and sourced icons. Avoid image generation by default. Web sourcing is allowed. Keep source URLs, authors and usage terms for reused assets alongside the source file. Do not upload private material to external services without authorization.
-4. Keep changes in a new working file. Name layers by meaning and group related elements so one label or module can be revised independently. Use one frame or slide per figure. Keep labels in the document language.
+Identify the question a reader can answer faster by looking. If selecting figures, skip paragraphs that would only become a row of labels. Suggest a more informative comparison, mechanism or annotation. When the user requests a specific drawing, honor it.
 
-## Review loop
+Read [visual reasoning and layout](references/design.md). For LingTouch content read [source map and worked examples](references/project.md). Follow the relevant pointers and view the most useful example. Check units, direction, names, status and evidence. Do not invent measurements, hardware details or features. Ask about conflicts that would change the message.
 
-Render the saved original using the production guide. Open the actual image at full resolution and at document width. Inspect the whole page when available. Read every label, trace each arrow, compare plotted values to the source and check the intended takeaway. Check spacing, clipping, unwanted wrapping, font substitution, contrast and distracting decoration. Compare adjacent figures as a set. Fix defects in the editable original and render again. Automated checks cover only a subset.
+## Create and check
 
-Deliver the editable original and a tightly framed PNG per figure. Include SVG or PDF when useful and attribution where applicable. In a short handoff state the intended insertion width, which application reopened the file, and any unresolved limits. Never count an unviewed render as visual approval. Keep scratch files out of the handoff.
+1. Follow [production and review](references/production.md). Respect the requested format. Otherwise choose a locally verifiable editable route. Use native text, geometry and charts. Preserve originals. Use one figure per frame or slide.
+2. For multiple figures, agree on terminology, units, orientation, type hierarchy and repeated color meanings. Allow each composition and palette to suit the subject. Keep a brief source record for reused assets and data.
+3. Render the saved file. Run the review harness where available. Open the full renders and print-width proofs. Trace links, verify every label, compare numbers with the underlying data and inspect contrast in grayscale. Check the overview and the target page when available. Resolve warnings, correct the editable source and repeat after changes. A clean report never substitutes for looking.
+4. Check that editing a label and moving a group works. Deliver the editable original and tightly framed PNGs with matching names. Include SVG/PDF when useful, data provenance and required credits. State insertion width, renderer and any remaining verification limits. Keep scratch outputs separate.
