@@ -5,6 +5,7 @@
 #include <sstream>
 
 #include "imu_input.h"
+#include "rotation_session.h"
 #include "lingtouch/engine.h"
 #include "lingtouch/recording.h"
 
@@ -39,13 +40,41 @@ class DebugRecording {
     return recorder_->stop();
   }
 
-  Status frame(Engine& engine, const FrameBundle& frame) {
+  // Zero height explicitly restores the original live pipeline. Keep the choice
+  // local to this device session; recordings and team defaults are unchanged.
+  Status configure_imu_depth(Engine& engine, RotationSession& rotation, const std::string& axes, double height) {
+    std::lock_guard<std::mutex> route(route_mutex_);
+    if (active_) return Status::failure("请先结束调试录制");
+    if (height != 0) {
+      if (!(height >= 0.1 && height <= 3)) return Status::failure("镜头离地高度应在 0.1 到 3 米之间");
+      if (axes.empty() || axes.find_first_not_of("+-xyzXYZ, ") != std::string::npos)
+        return Status::failure("请按实物填写 IMU 三轴在相机中的方向");
+      const auto config = parse_config("imu.axes_in_camera = " + axes, engine.config(), false);
+      if (!config) return Status::failure(config.error());
+      const auto result = rotation.configure_text(format_config(config.value()));
+      if (!result) return result;
+    }
+    imu_height_m_ = height;
+    engine.reset_stream();  // Invalidate both a queued frame and any old in-flight result.
+    return Status::success();
+  }
+
+  void reset_imu_grid(Engine& engine) {
+    std::lock_guard<std::mutex> route(route_mutex_);
+    if (imu_height_m_ != 0) engine.reset_stream();
+  }
+
+  Status frame(Engine& engine, const FrameBundle& frame, RotationSession* rotation = nullptr) {
     std::lock_guard<std::mutex> route(route_mutex_);
     if (active_) {
       recorder_->write_frame(frame);
       return Status::success();
     }
-    return engine.submit_frame(frame);
+    if (imu_height_m_ == 0) return engine.submit_frame(frame);
+    ImuDepthInput input;
+    input.camera_height_m = imu_height_m_;
+    if (rotation) input.pose = rotation->estimate(frame.depth.frame_id, frame.depth.capture_time_ns);
+    return engine.submit_frame(frame, input);
   }
 
   void imu_notify(ImuInput& imu, const uint8_t* data, size_t size, int64_t received_ns) {
@@ -83,6 +112,7 @@ class DebugRecording {
   }
 
  private:
+  double imu_height_m_ = 0;
   ImuAdapter::SampleCallback on_sample_;
   std::unique_ptr<Recorder> recorder_ = make_recorder();
   mutable std::mutex route_mutex_;

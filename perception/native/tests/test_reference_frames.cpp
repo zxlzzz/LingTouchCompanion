@@ -1,5 +1,6 @@
 // 3 张真实参考帧（perception/cs30/reference_*.bin，10/25 PC 端抓取）：跑一遍不崩、输出确定、打印栅格。
 // 这 3 帧基本是近场（约 40% 像素恰为 1、30–42% 为 0），不用来判断几何对不对。
+#include <algorithm>
 #include <cstdio>
 #include <string>
 
@@ -39,10 +40,20 @@ LT_TEST(reference_frames_are_deterministic) {
   DepthPipeline shared(config);
   LT_CHECK(shared.set_intrinsics(in));
   OccupancyGrid first[3];
+  HeightGrid heights[3];
   for (int k = 0; k < 3; ++k) {
     const DepthFrame f = lt_files::read_depth_frame(names[k], static_cast<uint64_t>(k));
     LT_CHECK(f.depth_mm.size() == 640u * 480u);
-    first[k] = shared.process(f);
+    first[k] = shared.process(f, &heights[k]);
+    const HeightGrid& height = heights[k];
+    LT_CHECK(height.source_frame_id == f.frame_id && height.capture_time_ns == f.capture_time_ns);
+    LT_CHECK(height.status == first[k].status);
+    if (height.status != GridStatus::kOk) {
+      LT_CHECK(std::count(height.cells.begin(), height.cells.end(), CellState::kUnknown) == kGridCells);
+    }
+    std::printf("  高度图 %s (%s):", names[k], grid_status_name(height.status));
+    for (auto cell : height.cells) std::printf("%d", static_cast<int>(cell));
+    std::puts("");
     DepthPipeline fresh(config);
     LT_CHECK(fresh.set_intrinsics(in));
     LT_CHECK_MSG(same(first[k], fresh.process(f)), "新建的流水线结果不同");
@@ -56,7 +67,9 @@ LT_TEST(reference_frames_are_deterministic) {
   // 倒序再跑一遍：同一个流水线对象处理过别的帧，结果也不变
   for (int k = 2; k >= 0; --k) {
     const DepthFrame f = lt_files::read_depth_frame(names[k], static_cast<uint64_t>(k));
-    LT_CHECK_MSG(same(first[k], shared.process(f)), "处理顺序影响了结果");
+    HeightGrid height;
+    LT_CHECK_MSG(same(first[k], shared.process(f, &height)), "处理顺序影响了结果");
+    LT_CHECK(height.status == heights[k].status && height.cells == heights[k].cells);
   }
 }
 

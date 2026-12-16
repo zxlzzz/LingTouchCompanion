@@ -15,6 +15,7 @@
 
 #include "../../../../../common/imu_input.h"
 #include "../../../../../common/debug_recording.h"
+#include "../../../../../common/rotation_session.h"
 #include "lingtouch/config.h"
 #include "lingtouch/engine.h"
 #include "android_usb_transport.h"
@@ -49,6 +50,7 @@ struct NativeState {
   std::unique_ptr<Interaction> interaction;
   ImuInput imu;
   DebugRecording recording;
+  RotationSession rotation{"android_live"};
   std::mutex camera_mutex;
   std::unique_ptr<AndroidCs30SensorAdapter> camera;
   AndroidUsbTransport* transport=nullptr; // Valid only while camera_mutex owns camera.
@@ -73,6 +75,7 @@ struct NativeState {
     engine->reset_stream();
     interaction->invalidate();
     std::lock_guard<std::mutex> lock(error_mutex);
+    rotation.reset("camera_stream_reset");
     camera_receiving=false;++preview_epoch;
     received_frames=capture_frame=preview_copies=0;
     last_capture_ns=last_depth_sample_ns=0;
@@ -192,12 +195,15 @@ JNIEXPORT jlong JNICALL Java_com_lingtouch_companion_NativeCore_nativeImuTimeNs(
 
 JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeStartImu(JNIEnv* env, jclass, jlong handle) {
   auto* s = state(handle);
-  const Status started = s->recording.start_imu(s->imu);
+  s->rotation.reset("imu_start");
+  const Status started = s->recording.start_imu(s->imu, [s](const ImuSample& sample) { s->rotation.push(sample); });
   return started ? nullptr : to_jstring(env, started.message);
 }
 
 JNIEXPORT void JNICALL Java_com_lingtouch_companion_NativeCore_nativeStopImu(JNIEnv*, jclass, jlong handle) {
   auto* s = state(handle); s->recording.stop_imu(s->imu);
+  s->rotation.reset("imu_stop");
+  s->recording.reset_imu_grid(*s->engine);
 }
 
 JNIEXPORT void JNICALL Java_com_lingtouch_companion_NativeCore_nativePushImuNotify(
@@ -211,6 +217,62 @@ JNIEXPORT void JNICALL Java_com_lingtouch_companion_NativeCore_nativePushImuNoti
   auto* s = state(handle);
   s->recording.imu_notify(s->imu, reinterpret_cast<const uint8_t*>(data), static_cast<size_t>(size), received_ns);
   env->ReleaseByteArrayElements(bytes, data, JNI_ABORT);
+}
+
+JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeConfigureRotation(
+    JNIEnv* env, jclass, jlong handle, jstring text) {
+  const char* raw = env->GetStringUTFChars(text, nullptr);
+  if (!raw) return nullptr; // JVM has a pending allocation exception.
+  const std::string config(raw);
+  env->ReleaseStringUTFChars(text, raw);
+  const auto result = state(handle)->rotation.configure_text(config);
+  return result ? nullptr : to_jstring(env, result.message);
+}
+
+JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeConfigureImuDepth(
+    JNIEnv* env, jclass, jlong handle, jstring axes, jdouble height) {
+  const char* raw = env->GetStringUTFChars(axes, nullptr);
+  if (!raw) return nullptr;
+  const std::string mount(raw);
+  env->ReleaseStringUTFChars(axes, raw);
+  auto* s = state(handle);
+  const auto result = s->recording.configure_imu_depth(*s->engine, s->rotation, mount, height);
+  if (result) s->interaction->invalidate();
+  return result ? nullptr : to_jstring(env, result.message);
+}
+
+JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeReferenceRotation(
+    JNIEnv* env, jclass, jlong handle) {
+  auto* s = state(handle);
+  const auto result = s->rotation.level_reference(monotonic_time_ns());
+  if (result) s->recording.reset_imu_grid(*s->engine);
+  return result ? nullptr : to_jstring(env, result.message);
+}
+
+JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeRotationSnapshot(
+    JNIEnv* env, jclass, jlong handle) {
+  auto* s = state(handle);
+  std::lock_guard<std::mutex> lock(s->error_mutex);
+  return to_jstring(env, s->rotation.snapshot(s->capture_frame, s->last_capture_ns,
+                                            monotonic_time_ns(), s->camera_receiving));
+}
+
+JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeStartRotationLog(
+    JNIEnv* env, jclass, jlong handle, jstring path) {
+  const char* raw = env->GetStringUTFChars(path, nullptr);
+  if (!raw) return nullptr;
+  const std::string file(raw);
+  env->ReleaseStringUTFChars(path, raw);
+  auto* s = state(handle);
+  const auto result = s->rotation.start_log(file);
+  if (result) s->recording.reset_imu_grid(*s->engine);
+  return result ? nullptr : to_jstring(env, result.message);
+}
+
+JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeStopRotationLog(
+    JNIEnv* env, jclass, jlong handle) {
+  const auto result = state(handle)->rotation.stop_log();
+  return result ? nullptr : to_jstring(env, result.message);
 }
 
 JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeLatestImu(JNIEnv* env, jclass, jlong handle) {
@@ -260,7 +322,7 @@ JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeOpenCame
   auto transport=std::make_unique<AndroidUsbTransport>(std::move(callbacks));s->transport=transport.get();
   s->camera=std::make_unique<AndroidCs30SensorAdapter>(std::move(transport),
       [s](const FrameBundle& frame){
-        const auto result=s->recording.frame(*s->engine, frame);
+        const auto result=s->recording.frame(*s->engine, frame, &s->rotation);
         if(result) {
           std::lock_guard<std::mutex> lock(s->error_mutex);
           s->camera_status={CameraCode::kOk,frame.color?"正在接收深度和彩色":"正在接收深度"};

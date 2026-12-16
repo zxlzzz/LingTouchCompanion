@@ -211,6 +211,10 @@ class HeightView {
   virtual ~HeightView() = default;
   // 结果写进 grid->cells，grid->status 填 kOk
   virtual void build(const std::vector<GroundPoint>& points, HeightGrid* grid) = 0;
+  // 当帧镜头离地高度确定射线起点，供实现验证可见空域。
+  virtual void build(const std::vector<GroundPoint>& points, double /*camera_height_m*/, HeightGrid* grid) {
+    build(points, grid);
+  }
 };
 
 std::unique_ptr<HeightView> make_height_view(const Config& config);

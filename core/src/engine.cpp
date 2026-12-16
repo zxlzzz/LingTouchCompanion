@@ -10,6 +10,7 @@
 
 #include "lingtouch/perception/cs30_calibration.h"
 #include "lingtouch/perception/pipeline.h"
+#include "lingtouch/perception/imu_depth.h"
 #include "monotonic_time.h"
 
 namespace lingtouch {
@@ -148,13 +149,17 @@ void Engine::reset_stream() {
   ++capture_session_;
   pending_ready_ = false;
   pending_intrinsics_.reset();
+  pending_imu_.reset();
   std::lock_guard<std::mutex> result(result_mutex_);
   latest_frame_ = DepthFrame{};
   latest_grid_ = OccupancyGrid{};
+  latest_height_ = HeightGrid{};
   has_frame_ = false;
 }
 
-Status Engine::submit_frame(const FrameBundle& bundle) {
+Status Engine::submit_frame(const FrameBundle& bundle, std::optional<ImuDepthInput> imu) {
+  if (imu && !(imu->camera_height_m >= 0.1 && imu->camera_height_m <= 3))
+    return Status::failure("镜头离地高度应在 0.1 到 3 米之间");
   const DepthFrame& frame = bundle.depth;
   const auto valid = validate_frame(bundle);
   if (!valid) return valid;
@@ -167,6 +172,8 @@ Status Engine::submit_frame(const FrameBundle& bundle) {
   }
   pending_ = frame;
   pending_intrinsics_ = in;
+  pending_imu_ = imu;
+  pending_meaning_ = bundle.calibration->depth_meaning;
   pending_session_ = capture_session_;
   pending_enqueued_ns_ = monotonic_time_ns();
   pending_ready_ = true;
@@ -190,6 +197,7 @@ void Engine::on_frame(const uint8_t* data, size_t size) {
   pending_.frame_id = next_frame_id_++;
   pending_.capture_time_ns = monotonic_time_ns();
   pending_intrinsics_.reset();
+  pending_imu_.reset();
   pending_session_ = capture_session_;
   pending_enqueued_ns_ = monotonic_time_ns();
   pending_ready_ = true;
@@ -197,12 +205,16 @@ void Engine::on_frame(const uint8_t* data, size_t size) {
 }
 
 void Engine::worker_loop() {
+  std::unique_ptr<imu_depth::Processor> projector;
+  imu_depth::Settings settings;
   DepthFrame frame;
   size_frame(&frame);
   for (;;) {
     uint64_t session = 0;
     int64_t enqueued_ns = 0;
     std::optional<CameraIntrinsics> captured_intrinsics;
+    std::optional<ImuDepthInput> imu;
+    DepthMeaning meaning;
     {
       std::unique_lock<std::mutex> lock(pending_mutex_);
       pending_cv_.wait(lock, [this] { return pending_ready_ || stopping_; });
@@ -211,11 +223,14 @@ void Engine::worker_loop() {
       session = pending_session_;
       enqueued_ns = pending_enqueued_ns_;
       captured_intrinsics = pending_intrinsics_;
+      imu = pending_imu_;
+      meaning = pending_meaning_;
       pending_ready_ = false;
     }
     const auto t0 = std::chrono::steady_clock::now();
     const double queue_wait_ms = std::max(0.0,double(monotonic_time_ns()-enqueued_ns)/1000000.0);
     OccupancyGrid grid;
+    HeightGrid height;
     {
       std::lock_guard<std::mutex> lock(pipeline_mutex_);
       {
@@ -230,13 +245,24 @@ void Engine::worker_loop() {
         intrinsics_ = captured_intrinsics;
       }
       frame.intrinsics_id = intrinsics_ ? intrinsics_->id : std::string();
-      grid = pipeline_->process(frame);
+      if (imu) {
+        if (!projector || settings.camera_height_m != imu->camera_height_m) {
+          settings.camera_height_m = imu->camera_height_m;
+          auto created = imu_depth::Processor::create_aligned(config_, settings);
+          if (!created) continue;
+          projector = std::move(created.value());
+        }
+        projector->process_aligned(frame, *captured_intrinsics, meaning, imu->pose, &grid, &height);
+      } else {
+        grid = pipeline_->process(frame, &height);
+      }
     }
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     std::lock_guard<std::mutex> pending(pending_mutex_);
     if (session != capture_session_) continue;
     std::lock_guard<std::mutex> lock(result_mutex_);
     latest_grid_ = grid;
+    latest_height_ = height;
     latest_frame_ = frame;
     has_frame_ = true;
     ++stats_.frames_processed;
@@ -250,8 +276,9 @@ void Engine::worker_loop() {
   }
 }
 
-OccupancyGrid Engine::latest_grid() const {
+OccupancyGrid Engine::latest_grid(HeightGrid* height) const {
   std::lock_guard<std::mutex> lock(result_mutex_);
+  if (height) *height = latest_height_;
   return latest_grid_;
 }
 
@@ -322,7 +349,8 @@ Result<OccupancyGrid> Engine::process_frame(const FrameBundle& bundle) {
 }
 
 Result<LegacyFrame> Engine::encode_legacy(const OccupancyGrid& grid, UnknownCellPolicy policy) const {
-  if (grid.status == GridStatus::kNoFrame || grid.status == GridStatus::kNoCalibration)
+  if (grid.status == GridStatus::kNoFrame || grid.status == GridStatus::kNoCalibration ||
+      grid.status == GridStatus::kPoseUnavailable)
     return Result<LegacyFrame>::failure(std::string("没有可用的栅格（") + grid_status_name(grid.status) + "），不发帧");
   return encode_legacy_frame(grid.cells, policy,
                              LegacyBoardLayout{config_.tactile.mirror_left_right, config_.tactile.module_rot180});
@@ -333,7 +361,8 @@ Result<Pcb12Encoded> Engine::encode_handle(const HandleFrame& frame, UnknownCell
 }
 
 Result<Pcb12Encoded> Engine::encode_travel(const OccupancyGrid& grid, UnknownCellPolicy policy) const {
-  if (grid.status == GridStatus::kNoFrame || grid.status == GridStatus::kNoCalibration)
+  if (grid.status == GridStatus::kNoFrame || grid.status == GridStatus::kNoCalibration ||
+      grid.status == GridStatus::kPoseUnavailable)
     return Result<Pcb12Encoded>::failure(std::string("没有可用的栅格（") + grid_status_name(grid.status) + "），不发帧");
   return encode_handle(travel_frame(grid.cells), policy);
 }

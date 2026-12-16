@@ -14,6 +14,7 @@
 #include <thread>
 #include <vector>
 
+#include "lingtouch/camera_rotation.h"
 #include "lingtouch/config.h"
 #include "lingtouch/modules.h"
 #include "lingtouch/perception/cs30_protocol.h"
@@ -25,6 +26,13 @@
 namespace lingtouch {
 
 class DepthPipeline;
+
+// Present only when live IMU projection was explicitly selected. An invalid
+// estimate still selects this path so a missing reference cannot trigger a fit.
+struct ImuDepthInput {
+  CameraRotationEstimate pose;
+  double camera_height_m = 0;
+};
 
 struct EngineStats {
   AssemblerStats assembler;
@@ -67,10 +75,11 @@ class Engine {
   void reset_stream();
   // 相机驱动（SensorAdapter）拼好整帧后交进来，后台线程计算，不占 USB 线程。
   // reset_stream() 之后，排队中和计算中的旧会话结果都作废。
-  Status submit_frame(const FrameBundle& frame);
+  Status submit_frame(const FrameBundle& frame, std::optional<ImuDepthInput> imu = std::nullopt);
 
   // ---- 结果
-  OccupancyGrid latest_grid() const;
+  // 在同一把锁下取出同一帧的出行图与高度图。
+  OccupancyGrid latest_grid(HeightGrid* height = nullptr) const;
   bool latest_frame(DepthFrame* out) const;
   EngineStats stats() const;
 
@@ -117,12 +126,15 @@ class Engine {
   bool stopping_ = false;
   DepthFrame pending_;
   std::optional<CameraIntrinsics> pending_intrinsics_;
+  std::optional<ImuDepthInput> pending_imu_;
+  DepthMeaning pending_meaning_ = DepthMeaning::kOpticalAxisZ;
   uint64_t capture_session_ = 0;
   uint64_t pending_session_ = 0;
   int64_t pending_enqueued_ns_ = 0;
 
   mutable std::mutex result_mutex_;
   OccupancyGrid latest_grid_;
+  HeightGrid latest_height_;
   DepthFrame latest_frame_;
   bool has_frame_ = false;
   EngineStats stats_;

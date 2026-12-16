@@ -118,7 +118,21 @@ LT_TEST(startup_packets_grid_and_tactile_frame) {
   // 与直接调用流水线的结果完全一致
   DepthPipeline direct(config);
   LT_CHECK(direct.set_intrinsics(in));
-  const OccupancyGrid expected = direct.process(frame);
+  HeightGrid expected_height;
+  const OccupancyGrid expected = direct.process(frame, &expected_height);
+  HeightGrid height;
+  const OccupancyGrid paired = engine.latest_grid(&height);
+  LT_CHECK(height.source_frame_id == paired.source_frame_id && height.capture_time_ns == paired.capture_time_ns);
+  LT_CHECK(height.status == GridStatus::kOk && height.cells == expected_height.cells);
+  LT_CHECK(height.cells[cell_index(5, 4)] == CellState::kOccupied);  // 箱子底部
+  LT_CHECK(height.cells[cell_index(4, 4)] == CellState::kOccupied);  // 箱顶高 0.5 m
+  DepthFrame invalid;
+  invalid.frame_id = frame.frame_id + 1;
+  invalid.capture_time_ns = 123456;
+  const OccupancyGrid invalid_travel = direct.process(invalid, &expected_height);
+  LT_CHECK(invalid_travel.status == GridStatus::kNoCalibration && expected_height.status == invalid_travel.status);
+  LT_CHECK(expected_height.source_frame_id == invalid.frame_id && expected_height.capture_time_ns == 123456);
+  LT_CHECK(expected_height.cells == HeightGrid{}.cells);
   LT_CHECK(g.status == GridStatus::kOk && g.cells == expected.cells);
   LT_CHECK(g.cells[cell_index(3, 4)] == CellState::kOccupied);
 
@@ -168,7 +182,8 @@ LT_TEST(external_frames_and_reset_do_not_republish_old_results) {
   LT_CHECK(wait_for_frame(engine,900,&grid));
   engine.reset_stream();
   DepthFrame result;LT_CHECK(!engine.latest_frame(&result));
-  LT_CHECK(engine.latest_grid().status==GridStatus::kNoFrame);
+  HeightGrid height;
+  LT_CHECK(engine.latest_grid(&height).status == GridStatus::kNoFrame && height.status == GridStatus::kNoFrame);
   f.depth.frame_id=901;LT_CHECK(engine.submit_frame(f));engine.reset_stream();
   std::this_thread::sleep_for(std::chrono::milliseconds(150));
   LT_CHECK(!engine.latest_frame(&result) && engine.latest_grid().status==GridStatus::kNoFrame);

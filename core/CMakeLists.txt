@@ -53,12 +53,13 @@ lingtouch_target_defaults(lingtouch_base)
 
 # 视觉同学：CS30 取流协议、拆帧、几何、0/1/2
 add_subdirectory("${LINGTOUCH_ROOT}/perception/native" "${CMAKE_CURRENT_BINARY_DIR}/perception")
+add_subdirectory("${LINGTOUCH_ROOT}/perception/imu_depth" "${CMAKE_CURRENT_BINARY_DIR}/imu_depth")
 # 离线语音与句式 Agent
 add_subdirectory("${LINGTOUCH_ROOT}/agent/native" "${CMAKE_CURRENT_BINARY_DIR}/agent")
 
 # 给外壳调用的门面
 add_library(lingtouch_engine STATIC src/engine.cpp src/report_json.cpp src/session.cpp src/interaction.cpp src/recording.cpp)
-target_link_libraries(lingtouch_engine PUBLIC lingtouch_base lingtouch_perception lingtouch_agent Threads::Threads)
+target_link_libraries(lingtouch_engine PUBLIC lingtouch_base lingtouch_perception lingtouch_imu_depth lingtouch_agent Threads::Threads)
 lingtouch_target_defaults(lingtouch_engine)
 
 if(LINGTOUCH_BUILD_TESTS)

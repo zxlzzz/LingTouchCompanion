@@ -23,12 +23,14 @@ class DepthPipeline {
   bool has_intrinsics() const { return model_.has_value(); }
   const Config& config() const { return config_; }
 
-  OccupancyGrid process(const DepthFrame& frame);
+  // 同一次处理可选输出配对的高度图，包括失败帧。
+  OccupancyGrid process(const DepthFrame& frame, HeightGrid* height = nullptr);
 
  private:
   Config config_;
   std::optional<DepthCameraModel> model_;
   OccupancyGridBuilder builder_;
+  std::unique_ptr<HeightView> height_view_;
   DepthMask mask_;
   std::vector<Point3> candidates_;
   std::vector<Point3> inliers_;

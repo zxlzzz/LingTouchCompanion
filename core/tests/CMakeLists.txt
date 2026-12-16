@@ -22,6 +22,7 @@ add_executable(speech_roundtrip "${LINGTOUCH_ROOT}/agent/native/tools/speech_rou
 target_link_libraries(speech_roundtrip PRIVATE lingtouch_engine)
 lingtouch_target_defaults(speech_roundtrip)
 lingtouch_add_test(test_config test_config.cpp)
+lingtouch_add_test(test_imu_depth "${LINGTOUCH_ROOT}/perception/imu_depth/tests/test_imu_depth.cpp")
 lingtouch_add_test(test_wit_ble_imu test_wit_ble_imu.cpp)
 lingtouch_add_test(test_recording test_recording.cpp)
 target_compile_definitions(test_recording PRIVATE LINGTOUCH_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/recording")

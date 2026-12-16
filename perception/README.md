@@ -2,7 +2,7 @@
 
 | 目录 | 内容 |
 |---|---|
-| [native/](native/README.md) | C++：CS30 协议、标定解码、取流会话 `cs30_capture`（相机驱动的共用部分）、拆帧、深度几何、地面拟合、9×6 的 0/1/2；旧 `cs30_libusb` 只剩鸿蒙一个默认关闭的诊断选项在用 |
+| [native/](native/README.md) | C++：CS30 协议、标定解码、取流会话 `cs30_capture`（相机驱动的共用部分）、拆帧、深度几何、地面拟合、9×6 出行图和高度图的 0/1/2；旧 `cs30_libusb` 只剩鸿蒙一个默认关闭的诊断选项在用 |
 | [cs30/](cs30/README.md) | CS30 免 SDK 取流的协议材料（10/25 在电脑上做的结论、启动序列、标定 blob、参考帧） |
 | [lab/](lab/README.md) | Python 实验位：可选的离线 RGB-D 原型 |
 | [models/](models/README.md) | 离线原型用的模型 |

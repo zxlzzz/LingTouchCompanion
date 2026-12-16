@@ -15,6 +15,9 @@ const fs = require('fs');
 const root = process.argv[3];
 const assert = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; } };
 assert(core.init() === '', 'init');
+const emptyHeight = JSON.parse(core.gridJson());
+assert(emptyHeight.height_status === 'no_frame' && emptyHeight.height_cells === '2'.repeat(54), 'height before capture');
+assert(emptyHeight.height_max_forward_m === 2, 'default height range');
 const info = core.protocolInfo();
 console.log('protocolInfo', info);
 const n = core.startupStepCount();
@@ -46,6 +49,7 @@ const t0 = Date.now(); let g;
 while (Date.now() - t0 < 5000) { g = JSON.parse(core.gridJson()); if (g.frame_id === 1) break; }
 console.log('transfers', transfers, 'grid', g.status, g.failure, g.cells);
 assert(g.frame_id === 1 && g.status === 'ground_fit_failed' && g.cells === '2'.repeat(54), 'grid');
+assert(g.height_status === g.status && g.height_cells === '2'.repeat(54), 'paired height failure');
 const stats = JSON.parse(core.statsJson()); console.log('stats', stats);
 assert(stats.frames === 1 && stats.incomplete === 0, 'stats');
 assert(core.encodeLatest(0) === undefined && core.lastError().length > 0, 'policy required');
@@ -56,5 +60,9 @@ assert(core.encodeLatestPcb12(0) === undefined && core.lastError().length > 0, '
 const nb = Buffer.from(new Uint8Array(core.encodeLatestPcb12(2))).toString('hex'); console.log('pcb12 raised frame', nb);
 assert(nb === '000000000000273f0f3f', 'pcb12 frame');
 console.log('openFd without libusb:', core.openFd(-1));
+core.resetStream();
+const resetHeight = JSON.parse(core.gridJson());
+assert(resetHeight.frame_id === null && resetHeight.height_status === 'no_frame' &&
+  resetHeight.height_cells === '2'.repeat(54), 'height reset clears old frame');
 console.log(process.exitCode ? 'NAPI TEST FAILED' : 'NAPI TEST PASSED');
 setTimeout(() => process.exit(process.exitCode || 0), 100);

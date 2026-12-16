@@ -48,6 +48,7 @@ class MainActivity : Activity() {
         const val REQUEST_PERMISSIONS = 1
         const val REQUEST_MICROPHONE = 2
         const val POLL_MS = 200L
+        private const val EXPORT_ROTATION = 2
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -66,6 +67,11 @@ class MainActivity : Activity() {
     private lateinit var gridRows: List<TextView>
     private lateinit var handleText: TextView
     private lateinit var imuText: TextView
+    private lateinit var rotationText: TextView
+    private lateinit var rotationMessage: TextView
+    private lateinit var rotationRecordButton: Button
+    private lateinit var rotationExportButton: Button
+    private var pendingRotationExport: String? = null
     private lateinit var policyGroup: RadioGroup
     private lateinit var sendText: TextView
     private lateinit var continuousSwitch: Switch
@@ -126,6 +132,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingRotationExport = savedInstanceState?.getString("rotation_export")
         setContentView(buildUi())
         registerUsbReceiver()
         bindService(Intent(this, StreamService::class.java), connectionToService, Context.BIND_AUTO_CREATE)
@@ -154,6 +161,50 @@ class MainActivity : Activity() {
         unregisterReceiver(usbReceiver)
         unbindService(connectionToService)
         super.onDestroy()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("rotation_export", pendingRotationExport)
+        super.onSaveInstanceState(outState)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun exportRotationLog() {
+        val s = service ?: return
+        if (s.rotationRecording) return
+        val file = s.rotationFile ?: return
+        pendingRotationExport = file.absolutePath
+        try {
+            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/octet-stream"
+                putExtra(Intent.EXTRA_TITLE, file.name)
+            }, EXPORT_ROTATION)
+        } catch (e: Exception) {
+            pendingRotationExport = null
+            planeText.text = "无法打开导出窗口：${e.message}"
+        }
+    }
+
+    @Deprecated("Activity result API retained for this Activity-based app")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != EXPORT_ROTATION) return
+        val source = pendingRotationExport
+        pendingRotationExport = null
+        val uri = data?.data
+        if (resultCode != RESULT_OK || source == null || uri == null) return
+        val resolver = applicationContext.contentResolver
+        Thread {
+            val message = runCatching {
+                java.io.File(source).inputStream().use { input ->
+                    val output = resolver.openOutputStream(uri, "wt") ?: error("无法打开目标文件")
+                    output.use { input.copyTo(it) }
+                }
+                "JSONL 已导出"
+            }.getOrElse { "导出失败：${it.message}，原始日志保留在应用内，可重试" }
+            runOnUiThread { if (!isDestroyed) planeText.text = message }
+        }.start()
     }
 
     private fun registerUsbReceiver() {
@@ -301,6 +352,17 @@ class MainActivity : Activity() {
             "${recording.optLong("bytes_written")} 字节\n${s.recordingPath}" +
             (if (recordingError.isEmpty()) "" else "\n$recordingError")
         preview.update(s)
+        val reading = JSONObject(s.rotationSnapshot)
+        val angles = reading.optJSONObject("angles")
+        rotationText.text = if (angles != null) {
+            "深度帧 ${reading.optLong("frame_id")} · 右偏 %.1f° · 下俯 %.1f° · 顺时针 %.1f°\n最近 IMU 时间差 %.1f ms".format(
+                angles.getDouble("yaw_right_deg"), angles.getDouble("pitch_down_deg"),
+                angles.getDouble("roll_clockwise_deg"), reading.optLong("nearest_delta_ns") / 1000000.0)
+        } else "相对角度：" + reading.optString("status") +
+            if (reading.optString("status") == "ok") "（此姿态欧拉角不唯一，旋转矩阵见日志）" else ""
+        rotationMessage.text = s.rotationMessage
+        rotationRecordButton.text = if (s.rotationRecording) "结束记录" else "开始记录"
+        rotationExportButton.isEnabled = !s.rotationRecording && s.rotationFile != null
         handleText.text = "手柄：" + s.handleLink.state
         renderGrid(JSONObject(NativeCore.nativeGridJson(s.handle)))
         val now = SystemClock.elapsedRealtime()
@@ -341,7 +403,8 @@ class MainActivity : Activity() {
     private fun renderGrid(g: JSONObject) {
         val status = g.getString("status")
         val gridMessage = when (status) {
-            "ok" -> "栅格：正常"
+            "ok" -> if (g.optBoolean("imu_depth")) "栅格：IMU 检障（实验）" else "栅格：正常"
+            "pose_unavailable" -> "栅格：等待 IMU 与水平参考，当前帧未知"
             "ground_fit_failed" -> "栅格：地面拟合失败，整张为未知"
             "no_calibration" -> "栅格：没有可用内参，整张为未知"
             else -> "栅格：未连接"
@@ -351,7 +414,8 @@ class MainActivity : Activity() {
         if (status != lastGridStatus || now - lastGroundAt >= 1000) {
             groundDetailText.text = if (status == "ok") {
                 val ground = g.getJSONObject("ground")
-                "地面估计：离地 %.2f m，俯仰 %.0f°".format(ground.getDouble("height_m"), ground.getDouble("pitch_deg"))
+                val source = if (g.optBoolean("imu_depth")) "IMU 检障" else "地面估计"
+                "$source：离地 %.2f m，俯仰 %.0f°".format(ground.getDouble("height_m"), ground.getDouble("pitch_deg"))
             } else g.optString("failure").let { if (it.isEmpty()) "" else "地面诊断：$it" }
             lastGridStatus = status
             lastGroundAt = now
@@ -457,6 +521,25 @@ class MainActivity : Activity() {
         imuText.text = "IMU：未连接"
         button("扫描并连接 IMU") { service?.imuLink?.scanAndConnect() }
         button("断开 IMU") { service?.imuLink?.disconnect() }
+
+        text(18f).text = "任务二 · 相机相对姿态"
+        rotationText = text().apply { text = "等待深度帧" }
+        text().text = "实验性 IMU 检障 · 仅用于联调。按实物填写方向与高度，启用后重新设置水平参考。"
+        val axes = EditText(this).apply { hint = "IMU 三轴方向，格式如 +z,-x,-y"; column.addView(this) }
+        val lensHeight = EditText(this).apply { hint = "镜头离地高度（米）"; column.addView(this) }
+        button("启用 IMU 检障") {
+            val height = lensHeight.text.toString().toDoubleOrNull() ?: Double.NaN
+            service?.configureImuDepth(axes.text.toString().trim(), height, true)
+            refresh()
+        }
+        button("恢复地面拟合") { service?.configureImuDepth("", 0.0, false); refresh() }
+        button("镜头水平朝前，静止后设为参考") { service?.referenceRotation(); refresh() }
+        rotationRecordButton = button("开始记录") {
+            service?.let { if (it.rotationRecording) it.stopRotationLog() else it.startRotationLog() }
+            refresh()
+        }
+        rotationExportButton = button("导出 JSONL") { exportRotationLog() }.apply { isEnabled = false }
+        rotationMessage = text()
 
         val recordingNote = EditText(this).apply { hint = "调试录制备注（可选）"; column.addView(this) }
         recordingSwitch = Switch(this).apply {
