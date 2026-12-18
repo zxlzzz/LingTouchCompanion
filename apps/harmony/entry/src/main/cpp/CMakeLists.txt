@@ -30,3 +30,7 @@ if(LINGTOUCH_HARMONY_OPTIMIZE AND CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(${target} PRIVATE -O2)
   endforeach()
 endif()
+
+target_sources(entry PRIVATE edge_napi.cpp)
+target_link_libraries(entry PUBLIC libmindspore_lite_ndk.so)
+target_compile_definitions(entry PRIVATE LINGTOUCH_HARMONY_EDGE=1)
