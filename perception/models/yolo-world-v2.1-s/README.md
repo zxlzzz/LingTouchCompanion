@@ -82,7 +82,7 @@ Android 数值来自 12 张固定测试图，每张连续运行 5 次。稳定 P
 
 ## 与统一接口的关系
 
-后续接入时由平台后端实现 `core/include/lingtouch/inference.h` 的 `InferenceBackend::load/run`；本轮只做模型实测，不合并进 App。
+Harmony 试验入口通过原生 Lite 后端实现 `core/include/lingtouch/inference.h` 的 `InferenceBackend::load/run`。详见[运行说明](../../../apps/harmony/README.md)。
 
 ### R3 固定词表试验
 MatePad 用户反馈 R2 杯子、面板可用，钥匙和眼镜均漏检。R3 未在 MatePad 编译或测量耗时和内存。

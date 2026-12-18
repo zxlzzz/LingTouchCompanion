@@ -52,4 +52,4 @@ MatePad Pro + CS30 反馈鼠标和手机容易找到，杯子能检出但与椅�
 - 同名 XML：P50、P95、PSS 和检测数量。
 - `evidence/vivo-meminfo.txt`：`adb shell dumpsys meminfo` 原始摘要。
 
-后续若接入，由平台后端实现 `core/include/lingtouch/inference.h` 中的 `InferenceBackend::load/run`。本轮提交实测记录和复现工具，不合并进 App。
+Harmony 试验入口通过原生 Lite 后端实现 `core/include/lingtouch/inference.h` 的 `InferenceBackend::load/run`。详见[运行说明](../../../apps/harmony/README.md)。

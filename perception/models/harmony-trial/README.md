@@ -18,4 +18,4 @@
 - 先用彩色图检测目标，再由 CS30 深度数据估计目标距离。手柄只呈现反馈。拉远后若没有检测框，先查目标像素大小、分数与阈值。若有框却无距离，再查深度有效性、同步和配准。
 - main 347009c 请求彩色 960×540、深度 640×480。实测流尺寸和相机版本尚未逐次核对。需记录实际帧尺寸，验证补边反变换及中心、四角配准。未验证手柄俯视投射或安全引导。
 - 建议下一轮在固定光照下按物品、实测距离和有无目标保存统计，分别报告命中与误报、热推理 P50/P95、加载耗时和进程 PSS。无须用户拍摄注册照。
-- SHA256SUMS 对应本地试验包的八项资源。在 apps/harmony/entry/src/main/resources/rawfile/models 目录用 sha256sum -c 加清单的绝对路径核对。此处仅归档选型证据，试验代码、模型二进制和个人照片不随本轮提交。正式后端遵循 core/include/lingtouch/inference.h。
+- SHA256SUMS 对应本地试验包的八项资源。在 apps/harmony/entry/src/main/resources/rawfile/models 目录用 sha256sum -c 加清单的绝对路径核对。仓库包含 Harmony 试验代码和五个 MS 模型，不包含本轮五张个人照片。原生后端遵循 core/include/lingtouch/inference.h。

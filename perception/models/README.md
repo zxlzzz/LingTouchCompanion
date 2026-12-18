@@ -26,7 +26,7 @@
 2. 固定版中书包、遥控器、笔记本电脑、键盘由 COCO 处理。World 的 14 个通道中使用其余 10 个。后续开放词汇版应在 COCO 漏掉指定目标时也串行调用 World 复查，即使该目标属于 80 类。两模型不逐帧并跑。
 3. 开放词汇结果必须经过目标存在性验证；不能直接把最高置信度候选当成已找到。
 4. 家电面板文字、按钮含义和图标另用 OCR/小型视觉语言模型，不要求检测模型猜文字。
-5. 后续接入统一实现 `core/include/lingtouch/inference.h`，本轮不改 App 接口。
+5. [Harmony 试验入口](../../apps/harmony/README.md) 通过原生 Lite 后端实现 `core/include/lingtouch/inference.h`，支持单帧、连续找物及按需读面板。
 
 ## 候选模型阶段对比
 

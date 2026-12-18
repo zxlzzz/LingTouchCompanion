@@ -55,4 +55,4 @@ PP-OCRv6 tiny 已在 vivo S30 Pro mini 的独立安卓程序中离线跑通，�
 - 看不清或没有文字时允许低置信度或空结果，不允许凭空猜字。
 - 报告模型加载时间、单次推理平均值、P50、P95，以及空载、加载后和推理峰值的 App 总 PSS。
 
-后续若接入 App，由平台后端实现 `core/include/lingtouch/inference.h` 中的 `InferenceBackend::load/run`。本轮提交独立端侧实测记录，不合并进 App。
+Harmony 试验入口通过原生 Lite 后端实现 `core/include/lingtouch/inference.h` 的 `InferenceBackend::load/run`。详见[运行说明](../../../apps/harmony/README.md)。
