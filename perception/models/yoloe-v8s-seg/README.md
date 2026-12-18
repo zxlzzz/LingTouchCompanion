@@ -1,4 +1,18 @@
-# YOLOE-v8s-seg 端侧实测
+# YOLOE 文本检测与分割评测
+
+## 本轮结论
+
+[Ultralytics YOLOE](https://docs.ultralytics.com/models/yoloe/) 的三个版本均使用文本提示。未使用个人注册照片。下方 640×480 配置和截图仅属早期 v8s 安卓测试。
+
+| 权重 | 黑柄钥匙 | 银色钥匙 | 展开眼镜 | 折叠眼镜 | 插排 | Linux 前向中位数 |
+|---|---:|---:|---:|---:|---:|---:|
+| yoloe-v8s-seg.pt | 0.15 | 0.18 | 24.18 | 12.49 | 0.03 | 376 ms |
+| yoloe-11s-seg.pt | 2.14 | 0.65 | 45.19 | 9.69 | 0.01 | 450 ms |
+| yoloe-11m-seg.pt | 5.13 | 1.15 | 25.05 | 21.35 | 0.04 | 1137 ms |
+
+表中分数为 R3 词表目标峰值百分数，耗时覆盖五组词表，不含文本编码。RGB FP32 NCHW [1,3,640,640]，PT 检测分支实测 [1,50,8400]，4 个框参数、14 类和 32 个掩码系数。未评估掩码质量。仅 11s 展开眼镜超过 30%。11m 的 metal key 在银色钥匙上达到 12.40%，仍不足以触发引导。
+
+安卓 v8s 已导出 yoloe-v8s-seg-480x640.onnx，15 类检测分支和原型按架构推算为 [1,51,6300]、[1,32,120,160]。手机 P50 389–392 ms，稳态 App PSS 约 234 MiB，scene-05 杯子 0.64。11s、11m 未导出 ONNX，未测手机。三版均未尝试 MS 转换，无转换报错，MatePad 耗时、内存、截图均未测。面板文字由 OCR 负责。暂缓接入，若继续评估先在新版 CS30 复测 11s 误报。见 [原始日志](offline5/ye3.log)。
 
 ## 模型与用途
 
@@ -65,3 +79,7 @@ YOLOE 的各图 P50 基本稳定在 389–392 ms，约比同设备 YOLO-World �
 ## 与统一接口的关系
 
 后续若接入，由平台后端实现 `core/include/lingtouch/inference.h` 中的 `InferenceBackend::load/run`。本轮提交候选实测记录，不合并进 App。
+
+### 五图补测（Linux CPU，仅 PT 文本提示）
+offline5/ye3.log 包括官方 v8.3.0 assets 权重 SHA-256 与 75 次推理，按规格、词表编号、图片编号、类别通道、峰值百分数、归一化 xyxy、前向毫秒、提示词记录。summary.txt 每组按黑柄钥匙、银色钥匙、展开眼镜、折叠眼镜、插排列分数，neg 为这三类在其他图片的最高分。0 组沿用 World R3，其余组同时替换三个词。组 0 仅 11s 展开眼镜超过 30%，另两款无命中。未验证分割或 Harmony，不替代新版 CS30 复测。
+复现用 Linux 空目录，放入 offline5 文件及 YOLOworld测试.zip，Ultralytics 8.4.240、Torch 2.6.0 CPU、OpenAI CLIP。依次执行 python prepare.py、OMP_NUM_THREADS=3 python -u ye.py >ye3.log、python ys.py。每张 640 方形输入，等比补边，不含文本编码时间。不要提交原图和生成的 npy。
