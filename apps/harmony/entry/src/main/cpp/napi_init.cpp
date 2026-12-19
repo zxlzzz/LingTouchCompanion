@@ -1,3 +1,4 @@
+#include "find_frames.h"
 // ArkTS（import core from 'libentry.so'）↔ 核心。只做转换，不放业务逻辑。
 //
 // 主应用使用 camera_napi 的异步 SensorAdapter 接口。以下旧协议接口保留供离线工具验证。
@@ -80,6 +81,77 @@ bool get_args(napi_env env, napi_callback_info info, size_t expected, napi_value
 }
 
 bool get_double(napi_env env, napi_value v, double* out) { return napi_get_value_double(env, v, out) == napi_ok; }
+napi_value FindTake(napi_env e,napi_callback_info) {
+  if(!g_interaction || !g_engine)return undefined(e);
+  auto state=g_interaction->state();
+  if(state.mode!=ViewMode::kFind)return undefined(e);
+  auto& q=finding::frames();
+  auto grid=g_engine->latest_grid();
+  std::lock_guard<std::mutex> lock(q.mutex);
+  if(q.active)return undefined(e);
+  if(!q.pending || monotonic_now_ns()-q.pending->depth.capture_time_ns>500000000){
+    q.pending.reset(); q.requested=true; return undefined(e);
+  }
+  q.active=std::move(q.pending);
+  q.target=state.find_target;
+  q.ground={};
+  if(std::abs(grid.capture_time_ns-q.active->depth.capture_time_ns)<150000000)
+    q.ground=grid.ground;
+  const auto& jpeg=q.active->color->jpeg;
+  napi_value v;void* dst=nullptr;
+  if(napi_create_arraybuffer(e,jpeg.size(),&dst,&v)!=napi_ok || !dst){
+    q.active.reset(); return undefined(e);
+  }
+  std::memcpy(dst,jpeg.data(),jpeg.size());
+  return v;
+}
+napi_value FindReset(napi_env e,napi_callback_info){
+  finding::frames().clear();
+  if(g_interaction){
+    auto s=g_interaction->state();
+    if(s.mode==ViewMode::kFind){
+      FindUpdate u;u.target=s.find_target;u.capture_time_ns=monotonic_now_ns();
+      g_interaction->find(u);
+    }
+  }
+  return undefined(e);
+}
+napi_value FindFinish(napi_env e,napi_callback_info info){
+  if(!g_interaction)return str(e,"已失效");
+  napi_value a[6];double v[6]{};
+  if(!get_args(e,info,6,a))return nullptr;
+  for(int i=0;i<6;i++)if(!get_double(e,a[i],&v[i]) || !std::isfinite(v[i])){
+    napi_throw_type_error(e,nullptr,"无效检测框");return nullptr;
+  }
+  auto& q=finding::frames();
+  auto state=g_interaction->state();
+  std::lock_guard<std::mutex> lock(q.mutex);
+  auto f=std::move(q.active);
+  if(!f || state.mode!=ViewMode::kFind || q.target!=state.find_target)return str(e,"已失效");
+  q.requested=true;
+  FindUpdate u;
+  u.target=q.target;u.capture_time_ns=f->depth.capture_time_ns;
+  finding::Box box{v[0],v[1],v[2],v[3]};
+  finding::Hit p{};
+  auto age=monotonic_now_ns()-u.capture_time_ns;
+  bool stale=age<0 || age>1500000000LL;
+  bool dimensions=f->color->resolution.width==v[4] && f->color->resolution.height==v[5];
+  if(stale || !dimensions || !finding::sample(*f,box,p)){
+    g_interaction->find(u);
+    return str(e,stale?"已超时":(!dimensions?"彩色尺寸不匹配":(v[2]>0?"深度不可靠":"")));
+  }
+  double range=std::hypot(std::hypot(p.x,p.y),p.z)*0.001;
+  bool horizontal=finding::horizontal(p,q.ground,u);
+  u.within_reach=range<=0.8;
+  u.seen=horizontal || u.within_reach;
+  int col=int(box.x*kGridCols),row=int(box.y*kGridRows);
+  if(u.within_reach)u.close_view[row*kGridCols+col]=Dot::kRaised;
+  g_interaction->find(u);
+  std::string report="框中心区域约 "+std::to_string(std::lround(range*100))+" cm";
+  if(horizontal)report+=" · 水平偏角 "+std::to_string(std::lround(u.bearing_deg))+"°";
+  if(u.within_reach)report+=" · 近距点位 第"+std::to_string(row+1)+"行 第"+std::to_string(col+1)+"列";
+  return str(e,report);
+}
 
 // ArrayBuffer 或 TypedArray（Uint8Array 等）→ 指针和字节数，不拷贝
 bool get_bytes(napi_env env, napi_value v, const uint8_t** data, size_t* size) {
@@ -463,9 +535,19 @@ napi_value LibusbLog(napi_env env, napi_callback_info) {
 
 }  // namespace
 
+#if defined(LINGTOUCH_HARMONY_EDGE) || defined(EDGE_HOST_TEST)
+void register_edge_stream(napi_env,napi_value);
+napi_value EdgeRun(napi_env, napi_callback_info);
+#endif
 EXTERN_C_START
 static napi_value RegisterExports(napi_env env, napi_value exports) {
   napi_property_descriptor desc[] = {
+#if defined(LINGTOUCH_HARMONY_EDGE) || defined(EDGE_HOST_TEST)
+      {"edgeRun", nullptr, EdgeRun, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"findTake", nullptr, FindTake, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"findFinish", nullptr, FindFinish, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"findReset", nullptr, FindReset, nullptr, nullptr, nullptr, napi_default, nullptr},
+#endif
       {"init", nullptr, Init, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"configureImuDepth", nullptr, ConfigureImuDepth, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"configureRotation", nullptr, ConfigureRotation, nullptr, nullptr, nullptr, napi_default, nullptr},
@@ -499,6 +581,9 @@ static napi_value RegisterExports(napi_env env, napi_value exports) {
       {"libusbLog", nullptr, LibusbLog, nullptr, nullptr, nullptr, napi_default, nullptr},
   };
   napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc);
+#if defined(LINGTOUCH_HARMONY_EDGE) || defined(EDGE_HOST_TEST)
+  register_edge_stream(env,exports);
+#endif
   register_camera_api(env,exports,[]{std::lock_guard<std::mutex> lock(g_mutex);return g_engine;},
     []{std::shared_ptr<Interaction> interaction;
       {std::lock_guard<std::mutex> lock(g_mutex);interaction=g_interaction;}
