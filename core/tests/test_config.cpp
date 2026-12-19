@@ -19,6 +19,7 @@ LT_TEST(defaults_parse_and_cover_every_key) {
   LT_CHECK(cfg.tactile.unknown_cell_policy == UnknownCellPolicy::kFlat);
   LT_CHECK(cfg.tactile.mirror_left_right);
   LT_CHECK(cfg.tactile.module_rot180);
+  LT_CHECK(cfg.find.within_reach_m == 0.8);
   // 输出再读回应得到同样的参数
   Result<Config> again = parse_config(format_config(cfg), Config{}, true);
   LT_CHECK_MSG(again, again.error());

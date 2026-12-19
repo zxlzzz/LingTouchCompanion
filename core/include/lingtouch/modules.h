@@ -11,7 +11,9 @@
 #include <vector>
 
 #include "lingtouch/config.h"
+#include "lingtouch/inference.h"
 #include "lingtouch/result.h"
+#include "lingtouch/session.h"
 #include "lingtouch/tactile.h"
 #include "lingtouch/types.h"
 
@@ -247,6 +249,70 @@ class HazardWatch {
 };
 
 std::unique_ptr<HazardWatch> make_hazard_watch(const Config& config);
+
+// ---------------------------------------------------------------------------
+// FindView：彩色图 + 同组深度 + 地面估计 → 寻物结果（格式见 session.h 的 FindUpdate）
+// 用的一方：App 外壳（鸿蒙、安卓两端都接），由 Session::on_find_target()（或 Interaction::state()）驱动：
+//   - 启动准备完模型目录后调一次 load(model_dir)。
+//   - 收到非空 target（进入寻物或换目标）调 start(target)；不支持的目标返回失败。
+//   - 相机收到带彩色图的 FrameBundle 时，外壳用平台解码器把同帧 frame.color->jpeg 按原分辨率解成
+//     RgbaImage（不要传缩小的预览图），配同时刻的 Engine::latest_grid().ground（超时或不可用传默认
+//     ok = false），在后台线程串行调 process()；结果交给 Session::on_find_update()（或 Interaction::find()）。
+//   - 退出寻物（收到空串）或切后台时调 stop() 清除目标并释放模型。
+//   - 仍留在寻物模式但相机断连、重开流或长时间缺帧时调 reset() 清除跨帧确认状态。
+// 实现的一方：写 make_find_view()，放 perception/native/。预处理（缩放补边、归一化）、模型路由与按需加载、
+//   检测解码、类别阈值、跨帧确认、深度配准测距、地面水平坐标换算和近距 close_view 都在这里完成，两端共用。
+//   推理只通过 backend_factory 创建的 InferenceBackend（inference.h）执行，不直接依赖 MindSpore Lite 或
+//   ONNX Runtime 头文件；模型文件名、输入排布和词表放 model_dir 里，不写死单一后端格式。
+// 合同与边界：
+//   - 同一实例不并发；调用方在后台线程串行调用 load / start / reset / stop / process。
+//   - start(target) 接收用户原词（同 UserCommand::target），内部可做别名映射；无论映射到哪个词表项，
+//     返回的 FindUpdate::target 必须原样保留 start() 收到的 target，否则 Session::on_find_update() 会丢弃。
+//   - FindUpdate::capture_time_ns 必须填 frame.depth.capture_time_ns（主机单调时钟，纳秒）。
+//   - 水平距离（distance_m，米）与水平偏角（bearing_deg，0 = 正前方、向右为正，度）按地面坐标系算，与出行图一致
+//     并遵守 config.depth.image_mirrored。地面估计不可用（!ground.ok）或深度测距不可靠时，不填编造值、不判近距，
+//     返回 seen = false（在 diag->detail 说明原因）。
+//   - within_reach 按水平距离 distance_m <= config.find.within_reach_m 判定（不是相机到目标的直线距离）；
+//     为 true 时按 session.h 约定填充 close_view（9×6 只凸目标，信号位由 Session 保持全平）。
+//   - 未找到、候选待确认、深度不可靠或地面不可用属于正常观测，返回 Result::success 且 seen = false；
+//     未 start、缺彩色/标定、RgbaImage 尺寸或字节数与 frame.color->resolution 不符、或后端报错时返回 Result::failure。
+//   - stop() 清目标、清跨帧状态并释放常驻后端；按需加载当前目标所需模型，避免多模型同时常驻。
+// ---------------------------------------------------------------------------
+struct RgbaImage {
+  int width = 0;
+  int height = 0;
+  std::vector<uint8_t> data;  // 行优先 RGBA_8888，每像素 4 字节（R、G、B、A），共 width * height * 4 字节
+};
+
+struct FindDiagnostics {
+  std::string model;       // 本帧实际跑的模型标识（如 "coco"、"world-m"），未跑模型为空
+  std::string detail;      // 供调试页显示的简短状态（如候选待确认、深度不可靠、地面不可用）
+  double score = 0;        // 目标类别最高候选分数（0–1），无候选为 0
+  bool confirmed = false;  // 是否已通过跨帧确认
+  double infer_ms = 0;     // 本帧推理后端耗时（毫秒）
+};
+
+using InferenceBackendFactory = std::function<std::unique_ptr<InferenceBackend>()>;
+
+class FindView {
+ public:
+  virtual ~FindView() = default;
+  // 校验并登记模型目录（含权重与词表/清单），不要求一次性把全部模型读入内存。
+  virtual Status load(const std::string& model_dir) = 0;
+  // 返回 load() 后支持查找的目标名列表（供调试页展示词表等）。
+  virtual std::vector<std::string> supported_targets() const = 0;
+  // 开始找 target（用户原词）；切换目标时清空上一目标的跨帧状态；未 load 或不支持的名称返回失败。
+  virtual Status start(const std::string& target) = 0;
+  // 清空跨帧确认状态，保留当前目标和已加载模型（相机重连、切流或跳帧后调用）。
+  virtual void reset() = 0;
+  // 结束寻物：清空目标与跨帧状态，并释放常驻推理后端。
+  virtual void stop() = 0;
+  // 处理同一采集组的深度/标定、已解码彩色图与地面估计；diag 可选。
+  virtual Result<FindUpdate> process(const FrameBundle& frame, const RgbaImage& color,
+                                     const GroundEstimate& ground, FindDiagnostics* diag = nullptr) = 0;
+};
+
+std::unique_ptr<FindView> make_find_view(const Config& config, InferenceBackendFactory backend_factory);
 
 // ---------------------------------------------------------------------------
 // RGBInstance：RGB → 掩膜、类别分数；配准深度 → 观测点集合（仅接口）
