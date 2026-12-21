@@ -1,0 +1,35 @@
+# Competition figures
+
+## Choose by claim
+
+| Section | Reader should be able to | Candidate evidence and layout |
+|---|---|---|
+| Need | Locate the difficulty and judge prevalence | A sourced scene locates the obstacle. A chart with population, date and units establishes scale. |
+| Feature | Recognize the action and find the response | Pair a use scene with its result or show relevant UI states in order. |
+| Technical approach | Trace an exchange or explain a transformation | Show device ownership once. Follow with a worked mechanism using one input throughout. |
+| Validation | Compare outcomes under stated conditions | Use matched views for a case and measured series for general performance. |
+| Schedule | Locate the next deliverable and see what is complete | Use a phase Gantt with dated status and milestones. |
+
+Follow the template first. Default to competition treatment for plans. Let a recognizable device, key result or milestone catch the eye. Use dashed boundaries for one named grouping, pale bands for status and small icons for recurring roles. Drop decoration without a distinct meaning. In academic treatment favor direct labels, sparse rules and common scales. Keep essential evidence, source notes, native annotations, grayscale cues and print-size checks in both.
+
+## Work through the composition
+
+- **Layered system.** Place a verified cutout beside each device name where recognition helps. For LingTouch, follow depth and IMU data from CS30 over USB to the mobile host, then the tactile frame over BLE to the handle. Put processing inside the mobile host. Label transport and payload on each link. Distinguish design from deployed behavior.
+- **Cooperation.** Draw actual peers and relay paths. Show the phone or tablet as alternative hosts. A camera-to-handle shortcut would imply a direct link. Add a reverse arrow only for a verified return message. Use a sequence view when timing matters.
+- **UI sequence.** Align equal-height viewports for comparable screens. Preserve aspect ratio, relevant status and navigation. Use a restrained native bezel only when it helps identify the device. Separate desktop and mobile rows if needed. Label mockups explicitly. In a 150 mm row with two 6 mm gaps, three views get 46 mm each. Cover the screen at print width. If the takeaway survives, the screen can serve as device context. If readers need a specific value or control, show a legible crop with a native callout or split the row. Never reconstruct text as if it appeared in a capture.
+- **Scene and detail.** Keep enough context to see the action. Outline the crop on the wide shot and connect it to a larger inset. For a separate output, verify orientation and trace it to the input by frame ID or logs accounting for latency. Give unrelated photos separate panel labels without a causal arrow. Identify each as an independent observation. Label a rendered dot pattern as a diagram. Only a verified observation supports a claim about physical actuation. Match framing, scale and conditions for comparisons or state differences.
+- **Evidence in paired views.** Label the relationship next to the arrow. Use solid for verified live results and dashed for offline replay or simulation when these meanings are available. State which process actually ran. For example, “离线回放生成的触点指令” establishes a computed command only. Hide the caption and check whether a reader could mistake it for live pin movement. Keep architecture arrows about data flow independent of this convention.
+- **Schedule.** Group tasks by actual phases. Align bars to one dated axis, mark deliverables with diamonds and show the status date. Distinguish complete, active and planned work with text or patterns as well as pale fills. Split bars only at verified progress boundaries. Elapsed time alone cannot establish completion.
+
+## Preserve the evidence
+
+Keep the original file. Use a reversible mask for a device silhouette. Retain ports, contact points and scale references. Inspect edges against light and dark backgrounds. Put the replaceable image, crop marker, leaders, highlight and native labels in a named group. Adjust the crop and check anchor positions in a copy. Align comparable panels to a shared baseline with consistent gutters. Give a detail extra area when it carries the finding. Use (a), (b) in reading order for individually referenced panels and match the caption and prose.
+
+| Source | Action |
+|---|---|
+| Market chart or small result table | Verify values, units, period, denominator and source. Rebuild a native chart or table in the document style. Keep exact values in a table when lookup matters. Never guess obscured digits. |
+| Paper diagram or presentation slide | If clutter, embedded captions, dark styling or tiny text impede reading, redraw only the supported relations in native vectors. Cite the original and identify the adaptation. Check permissions. |
+| Photograph, UI capture or primary visual result | Keep the evidence intact. Crop irrelevant margins and add external callouts. Preserve meaningful dark backgrounds. Obtain a better source or use a larger detail if needed. |
+| Watermark, unclear rights or unavailable data | Seek an authorized original or independently sourced evidence. Preserve required credits. Omit the unsupported claim or flag the gap. Never erase a watermark to imply ownership. |
+
+At insertion size inspect essential text inside screenshots manually. Apply the same 9 pt default to explanatory labels. For a 46 mm crop at 300 ppi use at least 544 visible source pixels across. Upsampling cannot restore detail.

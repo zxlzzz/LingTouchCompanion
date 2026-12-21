@@ -1,6 +1,6 @@
 ---
 name: lingtouch-figures
-description: Create, revise or inspect editable Figma and PowerPoint figures for LingTouch competition documents and reports. Use for document illustrations, 比赛文档配图、技术路线图、架构图、算法示意图、交互流程图、实验图表 and FIG/PPTX figure exports.
+description: Plan, create, revise or inspect editable Figma and PowerPoint figures for LingTouch competition documents and reports. Use for document illustrations, 计划书章节配图、实物与界面组图、甘特图、技术路线图、架构图、算法示意图、交互流程图、实验图表 and FIG/PPTX figure exports.
 ---
 
 # LingTouch document figures
@@ -19,11 +19,11 @@ Default to a competition document. When the user delegates or asks for direct wo
 
 Identify the question a reader can answer faster by looking. If selecting figures, skip paragraphs that would only become a row of labels. Suggest a more informative comparison, mechanism or annotation. When the user requests a specific drawing, honor it.
 
-Read [visual reasoning and layout](references/design.md). For LingTouch content read [source map and worked examples](references/project.md). Follow the relevant pointers and view the most useful example. Check units, direction, names, status and evidence. Do not invent measurements, hardware details or features. Ask about conflicts that would change the message.
+Read [visual reasoning and layout](references/design.md). For chapter planning, mixed media, schedules or external figures, apply [competition examples and source decisions](references/competition.md) before choosing assets. Map each claim to evidence and a visual operation. Combine redundant views. For LingTouch content read [source map and worked examples](references/project.md). Follow the relevant pointers and view the most useful example. Check units, direction, names, status and evidence. Do not invent measurements, hardware details or features. Ask about conflicts that would change the message.
 
 ## Create and check
 
-1. Follow [production and review](references/production.md). Respect the requested format. Otherwise choose a locally verifiable editable route. Use native text, geometry and charts. Preserve originals. Use one figure per frame or slide.
+1. Follow [production and review](references/production.md). Respect the requested format. Otherwise choose a locally verifiable editable route. Use native text, geometry and charts. Keep photos and captured screens replaceable with editable annotation layers. Preserve originals. Use one figure per frame or slide.
 2. For multiple figures, agree on terminology, units, orientation, type hierarchy and repeated color meanings. Allow each composition and palette to suit the subject. Keep a brief source record for reused assets and data.
-3. Render the saved file. Run the review harness where available. Open the full renders and print-width proofs. Trace links, verify every label, compare numbers with the underlying data and inspect contrast in grayscale. Check the overview and the target page when available. Resolve warnings, correct the editable source and repeat after changes. A clean report never substitutes for looking.
+3. Render the saved file. Run the review harness where available. Open the full renders and print-width proofs. Trace links, verify every label, compare numbers with the underlying data and inspect contrast in grayscale. Check the overview and the target page when available. For DOCX follow the Word checks in the production guide. Resolve warnings, correct the editable source and repeat after changes. A clean report never substitutes for looking.
 4. Check that editing a label and moving a group works. Deliver the editable original and tightly framed PNGs with matching names. Include SVG/PDF when useful, data provenance and required credits. State insertion width, renderer and any remaining verification limits. Keep scratch outputs separate.
