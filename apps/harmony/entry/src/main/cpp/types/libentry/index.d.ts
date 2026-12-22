@@ -155,3 +155,16 @@ export const referenceRotation: () => string;
 export const startRotationLog: (path: string) => string;
 export const stopRotationLog: () => string;
 export const rotationSnapshot: () => string;
+export interface EdgePrediction {
+  data: ArrayBuffer;
+  loadMs: number;
+  predictMs: number[];
+  pssKiB: number;
+}
+export const edgeRun: (id: number, model: ArrayBuffer, batch: ArrayBuffer) => Promise<EdgePrediction>;
+
+export const streamRun: (id: number, model: ArrayBuffer, input: ArrayBuffer) => Promise<EdgePrediction>;
+export const streamRelease: () => void;
+export const findTake: () => ArrayBuffer | undefined;
+export const findFinish: (x: number, y: number, w: number, h: number, width: number, height: number) => string;
+export const findReset: () => void;

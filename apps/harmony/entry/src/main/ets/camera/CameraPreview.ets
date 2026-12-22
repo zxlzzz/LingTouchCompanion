@@ -96,6 +96,12 @@ class PreviewResource {
 export class CameraPreview {
   private active: boolean = false;
   private generation: number = 0;
+  private trialJpeg: ArrayBuffer | undefined = undefined;
+  private trialTime: number = 0;
+  trialSnapshot(): ArrayBuffer | undefined {
+    return this.active && Date.now()-this.trialTime<1500 ? this.trialJpeg : undefined;
+  }
+  trialGeneration(): number { return this.generation; }
   private epoch: number = -1;
   private receiving: boolean = false;
   private color: PreviewLane = new PreviewLane();
@@ -208,6 +214,7 @@ export class CameraPreview {
 
   private clear(message: string): void {
     this.generation++;
+    this.trialJpeg = undefined;
     this.nativePreviewMs = -1; this.workerTransitMs = -1;
     this.depthDataText = ''; this.depthPixelCheck = '尚未检查';
     this.clearLane(this.color);
@@ -342,6 +349,10 @@ export class CameraPreview {
       if (frame.colorJpeg.byteLength === 0) throw new Error('当前帧没有彩色图像');
       source = image.createImageSource(frame.colorJpeg);
       const map = await source.createPixelMap({ desiredSize: { width: 480, height: 270 } });
+      if (this.valid(generation, frame.epoch)) {
+        this.trialJpeg = frame.colorJpeg;
+        this.trialTime = Date.now();
+      }
       this.publish(lane, map, frame, generation);
     } catch (e) {
       if (this.valid(generation, frame.epoch)) {
