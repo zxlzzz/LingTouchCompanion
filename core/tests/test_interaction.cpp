@@ -11,8 +11,9 @@ LT_TEST(shared_interaction_connects_agent_session_and_encoder) {
   if(encoded)LT_CHECK(decode_pcb12(encoded.value().bytes).main[cell_index(5,1)]==Dot::kRaised);
   LT_CHECK(runtime.text("前面有什么"));LT_CHECK(runtime.state().announcement.find("左前方")!=std::string::npos);
   LT_CHECK(runtime.text("帮我找水杯"));LT_CHECK(runtime.state().find_target=="水杯");LT_CHECK(runtime.encode(UnknownCellPolicy::kFlat));
-  FindUpdate f;f.target="水杯";f.seen=true;f.within_reach=true;f.capture_time_ns=monotonic_time_ns();f.close_view[8]=Dot::kRaised;
-  runtime.find(f);LT_CHECK(runtime.encode(UnknownCellPolicy::kFlat));
+  FindUpdate f;f.target="水杯";f.state=FindState::kReachable;f.distance_m=0.6;f.capture_time_ns=monotonic_time_ns();f.close_view[8]=Dot::kRaised;
+  runtime.find(f);const auto near_frame=runtime.encode(UnknownCellPolicy::kFlat);LT_CHECK(near_frame);
+  if(near_frame)LT_CHECK(decode_pcb12(near_frame.value().bytes).main[8]==Dot::kRaised);
   runtime.invalidate();const auto blank=runtime.encode(UnknownCellPolicy::kFlat);LT_CHECK(blank);
   if(blank)for(auto d:decode_pcb12(blank.value().bytes).main)LT_CHECK(d==Dot::kFlat);
   runtime.text("不找了");LT_CHECK(runtime.state().mode==ViewMode::kTravel);

@@ -269,13 +269,14 @@ std::unique_ptr<HazardWatch> make_hazard_watch(const Config& config);
 //   - start(target) 接收用户原词（同 UserCommand::target），内部可做别名映射；无论映射到哪个词表项，
 //     返回的 FindUpdate::target 必须原样保留 start() 收到的 target，否则 Session::on_find_update() 会丢弃。
 //   - FindUpdate::capture_time_ns 必须填 frame.depth.capture_time_ns（主机单调时钟，纳秒）。
-//   - 水平距离（distance_m，米）与水平偏角（bearing_deg，0 = 正前方、向右为正，度）按地面坐标系算，与出行图一致
-//     并遵守 config.depth.image_mirrored。地面估计不可用（!ground.ok）或深度测距不可靠时，不填编造值、不判近距，
-//     返回 seen = false（在 diag->detail 说明原因）。
-//   - within_reach 按水平距离 distance_m <= config.find.within_reach_m 判定（不是相机到目标的直线距离）；
-//     为 true 时按 session.h 约定填充 close_view（9×6 只凸目标，信号位由 Session 保持全平）。
-//   - 未找到、候选待确认、深度不可靠或地面不可用属于正常观测，返回 Result::success 且 seen = false；
-//     未 start、缺彩色/标定、RgbaImage 尺寸或字节数与 frame.color->resolution 不符、或后端报错时返回 Result::failure。
+//   - 未找到或候选待确认返回 kNotSeen。确认目标后，即使 !ground.ok 也保留识别结果；深度或水平参考
+//     不可靠时返回 kDetected，并在可选的 diag->detail 说明原因。上述正常观测都返回 Result::success。
+//   - 有可靠水平参考（如有效 ground 或经验证的水平桌面）和有效目标深度时返回 kLocated。
+//     按出行图的地面坐标系算水平距离（米）和偏角（度，正前方为 0，向右为正），遵守
+//     config.depth.image_mirrored；不能用相机到目标的直线距离代替水平距离。
+//   - 仅当 distance_m <= config.find.within_reach_m 且能分离出可靠的目标轮廓时，改为 kReachable，
+//     按 session.h 填充 close_view；不能把整个检测框或框内的桌面当成目标。
+//   - 未 start、缺彩色/标定、RgbaImage 尺寸或字节数与 frame.color->resolution 不符、或后端报错时返回 Result::failure。
 //   - stop() 清目标、清跨帧状态并释放常驻后端；按需加载当前目标所需模型，避免多模型同时常驻。
 // ---------------------------------------------------------------------------
 struct RgbaImage {
@@ -313,6 +314,33 @@ class FindView {
 };
 
 std::unique_ptr<FindView> make_find_view(const Config& config, InferenceBackendFactory backend_factory);
+
+// ---------------------------------------------------------------------------
+// TextReader：单张原分辨率彩色图 → 文字及其在图中的位置。无需深度、地面估计或寻物会话。
+// 用的一方：外壳在后台串行调用 load(model_dir)、按需 read(color)、stop()；同一实例不并发。
+// 实现的一方：在 perception/native/ 写 make_text_reader()，用 backend_factory 创建推理后端。
+//   检测、裁剪、识别、词表解码和坐标还原两端共用。模型清单和配套词表从 model_dir 读取。
+// ---------------------------------------------------------------------------
+struct TextRegion {
+  std::string text;  // 单个文字区域的 UTF-8 文本，非空
+  double confidence = 0;  // 识别分数 [0, 1]，不是文字检测分数
+  // 原图左上角为原点，向右、向下为正。x/y 是框左上角，横纵分别除以原图宽高。
+  // 去掉模型缩放和补边后裁到图内，宽高为正，0 <= x < x+width <= 1，y 同理。
+  double x = 0, y = 0, width = 0, height = 0;
+};
+
+class TextReader {
+ public:
+  virtual ~TextReader() = default;
+  virtual Status load(const std::string& model_dir) = 0;
+  // 成功时每个区域单独返回；没有可信文字返回成功的空列表。
+  // 未加载、图像尺寸或字节数无效、后端或解码出错时返回失败。
+  virtual Result<std::vector<TextRegion>> read(const RgbaImage& color) = 0;
+  // 释放模型和缓存，可重复调用；再次使用前重新 load。
+  virtual void stop() = 0;
+};
+
+std::unique_ptr<TextReader> make_text_reader(InferenceBackendFactory backend_factory);
 
 // ---------------------------------------------------------------------------
 // RGBInstance：RGB → 掩膜、类别分数；配准深度 → 观测点集合（仅接口）

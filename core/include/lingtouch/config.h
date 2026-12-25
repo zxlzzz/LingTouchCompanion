@@ -70,7 +70,7 @@ struct HeightViewParams {
 
 // 寻物（FindView，见 modules.h）。
 struct FindParams {
-  double within_reach_m = 0;  // 目标水平距离不超过这个值时判为近距（within_reach）
+  double within_reach_m = 0;  // 寻物近距触点允许的最大水平距离（米）
 };
 
 // IMU 和相机在头戴件上怎么装（相机坐标：x 右、y 下、z 前，见 modules.h）。装法没定时都为空。

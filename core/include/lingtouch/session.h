@@ -24,8 +24,8 @@
 //   换模式：每次换都说一句现在是哪张图；几种画面靠这句区分，手柄上不另做标记
 //   出行图：travel_frame(grid.cells)——主阵就是出行图，信号位是主阵的缩略（C4-AI 决赛版）
 //   高度图：主阵就是 HeightGrid（它的 row 0 最高，放在主阵最远那一行）；信号位全平
-//   找东西：还没走近时手柄全平，看到目标后远处每 3 秒报一次方向和距离（C4-AI 决赛版）；
-//           within_reach 时主阵 = close_view、信号位全平（C4-AI 决赛版）
+//   找东西：只识别到目标时提示暂时无法确定距离；已定位后每 3 秒报一次方向和距离。
+//           进入 kReachable 时提示已靠近，主阵显示 close_view；其余状态主阵全平。信号位全平。
 //   楼梯（平常）：出行图、高度图下看到楼梯时说一句大概位置、往上还是往下、大概几级，只报不引导；
 //           同一段楼梯不反复报（怎么算同一段由实现定）
 //   对准楼梯：用户觉得自己对不准时说"帮我对准楼梯"进来。先用语音引导转到正对最近一级（face_deg 回到 0 附近），
@@ -85,16 +85,23 @@ struct Announcement {
   int64_t time_ns = 0;  // 主机单调时钟
 };
 
-// 寻物交回来的结果，每处理完一帧交一次。
+// 寻物每帧只交一个状态，可以直接进入任一状态。丢失目标或定位失效时不沿用上一帧的距离和触点。
+enum class FindState : uint8_t {
+  kNotSeen,    // 未看到或候选尚未确认
+  kDetected,   // 已确认目标，但无法可靠定位
+  kLocated,    // 水平定位可靠，尚未走近或近距轮廓不可靠
+  kReachable,  // 水平距离不超过 find.within_reach_m 且 close_view 可用
+};
+
 struct FindUpdate {
   std::string target;         // 在找的东西，和 on_find_target() 给的一样
-  bool seen = false;          // 这一帧看到了没有；没看到时下面几项不用
+  FindState state = FindState::kNotSeen;
+  // 仅 kLocated / kReachable 填写方向和距离。
   double bearing_deg = 0;     // 方向：0 = 正前方，向右为正（地面坐标，同出行图）
   double distance_m = 0;      // 到目标的水平距离
-  bool within_reach = false;  // 进到 0.8 m 内，该在手柄上放大显示了
-  // within_reach 时的放大图：只凸目标；比例和窗口位置由寻物定（C4-AI 决赛版是 5 cm 一格、窗口以目标为中心）
+  // 仅 kReachable 填写 9×6 近距放大图，窗口以目标为中心，只凸目标，比例由寻物定。
   std::array<Dot, kGridCells> close_view{};
-  int64_t capture_time_ns = 0;
+  int64_t capture_time_ns = 0;  // 所有状态都填 frame.depth.capture_time_ns（主机单调时钟，纳秒）
 };
 
 // 构造时的可选项；不填用默认值。
