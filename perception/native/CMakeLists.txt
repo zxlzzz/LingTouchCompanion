@@ -7,6 +7,8 @@ add_library(lingtouch_perception STATIC
   src/uvc_frame_assembler.cpp
   src/depth_geometry.cpp
   src/ground_fit.cpp
+  src/find_view.cpp
+  src/text_reader.cpp
   src/occupancy.cpp
   src/height_view.cpp
   src/pipeline.cpp)

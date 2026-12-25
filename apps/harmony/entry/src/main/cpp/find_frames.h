@@ -1,5 +1,5 @@
 #pragma once
-#include "find_range.h"
+#include "lingtouch/find_range.h"
 #include <mutex>
 namespace lingtouch::finding {
 // CameraWorker and UI run in separate N-API environments. Keep exactly one
@@ -7,7 +7,10 @@ namespace lingtouch::finding {
 struct Frames {
   std::mutex mutex;
   bool requested=false;
+  uint64_t generation=0;
   std::shared_ptr<const FrameBundle> pending,active;
+  std::shared_ptr<const FrameBundle> preview, previous, trial;
+  GroundEstimate trial_ground;
   std::string target;
   GroundEstimate ground;
   void offer(const FrameBundle& f){
@@ -19,6 +22,8 @@ struct Frames {
   }
   void clear(){
     std::lock_guard<std::mutex> l(mutex);
+    ++generation;
+    preview.reset(); previous.reset(); trial.reset();
     pending.reset();active.reset();requested=false;
   }
 };

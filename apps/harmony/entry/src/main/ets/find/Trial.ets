@@ -1,7 +1,10 @@
-import core from 'libentry.so';
+import nativeEntry from 'libentry.so';
+import { EdgePrediction, NativeEntry } from '../../cpp/types/libentry/index';
 import { common } from '@kit.AbilityKit';
 import { image } from '@kit.ImageKit';
 import { util } from '@kit.ArkTS';
+
+const core: NativeEntry = nativeEntry as NativeEntry;
 
 export const COCO: string[] = '人 自行车 汽车 摩托车 飞机 公交车 火车 卡车 船 红绿灯 消防栓 停止标志 停车计时器 长椅 鸟 猫 狗 马 羊 牛 大象 熊 斑马 长颈鹿 书包 雨伞 手提包 领带 行李箱 飞盘 双板滑雪板 单板滑雪板 球 风筝 棒球棒 棒球手套 滑板 冲浪板 网球拍 瓶子 酒杯 杯子 叉子 刀 勺子 碗 香蕉 苹果 三明治 橙子 西兰花 胡萝卜 热狗 披萨 甜甜圈 蛋糕 椅子 沙发 盆栽 床 餐桌 马桶 电视 笔记本电脑 鼠标 遥控器 键盘 手机 微波炉 烤箱 烤面包机 水槽 冰箱 书 时钟 花瓶 剪刀 泰迪熊 吹风机 牙刷'.split(' ');
 export const WORLD: string[] = '钥匙 遥控器 笔记本电脑 耳机 充电器 书包 台灯 眼镜 水壶 插座 空调遥控器 打印机 显示器 键盘'.split(' ');
@@ -23,6 +26,7 @@ export class Trial {
   box: TargetBox | undefined = undefined;
   width: number = 0;
   height: number = 0;
+  benchmark: boolean = false;
   streaming: boolean = false;
   cancelled: boolean = false;
   private resident: string = '';
@@ -40,11 +44,20 @@ export class Trial {
         raw.buffer as ArrayBuffer : raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer;
     }
     if (this.cancelled) throw new Error('寻物已结束');
-    const result = keep ? await core.streamRun(id, bytes, input.buffer as ArrayBuffer) :
-      await core.edgeRun(id, bytes, input.buffer as ArrayBuffer);
+    const modelId = useM ? 4 : id;
+    const batch = input.buffer as ArrayBuffer;
+    const result: EdgePrediction = keep ? await core.streamRun(modelId, bytes, batch) :
+      (this.benchmark ? await core.edgeRun(modelId, bytes, batch, 25) : await core.edgeRun(modelId, bytes, batch));
     if (keep) this.resident = file;
     const pss = result.pssKiB > 0 ? (result.pssKiB / 1024).toFixed(1) + ' MiB' : '不可读';
-    const times = result.predictMs.map((ms: number) => ms.toFixed(1)).join(' / ');
+    let times: string = result.predictMs.map((ms: number) => ms.toFixed(1)).join(' / ');
+    if (this.benchmark) {
+      const sorted: number[] = result.predictMs.slice().sort((a: number, b: number) => a - b);
+      const p50: number = sorted[Math.ceil(sorted.length * 0.50) - 1];
+      const p95: number = sorted[Math.ceil(sorted.length * 0.95) - 1];
+      times = 'P50 ' + p50.toFixed(1) + ' ms，P95 ' + p95.toFixed(1) +
+        ' ms（预热 3 次，有效 ' + sorted.length + ' 次）\n原始耗时 ' + times;
+    }
     this.metrics.push((id === 1 ? (useM ? 'World M · ' : 'World S · ') : '') + file + ' 加载 ' + result.loadMs.toFixed(1) +
       ' ms，逐次推理 ' + times + ' ms，进程 PSS ' + pss);
     return new Float32Array(result.data);
@@ -154,10 +167,10 @@ export class Trial {
       rect.h = out[3*n+best]/scale/this.height;
       if (!(rect.w>0 && rect.h>0 && rect.w<=2 && rect.h<=2)) return '无效候选框';
       this.box = rect;
-      const side = rect.x<0.4?'左侧':(rect.x>0.6?'右侧':'中间');
-      return (id===0?'COCO':'World')+' · '+target+' · '+side+' · '+Math.round(score*100)+'%';
+      const side = rect.x<0.4?'左':(rect.x>0.6?'右':'中');
+      return '找到 '+target+'，置信度 '+(score*100).toFixed(1)+'%，'+side;
     }
-    return '本帧未找到'+target;
+    return '未找到 '+target+'（最高置信度 '+(Math.max(0,peak)*100).toFixed(1)+'%）';
   }
 
   // Single-column panel trial. Group active rows, then crop the original RGBA frame.

@@ -1,5 +1,5 @@
 import { image } from '@kit.ImageKit';
-import { CameraPreviewFrame, CameraState } from 'libentry.so';
+import { CameraDepthDiagnostics, CameraPreviewFrame, CameraState } from '../../cpp/types/libentry/index';
 
 export interface PreviewSource {
   cameraStatus(): CameraState;
@@ -97,6 +97,7 @@ export class CameraPreview {
   private active: boolean = false;
   private generation: number = 0;
   private trialJpeg: ArrayBuffer | undefined = undefined;
+  trialFrameId: number = 0;
   private trialTime: number = 0;
   trialSnapshot(): ArrayBuffer | undefined {
     return this.active && Date.now()-this.trialTime<1500 ? this.trialJpeg : undefined;
@@ -351,6 +352,7 @@ export class CameraPreview {
       const map = await source.createPixelMap({ desiredSize: { width: 480, height: 270 } });
       if (this.valid(generation, frame.epoch)) {
         this.trialJpeg = frame.colorJpeg;
+        this.trialFrameId = frame.frameId;
         this.trialTime = Date.now();
       }
       this.publish(lane, map, frame, generation);
@@ -373,7 +375,7 @@ export class CameraPreview {
 
   private async checkDepthPixels(lane: PreviewLane, map: image.PixelMap, frame: CameraPreviewFrame,
     generation: number): Promise<void> {
-    const stats = frame.depthDiagnostics;
+    const stats: CameraDepthDiagnostics | undefined = frame.depthDiagnostics;
     if (stats === undefined) return;
     if (lane !== this.depth || lane.timedOut || !this.valid(generation, frame.epoch)) return;
     this.depthDataText = `深度样本帧 ${frame.frameId}：采集深度 ${stats.minNonZeroMm}～${stats.maxMm} mm，` +

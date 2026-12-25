@@ -1,4 +1,4 @@
-#include "find_range.h"
+#include "lingtouch/find_range.h"
 #include <cassert>
 #include <iostream>
 using namespace lingtouch;
@@ -22,6 +22,13 @@ int main(){
   GroundEstimate g;g.ok=true;g.normal={0,-1,0};
   FindUpdate u;
   assert(horizontal({300,0,400},g,u) && std::abs(u.distance_m-.5)<.001 && u.bearing_deg>36);
+  // Camera height can exceed the configured reach. Only ground-plane distance
+  // should contribute to the decision.
+  constexpr double reach = 0.8;
+  const Hit inside{0,850,790};
+  assert(std::hypot(inside.y, inside.z) * .001 > reach);
+  assert(horizontal(inside,g,u) && u.distance_m <= reach);
+  assert(horizontal({0,850,810},g,u) && u.distance_m > reach);
   assert(!horizontal(p,GroundEstimate{},u));
   c.intrinsics.width=640;assert(!sample(f,b,p));c.intrinsics.width=960;
   f.depth.depth_mm.assign(640*480,0);assert(!sample(f,b,p));

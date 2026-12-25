@@ -32,6 +32,7 @@ android {
         }
     }
 
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -42,4 +43,18 @@ kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
+}
+
+// Only consume headers. The bundled speech runtime implements API 22.
+val ortHeaders by configurations.creating
+dependencies {
+    ortHeaders("com.microsoft.onnxruntime:onnxruntime-android:1.22.0@aar")
+}
+val unpackOrtHeaders by tasks.registering(Sync::class) {
+    from({ zipTree(ortHeaders.singleFile) }) { include("headers/**") }
+    into(layout.buildDirectory.dir("ort"))
+}
+tasks.configureEach {
+    if (name.startsWith("configureCMake") || name.startsWith("buildCMake") || name == "preBuild")
+        dependsOn(unpackOrtHeaders)
 }

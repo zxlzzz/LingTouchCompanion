@@ -161,10 +161,72 @@ export interface EdgePrediction {
   predictMs: number[];
   pssKiB: number;
 }
-export const edgeRun: (id: number, model: ArrayBuffer, batch: ArrayBuffer) => Promise<EdgePrediction>;
+export const edgeRun: (id: number, model: ArrayBuffer, batch: ArrayBuffer, samples?: number) => Promise<EdgePrediction>;
 
 export const streamRun: (id: number, model: ArrayBuffer, input: ArrayBuffer) => Promise<EdgePrediction>;
 export const streamRelease: () => void;
 export const findTake: () => ArrayBuffer | undefined;
-export const findFinish: (x: number, y: number, w: number, h: number, width: number, height: number) => string;
+export const findProcess: (rgba: ArrayBuffer, width: number, height: number, directory: string) => Promise<string>;
 export const findReset: () => void;
+
+// The native loader exposes the N-API exports as the default module object.
+export interface NativeEntry {
+  init: () => string;
+  protocolInfo: () => ProtocolInfo;
+  startupStepCount: () => number;
+  startupStep: (index: number) => StartupStep;
+  onStartupResponse: (index: number, data: ArrayBuffer) => string;
+  finishStartup: () => string;
+  resetStream: () => void;
+  pushIsoTransfer: (buffer: ArrayBuffer, descs: Int32Array) => void;
+  gridJson: () => string;
+  statsJson: () => string;
+  deviceSummary: () => string;
+  configText: () => string;
+  configUnknownPolicy: () => number;
+  encodeLatest: (policy: number) => ArrayBuffer | undefined;
+  encodeLatestPcb12: (policy: number) => ArrayBuffer | undefined;
+  lastError: () => string;
+  planeCheck: () => string;
+  saveLatestFrame: (path: string) => string;
+  processFrameFile: (path: string) => string;
+  openFd: (fd: number) => string;
+  closeFd: () => void;
+  libusbLog: () => string;
+  startImu: () => string;
+  stopImu: () => void;
+  pushImuNotify: (data: ArrayBuffer) => void;
+  latestImu: () => string;
+  recordingTask: (operation: string, directory: string, note: string) => Promise<string>;
+  recordingStats: () => string;
+  interactionState: () => string;
+  submitText: (text: string) => string;
+  handleButton: () => void;
+  voiceBegin: (mode?: string) => string;
+  voiceCancel: () => void;
+  voiceTask: (operation: string, text: string, pcm: ArrayBuffer) => Promise<VoiceTaskResult>;
+  cameraSetUsbHandler: (handler: (command: CameraUsbCommand) => void) => void;
+  cameraCompleteUsb: (id: number, code: number, message: string, data: ArrayBuffer, devices: CameraUsbDevice[]) => void;
+  cameraOperation: (operation: string, deviceId: string, color: boolean) => Promise<CameraResult>;
+  cameraStatus: () => CameraState;
+  cameraPreview: (afterFrameId: number, channels?: number) => CameraPreviewFrame | undefined;
+  configureImuDepth: (axes: string, height: number) => string;
+  configureRotation: (configText: string) => string;
+  referenceRotation: () => string;
+  startRotationLog: (path: string) => string;
+  stopRotationLog: () => string;
+  rotationSnapshot: () => string;
+  edgeRun: (id: number, model: ArrayBuffer, batch: ArrayBuffer, samples?: number) => Promise<EdgePrediction>;
+  streamRun: (id: number, model: ArrayBuffer, input: ArrayBuffer) => Promise<EdgePrediction>;
+  streamRelease: () => void;
+  findTake: () => ArrayBuffer | undefined;
+  trialPin: (id: number, jpeg: ArrayBuffer) => boolean;
+  findSingle: (rgba: ArrayBuffer, width: number, height: number, directory: string, target: string) => Promise<string>;
+  readText: (rgba: ArrayBuffer, width: number, height: number, directory: string) => Promise<string>;
+  trialRange: (x: number, y: number, w: number, h: number) => number;
+  findProcess: (rgba: ArrayBuffer, width: number, height: number, directory: string) => Promise<string>;
+  findReset: () => void;
+}
+
+declare const core: NativeEntry;
+export default core;

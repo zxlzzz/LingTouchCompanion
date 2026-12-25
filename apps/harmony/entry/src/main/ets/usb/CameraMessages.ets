@@ -1,4 +1,4 @@
-import { CameraState, CameraPreviewFrame } from 'libentry.so';
+import { CameraState, CameraPreviewFrame } from '../../cpp/types/libentry/index';
 import { BusinessError } from '@kit.BasicServicesKit';
 
 // FD is the only capture transport. System USB supplies permission and the fd.

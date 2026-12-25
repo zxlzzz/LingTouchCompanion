@@ -32,6 +32,8 @@ class CameraPreview(
     private val depthView: ImageView,
     private val status: TextView,
 ) {
+    @Volatile private var latestColor: Bitmap? = null
+    fun latestColorBitmap(): Bitmap? = latestColor?.copy(Bitmap.Config.ARGB_8888, false)
     private val main = Handler(Looper.getMainLooper())
     private val decoders = Array(2) { Executors.newFixedThreadPool(2) }
     private val gate = PreviewGate()
@@ -57,6 +59,7 @@ class CameraPreview(
 
     fun clear(message: String = "尚无相机画面") {
         gate.reset()
+        latestColor = null
         colorView.setImageDrawable(null); depthView.setImageDrawable(null)
         shown.fill(0); ageMs.fill(-1.0); errors.fill("")
         setStatus(message)
@@ -116,7 +119,12 @@ class CameraPreview(
                             decodeMs[channel] = (finished - task.started).toDouble()
                             errors[channel] = failure
                             if (failure.isEmpty() && result != null) {
-                                (if (channel == 0) colorView else depthView).setImageBitmap(result)
+                                if (channel == 0) {
+                                    // The OCR worker holds a strong reference while copying.
+                                    // Leave displayed frames to GC, just like the ImageView.
+                                    latestColor = result
+                                    colorView.setImageBitmap(result)
+                                } else depthView.setImageBitmap(result)
                                 shown[channel] = frame.frameId
                                 ageMs[channel] = frame.captureAgeMs + SystemClock.elapsedRealtime() - arrived
                             } else result?.recycle()

@@ -1,4 +1,5 @@
 #include "find_frames.h"
+#include "edge_backend.h"
 // ArkTS（import core from 'libentry.so'）↔ 核心。只做转换，不放业务逻辑。
 //
 // 主应用使用 camera_napi 的异步 SensorAdapter 接口。以下旧协议接口保留供离线工具验证。
@@ -81,12 +82,52 @@ bool get_args(napi_env env, napi_callback_info info, size_t expected, napi_value
 }
 
 bool get_double(napi_env env, napi_value v, double* out) { return napi_get_value_double(env, v, out) == napi_ok; }
+// Pin the exact preview capture before asynchronous single-frame inference.
+napi_value TrialPin(napi_env e,napi_callback_info info) {
+  napi_value args[2]; double id=0; void* data=nullptr; size_t size=0;
+  if (!get_args(e,info,2,args) || !get_double(e,args[0],&id) ||
+      napi_get_arraybuffer_info(e,args[1],&data,&size)!=napi_ok || !data) return boolean(e,false);
+  std::shared_ptr<Engine> engine;
+  { std::lock_guard<std::mutex> lock(g_mutex); engine=g_engine; }
+  if (!engine) return boolean(e,false);
+  const auto grid=engine->latest_grid();
+  auto& q=finding::frames();
+  std::lock_guard<std::mutex> lock(q.mutex);
+  q.trial.reset();
+  for (const auto& f : {q.preview,q.previous}) {
+    if (!f || double(f->depth.frame_id)!=id || !f->color ||
+        f->color->jpeg.size()!=size || std::memcmp(f->color->jpeg.data(),data,size)!=0) continue;
+    q.trial=f;
+    q.trial_ground={};
+    if (std::abs(grid.capture_time_ns-f->depth.capture_time_ns)<150000000)
+      q.trial_ground=grid.ground;
+    return boolean(e,true);
+  }
+  return boolean(e,false);
+}
+
+napi_value TrialRange(napi_env e,napi_callback_info info) {
+  napi_value args[4]; finding::Box b{};
+  if (!get_args(e,info,4,args) || !get_double(e,args[0],&b.x) || !get_double(e,args[1],&b.y) ||
+      !get_double(e,args[2],&b.w) || !get_double(e,args[3],&b.h)) return num(e,0);
+  auto& q=finding::frames();
+  std::shared_ptr<const FrameBundle> frame;
+  GroundEstimate ground;
+  { std::lock_guard<std::mutex> lock(q.mutex); frame=std::move(q.trial); ground=q.trial_ground; }
+  finding::Hit hit{}; FindUpdate update{};
+  if (!frame || !finding::sample(*frame,b,hit) || !finding::horizontal(hit,ground,update)) return num(e,0);
+  return num(e,std::lround(update.distance_m*100));
+}
+
 napi_value FindTake(napi_env e,napi_callback_info) {
-  if(!g_interaction || !g_engine)return undefined(e);
-  auto state=g_interaction->state();
+  std::shared_ptr<Interaction> interaction;
+  std::shared_ptr<Engine> current_engine;
+  { std::lock_guard<std::mutex> lock(g_mutex); interaction = g_interaction; current_engine = g_engine; }
+  if(!interaction || !current_engine)return undefined(e);
+  auto state=interaction->state();
   if(state.mode!=ViewMode::kFind)return undefined(e);
   auto& q=finding::frames();
-  auto grid=g_engine->latest_grid();
+  auto grid=current_engine->latest_grid();
   std::lock_guard<std::mutex> lock(q.mutex);
   if(q.active)return undefined(e);
   if(!q.pending || monotonic_now_ns()-q.pending->depth.capture_time_ns>500000000){
@@ -105,54 +146,259 @@ napi_value FindTake(napi_env e,napi_callback_info) {
   std::memcpy(dst,jpeg.data(),jpeg.size());
   return v;
 }
+#if defined(LINGTOUCH_HARMONY_EDGE) || defined(EDGE_HOST_TEST)
+struct FindJob {
+  napi_async_work work{};
+  napi_deferred promise{};
+  std::shared_ptr<Interaction> interaction;
+  std::shared_ptr<const FrameBundle> frame;
+  GroundEstimate ground;
+  Config config;
+  RgbaImage color;
+  std::string directory, target, error;
+  uint64_t generation = 0;
+  FindDiagnostics diagnostics;
+  FindUpdate update;
+  bool single = false;
+};
+
+std::mutex g_find_worker_mutex;
+std::unique_ptr<FindView> g_find_view;
+std::string g_find_directory;
+uint64_t g_find_generation = 0;
+
+void ExecuteFind(napi_env, void* data) {
+  auto& job = *static_cast<FindJob*>(data);
+  std::lock_guard<std::mutex> serial(g_find_worker_mutex);
+  if (!g_find_view || g_find_directory != job.directory || g_find_generation != job.generation) {
+    auto view = make_find_view(job.config, make_harmony_lite_backend);
+    const auto loaded = view->load(job.directory);
+    if (!loaded) { job.error = loaded.message; return; }
+    g_find_view = std::move(view);
+    g_find_directory = job.directory;
+    g_find_generation = job.generation;
+  }
+  const auto started = g_find_view->start(job.target);
+  if (!started) { job.error = started.message; return; }
+  if (job.single) g_find_view->reset();
+  auto result = g_find_view->process(*job.frame, job.color, job.ground, &job.diagnostics);
+  if (job.single) g_find_view->reset();
+  if (!result) { job.error = result.error(); return; }
+  job.update = result.value();
+  const auto& d = job.diagnostics;
+  if (job.single && d.candidate) {
+    finding::Hit hit{};
+    if (finding::sample(*job.frame,{d.center_x,d.center_y,d.box_w,d.box_h},hit) &&
+        finding::horizontal(hit,job.ground,job.update))
+      job.update.state = FindState::kLocated;
+  }
+}
+
+void CompleteFind(napi_env env, napi_status status, void* data) {
+  std::unique_ptr<FindJob> job(static_cast<FindJob*>(data));
+  auto& frames = finding::frames();
+  {
+    std::lock_guard<std::mutex> lock(frames.mutex);
+    const auto state = job->interaction->state();
+    if (status != napi_ok || frames.generation != job->generation ||
+        (!job->single && (state.mode != ViewMode::kFind || state.find_target != job->target ||
+        monotonic_now_ns()-job->frame->depth.capture_time_ns > 3000000000LL))) {
+      std::lock_guard<std::mutex> worker(g_find_worker_mutex);
+      if (g_find_generation == job->generation) g_find_view.reset();
+      napi_resolve_deferred(env,job->promise,str(env,"已失效"));
+    } else if (!job->error.empty()) {
+      napi_reject_deferred(env,job->promise,str(env,job->error));
+    } else {
+      if (job->single) {
+        const auto& d = job->diagnostics;
+        const auto score = std::to_string(std::lround(d.score*100)) + "%";
+        std::string report = d.candidate
+            ? "找到 " + job->target + "，置信度 " + score + "，" +
+                (d.center_x<0.4 ? "左" : d.center_x>0.6 ? "右" : "中")
+            : "未找到 " + job->target + "（最高置信度 " + score + "）";
+        if (d.candidate && job->update.state == FindState::kLocated)
+          report += "，水平距离 " + std::to_string(std::lround(job->update.distance_m*100)) + " cm";
+        napi_resolve_deferred(env,job->promise,str(env,report));
+      } else {
+        job->interaction->find(job->update);
+        const auto& diag = job->diagnostics;
+        std::string report = diag.model + " · " + diag.detail + " · " +
+            std::to_string(std::lround(diag.infer_ms)) + " ms";
+        if (job->update.state == FindState::kLocated || job->update.state == FindState::kReachable) {
+          report += " · 水平距离 " + std::to_string(std::lround(job->update.distance_m*100)) + " cm";
+          if (job->update.state == FindState::kReachable) report += " · 近距点位";
+        }
+        napi_resolve_deferred(env,job->promise,str(env,report));
+      }
+    }
+  }
+  napi_delete_async_work(env,job->work);
+}
+
+napi_value QueueFind(napi_env env, napi_callback_info info, bool single) {
+  napi_value args[5], promise, label;
+  if (!get_args(env,info,single ? 5 : 4,args)) return nullptr;
+  auto job = std::make_unique<FindJob>();
+  job->single = single;
+  if (single) {
+    char target[256]; size_t count=0;
+    if (napi_get_value_string_utf8(env,args[4],target,sizeof(target),&count)!=napi_ok ||
+        count==0 || count>=sizeof(target)-1) {
+      napi_throw_type_error(env,nullptr,"无效寻物目标");
+      return nullptr;
+    }
+    job->target.assign(target,count);
+  }
+  int32_t width = 0, height = 0;
+  void* pixels = nullptr;
+  size_t size = 0, length = 0;
+  if (napi_get_value_int32(env,args[1],&width)!=napi_ok ||
+      napi_get_value_int32(env,args[2],&height)!=napi_ok ||
+      width<=0 || height<=0 || width>4096 || height>4096 ||
+      napi_get_arraybuffer_info(env,args[0],&pixels,&size)!=napi_ok ||
+      !pixels || size != size_t(width)*height*4 ||
+      napi_get_value_string_utf8(env,args[3],nullptr,0,&length)!=napi_ok ||
+      length==0 || length>4096) {
+    napi_throw_type_error(env,nullptr,"Invalid find frame");
+    return nullptr;
+  }
+  std::vector<char> directory(length+1);
+  if (napi_get_value_string_utf8(env,args[3],directory.data(),directory.size(),&length)!=napi_ok) return nullptr;
+  job->directory.assign(directory.data(),length);
+  {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    job->interaction = g_interaction;
+  }
+  auto config = default_config();
+  if (!job->interaction || !config) {
+    napi_throw_error(env,nullptr,"Find engine is unavailable");
+    return nullptr;
+  }
+  job->config = config.value();
+  auto& frames = finding::frames();
+  {
+    std::lock_guard<std::mutex> lock(frames.mutex);
+    auto& frame = single ? frames.trial : frames.active;
+    if (!frame) {
+      napi_create_promise(env,&job->promise,&promise);
+      napi_resolve_deferred(env,job->promise,str(env,"已失效"));
+      return promise;
+    }
+    job->frame = std::move(frame);
+    job->generation = frames.generation;
+    job->ground = single ? frames.trial_ground : frames.ground;
+    if (!single) {
+      job->target = frames.target;
+      frames.requested = true;
+    }
+  }
+  const auto* source = static_cast<const uint8_t*>(pixels);
+  job->color = {width,height,std::vector<uint8_t>(source,source+size)};
+  napi_create_string_utf8(env,"FindProcess",NAPI_AUTO_LENGTH,&label);
+  if (napi_create_promise(env,&job->promise,&promise)!=napi_ok ||
+      napi_create_async_work(env,nullptr,label,ExecuteFind,CompleteFind,job.get(),&job->work)!=napi_ok ||
+      napi_queue_async_work(env,job->work)!=napi_ok) {
+    if (job->work) napi_delete_async_work(env,job->work);
+    napi_throw_error(env,nullptr,"Cannot queue FindView");
+    return nullptr;
+  }
+  job.release();
+  return promise;
+}
+#endif
+
+napi_value FindProcess(napi_env env, napi_callback_info info) { return QueueFind(env,info,false); }
+napi_value FindSingle(napi_env env, napi_callback_info info) { return QueueFind(env,info,true); }
+
+struct OcrJob {
+  napi_async_work work{};
+  napi_deferred promise{};
+  RgbaImage image;
+  std::string directory, error, text;
+};
+
+void ExecuteOcr(napi_env, void* data) {
+  auto& job=*static_cast<OcrJob*>(data);
+  static std::mutex mutex;
+  static std::unique_ptr<TextReader> reader;
+  static std::string directory;
+  std::lock_guard<std::mutex> guard(mutex);
+  try {
+    if (!reader || directory!=job.directory) {
+      auto next=make_text_reader(make_harmony_lite_backend);
+      const auto status=next->load(job.directory);
+      if (!status) { job.error=status.message; return; }
+      reader=std::move(next);
+      directory=job.directory;
+    }
+    const auto result=reader->read(job.image);
+    if (!result) { job.error=result.error(); return; }
+    for (const auto& line : result.value()) {
+      if (!job.text.empty()) job.text+='\n';
+      job.text+=line.text;
+    }
+  } catch (const std::exception& e) { job.error=e.what(); }
+}
+
+void CompleteOcr(napi_env env,napi_status status,void* data) {
+  std::unique_ptr<OcrJob> job(static_cast<OcrJob*>(data));
+  if (status!=napi_ok || !job->error.empty())
+    napi_reject_deferred(env,job->promise,str(env,job->error.empty() ? "OCR 已取消" : job->error));
+  else napi_resolve_deferred(env,job->promise,str(env,job->text));
+  napi_delete_async_work(env,job->work);
+}
+
+napi_value ReadText(napi_env env,napi_callback_info info) {
+  napi_value args[4], label, promise;
+  if (!get_args(env,info,4,args)) return nullptr;
+  int32_t width=0,height=0;
+  void* pixels=nullptr;
+  size_t size=0,length=0;
+  if (napi_get_value_int32(env,args[1],&width)!=napi_ok ||
+      napi_get_value_int32(env,args[2],&height)!=napi_ok ||
+      width<=0 || height<=0 || width>4096 || height>4096 ||
+      napi_get_arraybuffer_info(env,args[0],&pixels,&size)!=napi_ok || !pixels ||
+      size!=size_t(width)*height*4 ||
+      napi_get_value_string_utf8(env,args[3],nullptr,0,&length)!=napi_ok || length==0 || length>4096) {
+    napi_throw_type_error(env,nullptr,"Invalid OCR request");
+    return nullptr;
+  }
+  auto job=std::make_unique<OcrJob>();
+  std::vector<char> directory(length+1);
+  if (napi_get_value_string_utf8(env,args[3],directory.data(),directory.size(),&length)!=napi_ok) return nullptr;
+  job->directory.assign(directory.data(),length);
+  const auto* first=static_cast<const uint8_t*>(pixels);
+  job->image={width,height,std::vector<uint8_t>(first,first+size)};
+  napi_create_string_utf8(env,"ReadText",NAPI_AUTO_LENGTH,&label);
+  if (napi_create_promise(env,&job->promise,&promise)!=napi_ok ||
+      napi_create_async_work(env,nullptr,label,ExecuteOcr,CompleteOcr,job.get(),&job->work)!=napi_ok ||
+      napi_queue_async_work(env,job->work)!=napi_ok) {
+    if (job->work) napi_delete_async_work(env,job->work);
+    napi_throw_error(env,nullptr,"Cannot queue OCR");
+    return nullptr;
+  }
+  job.release();
+  return promise;
+}
+
 napi_value FindReset(napi_env e,napi_callback_info){
+  std::shared_ptr<Interaction> interaction;
+  { std::lock_guard<std::mutex> lock(g_mutex); interaction = g_interaction; }
   finding::frames().clear();
-  if(g_interaction){
-    auto s=g_interaction->state();
+#if defined(LINGTOUCH_HARMONY_EDGE) || defined(EDGE_HOST_TEST)
+  // An active worker owns the backend until its completion callback.
+  std::unique_lock<std::mutex> worker(g_find_worker_mutex, std::try_to_lock);
+  if (worker.owns_lock()) g_find_view.reset();
+#endif
+  if(interaction){
+    auto s=interaction->state();
     if(s.mode==ViewMode::kFind){
       FindUpdate u;u.target=s.find_target;u.capture_time_ns=monotonic_now_ns();
-      g_interaction->find(u);
+      interaction->find(u);
     }
   }
   return undefined(e);
 }
-napi_value FindFinish(napi_env e,napi_callback_info info){
-  if(!g_interaction)return str(e,"已失效");
-  napi_value a[6];double v[6]{};
-  if(!get_args(e,info,6,a))return nullptr;
-  for(int i=0;i<6;i++)if(!get_double(e,a[i],&v[i]) || !std::isfinite(v[i])){
-    napi_throw_type_error(e,nullptr,"无效检测框");return nullptr;
-  }
-  auto& q=finding::frames();
-  auto state=g_interaction->state();
-  std::lock_guard<std::mutex> lock(q.mutex);
-  auto f=std::move(q.active);
-  if(!f || state.mode!=ViewMode::kFind || q.target!=state.find_target)return str(e,"已失效");
-  q.requested=true;
-  FindUpdate u;
-  u.target=q.target;u.capture_time_ns=f->depth.capture_time_ns;
-  finding::Box box{v[0],v[1],v[2],v[3]};
-  finding::Hit p{};
-  auto age=monotonic_now_ns()-u.capture_time_ns;
-  bool stale=age<0 || age>1500000000LL;
-  bool dimensions=f->color->resolution.width==v[4] && f->color->resolution.height==v[5];
-  if(stale || !dimensions || !finding::sample(*f,box,p)){
-    g_interaction->find(u);
-    return str(e,stale?"已超时":(!dimensions?"彩色尺寸不匹配":(v[2]>0?"深度不可靠":"")));
-  }
-  double range=std::hypot(std::hypot(p.x,p.y),p.z)*0.001;
-  bool horizontal=finding::horizontal(p,q.ground,u);
-  u.within_reach=range<=0.8;
-  u.seen=horizontal || u.within_reach;
-  int col=int(box.x*kGridCols),row=int(box.y*kGridRows);
-  if(u.within_reach)u.close_view[row*kGridCols+col]=Dot::kRaised;
-  g_interaction->find(u);
-  std::string report="框中心区域约 "+std::to_string(std::lround(range*100))+" cm";
-  if(horizontal)report+=" · 水平偏角 "+std::to_string(std::lround(u.bearing_deg))+"°";
-  if(u.within_reach)report+=" · 近距点位 第"+std::to_string(row+1)+"行 第"+std::to_string(col+1)+"列";
-  return str(e,report);
-}
-
 // ArrayBuffer 或 TypedArray（Uint8Array 等）→ 指针和字节数，不拷贝
 bool get_bytes(napi_env env, napi_value v, const uint8_t** data, size_t* size) {
   return lingtouch_napi_bytes(env, v, data, size);
@@ -544,8 +790,12 @@ static napi_value RegisterExports(napi_env env, napi_value exports) {
   napi_property_descriptor desc[] = {
 #if defined(LINGTOUCH_HARMONY_EDGE) || defined(EDGE_HOST_TEST)
       {"edgeRun", nullptr, EdgeRun, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"findProcess", nullptr, FindProcess, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"findSingle", nullptr, FindSingle, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"readText", nullptr, ReadText, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"trialPin", nullptr, TrialPin, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"trialRange", nullptr, TrialRange, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"findTake", nullptr, FindTake, nullptr, nullptr, nullptr, napi_default, nullptr},
-      {"findFinish", nullptr, FindFinish, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"findReset", nullptr, FindReset, nullptr, nullptr, nullptr, napi_default, nullptr},
 #endif
       {"init", nullptr, Init, nullptr, nullptr, nullptr, napi_default, nullptr},

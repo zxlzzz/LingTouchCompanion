@@ -1,7 +1,10 @@
 /** FD authorization bridge. All camera control and streaming stay in C++. */
 import { usbManager, BusinessError } from '@kit.BasicServicesKit';
-import core, { CameraUsbCommand, CameraUsbDevice, CameraResult } from 'libentry.so';
+import nativeEntry from 'libentry.so';
+import { NativeEntry, CameraUsbCommand, CameraUsbDevice, CameraResult, CameraState } from '../../cpp/types/libentry/index';
 import { CameraCode, UsbOperation, cameraErrorText } from './CameraMessages';
+
+const core: NativeEntry = nativeEntry as NativeEntry;
 
 const OK = 0;
 const DISCONNECTED = 8;
@@ -151,7 +154,7 @@ export class Cs30UsbController {
         }
         if (!this.wanted) return '';
         this.status = '正在启动深度和彩色取流';
-        const result = await core.cameraOperation('connectFd', dev.name, true);
+        const result: CameraResult = await core.cameraOperation('connectFd', dev.name, true);
         this.applyResult(result);
         return result.code === OK ? '' : result.message;
       } catch (e) { this.status = '连接失败：' + cameraErrorText(e as Error); return this.status; }
@@ -170,7 +173,7 @@ export class Cs30UsbController {
         if (!usbManager.hasRight(dev.name) && !await usbManager.requestRight(dev.name)) return 'USB 未授权';
         if (!this.wanted) return '';
         // Reopen the pipe as well as restarting the stream after a fault.
-        const result = await core.cameraOperation('connectFd', dev.name, true);
+        const result: CameraResult = await core.cameraOperation('connectFd', dev.name, true);
         this.applyResult(result); return result.code === OK ? '' : result.message;
       } finally { this.busy = false; }
     });
@@ -182,7 +185,7 @@ export class Cs30UsbController {
       if (!this.registered) return '';
       this.busy = true;
       try {
-        const result = await core.cameraOperation('close', '', true);
+        const result: CameraResult = await core.cameraOperation('close', '', true);
         this.status = result.code === OK ? '未连接' : result.message; this.path = '';
         if (result.code !== OK) {
           this.recoveryError = result.message;
@@ -205,7 +208,7 @@ export class Cs30UsbController {
   }
 
   private applyResult(result: CameraResult): void {
-    const status = core.cameraStatus();
+    const status: CameraState = core.cameraStatus();
     this.healthySince = 0; this.status = status.message;
     this.path = result.code === OK ? 'fd' : '';
     if (result.code !== OK) {
@@ -234,14 +237,14 @@ export class Cs30UsbController {
   private poll(): void {
     if (!this.wanted || this.busy) return;
     if (this.path !== '') {
-      const status = core.cameraStatus(); this.status = status.message; this.updateDiagnostics(status.diagnostics);
+      const status: CameraState = core.cameraStatus(); this.status = status.message; this.updateDiagnostics(status.diagnostics);
       if (this.recoverable(status.code)) {
         if (this.firstCause === '') this.firstCause = status.message;
         this.updateDiagnostics(status.diagnostics);
         this.scheduleRetry(status.code); this.path = ''; this.busy = true;
         this.enqueue(async () => {
           try {
-            const closed = await core.cameraOperation('close', '', true);
+            const closed: CameraResult = await core.cameraOperation('close', '', true);
             if (closed.code !== OK) this.recoveryError = closed.message;
             this.updateDiagnostics(this.nativeDiagnostics);
             return '';
@@ -274,7 +277,7 @@ export class Cs30UsbController {
       try {
         if (!this.wanted) return '';
         this.status = '正在恢复深度和彩色取流';
-        const result = await core.cameraOperation('connectFd', dev.name, true);
+        const result: CameraResult = await core.cameraOperation('connectFd', dev.name, true);
         this.applyResult(result); return '';
       } catch (e) {
         this.status = '恢复相机失败：' + cameraErrorText(e as Error);

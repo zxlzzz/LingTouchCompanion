@@ -332,6 +332,11 @@ napi_value camera_preview(napi_env e,napi_callback_info i) {
     api->preview_requested=true;
     if(!api->receiving || !api->preview || api->preview->depth.frame_id<=after)return empty(e);
     frame=api->preview;epoch=api->preview_epoch;
+    if ((channels&1) && frame->color) {
+      auto& q=finding::frames();
+      std::lock_guard<std::mutex> guard(q.mutex);
+      if (q.preview!=frame) { q.previous=q.preview; q.preview=frame; }
+    }
     if((channels&2) && (api->last_depth_diagnostics_ns==0 ||
         preview_started-api->last_depth_diagnostics_ns>=5000000000LL)){
       inspect_depth=true;api->last_depth_diagnostics_ns=preview_started;

@@ -14,7 +14,10 @@ set(LINGTOUCH_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 add_subdirectory("${LINGTOUCH_ROOT}/core" "${CMAKE_CURRENT_BINARY_DIR}/lingtouch_core")
 
 add_library(lingtouch_jni SHARED jni_bridge.cpp cs30_sensor_adapter.cpp android_usb_transport.cpp)
-target_link_libraries(lingtouch_jni PRIVATE usb-1.0 lingtouch_engine)
+target_sources(lingtouch_jni PRIVATE vision_session.cpp)
+target_include_directories(lingtouch_jni SYSTEM PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../../build/ort/headers")
+target_link_libraries(lingtouch_jni PRIVATE usb-1.0 lingtouch_engine
+  "${CMAKE_CURRENT_SOURCE_DIR}/../jniLibs/${ANDROID_ABI}/libonnxruntime.so")
 if(ANDROID)
   target_link_libraries(lingtouch_jni PRIVATE log)
 endif()

@@ -8,7 +8,7 @@ let tick, enumerationFails=true, nativeCloseFails=false;
 const core={cameraSetUsbHandler:()=>{},cameraStatus:()=>({code:0,receiving:true,diagnostics:''}),
   cameraOperation:async()=>{if(nativeCloseFails)throw new Error('native close rejected');return {code:11,message:'close failed'};}};
 const usbManager={getDevices:()=>{if(enumerationFails)throw new Error('enumeration failed');return [];}};
-const ctx={core,usbManager,setInterval:fn=>(tick=fn,1),clearInterval:()=>{},setTimeout,clearTimeout};
+const ctx={nativeEntry:core,usbManager,setInterval:fn=>(tick=fn,1),clearInterval:()=>{},setTimeout,clearTimeout};
 vm.runInNewContext(stripTypeScriptTypes(read('CameraMessages.ets')+'\n'+read('Cs30UsbController.ets')+
   '\nglobalThis.Controller=Cs30UsbController;'),ctx);
 (async()=>{
