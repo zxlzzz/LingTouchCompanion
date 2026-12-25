@@ -1,0 +1,83 @@
+archive,screenshot,model,target,page_result,displayed_detection_percent,inference_stages
+coco1.zip,coco1/screenshot_20261222_213818_com.lingtouch.compani.jpg,COCO,杯子,找到,60,detector
+coco1.zip,coco1/screenshot_20261222_213835_com.lingtouch.compani.jpg,COCO,杯子,找到,51,detector
+coco1.zip,coco1/screenshot_20261222_213905_com.lingtouch.compani.jpg,COCO,杯子,未找到,,detector
+coco1.zip,coco1/screenshot_20261222_213921_com.lingtouch.compani.jpg,COCO,杯子,找到,44,detector
+coco1.zip,coco1/screenshot_20261222_213939_com.lingtouch.compani.jpg,COCO,鼠标,找到,96,detector
+coco1.zip,coco1/screenshot_20261222_213949_com.lingtouch.compani.jpg,COCO,鼠标,找到,98,detector
+coco1.zip,coco1/screenshot_20261222_214000_com.lingtouch.compani.jpg,COCO,鼠标,找到,96,detector
+coco1.zip,coco1/screenshot_20261222_214015_com.lingtouch.compani.jpg,COCO,鼠标,未找到,,detector
+coco1.zip,coco1/screenshot_20261222_214041_com.lingtouch.compani.jpg,COCO,手机,找到,39,detector
+coco1.zip,coco1/screenshot_20261222_214053_com.lingtouch.compani.jpg,COCO,手机,找到,91,detector
+coco1.zip,coco1/screenshot_20261222_214114_com.lingtouch.compani.jpg,COCO,手机,找到,90,detector
+coco1.zip,coco1/screenshot_20261222_214126_com.lingtouch.compani.jpg,COCO,手机,未找到,,detector
+coco1.zip,coco1/screenshot_20261222_214216_com.lingtouch.compani.jpg,COCO,吹风机,未找到,,detector
+coco1.zip,coco1/screenshot_20261222_214319_com.lingtouch.compani.jpg,COCO,勺子,找到,85,detector
+coco1.zip,coco1/screenshot_20261222_214329_com.lingtouch.compani.jpg,COCO,勺子,找到,90,detector
+coco1.zip,coco1/screenshot_20261222_214341_com.lingtouch.compani.jpg,COCO,勺子,找到,79,detector
+coco1.zip,coco1/screenshot_20261222_214357_com.lingtouch.compani.jpg,COCO,勺子,未找到,,detector
+coco1.zip,coco1/screenshot_20261222_214432_com.lingtouch.compani.jpg,COCO,键盘,找到,95,detector
+coco1.zip,coco1/screenshot_20261222_214445_com.lingtouch.compani.jpg,COCO,键盘,找到,95,detector
+coco1.zip,coco1/screenshot_20261222_214520_com.lingtouch.compani.jpg,COCO,键盘,找到,94,detector
+coco1.zip,coco1/screenshot_20261222_214538_com.lingtouch.compani.jpg,COCO,遥控器,找到,89,detector
+coco1.zip,coco1/screenshot_20261222_214548_com.lingtouch.compani.jpg,COCO,遥控器,找到,91,detector
+worlds1.zip,worlds1/screenshot_20261222_215103_com.lingtouch.compani.jpg,World S,眼镜,找到,37,detector
+worlds1.zip,worlds1/screenshot_20261222_215124_com.lingtouch.compani.jpg,World S,眼镜,找到,33,detector
+worlds1.zip,worlds1/screenshot_20261222_215139_com.lingtouch.compani.jpg,World S,眼镜,找到,41,detector
+worlds1.zip,worlds1/screenshot_20261222_215154_com.lingtouch.compani.jpg,World S,眼镜,找到,31,detector
+worlds1.zip,worlds1/screenshot_20261222_215208_com.lingtouch.compani.jpg,World S,眼镜,找到,47,detector
+worlds1.zip,worlds1/screenshot_20261222_215223_com.lingtouch.compani.jpg,World S,眼镜,找到,60,detector
+worlds1.zip,worlds1/screenshot_20261222_215245_com.lingtouch.compani.jpg,World S,显示器,找到,34,detector
+worlds1.zip,worlds1/screenshot_20261222_215301_com.lingtouch.compani.jpg,World S,显示器,找到,71,detector
+worlds1.zip,worlds1/screenshot_20261222_215316_com.lingtouch.compani.jpg,World S,显示器,找到,69,detector
+worlds1.zip,worlds1/screenshot_20261222_215331_com.lingtouch.compani.jpg,World S,显示器,找到,59,detector
+worlds1.zip,worlds1/screenshot_20261222_215347_com.lingtouch.compani.jpg,World S,显示器,找到,67,detector
+worlds1.zip,worlds1/screenshot_20261222_215435_com.lingtouch.compani.jpg,World S,显示器,找到,60,detector
+worlds1.zip,worlds1/screenshot_20261222_215450_com.lingtouch.compani.jpg,World S,显示器,找到,52,detector
+worlds1.zip,worlds1/screenshot_20261222_215514_com.lingtouch.compani.jpg,World S,台灯,未找到,,detector
+worlds1.zip,worlds1/screenshot_20261222_215529_com.lingtouch.compani.jpg,World S,台灯,找到,35,detector
+worlds1.zip,worlds1/screenshot_20261222_215543_com.lingtouch.compani.jpg,World S,台灯,找到,50,detector
+worlds1.zip,worlds1/screenshot_20261222_215558_com.lingtouch.compani.jpg,World S,台灯,未找到,,detector
+worlds1.zip,worlds1/screenshot_20261222_215614_com.lingtouch.compani.jpg,World S,台灯,未找到,,detector
+worlds1.zip,worlds1/screenshot_20261222_215705_com.lingtouch.compani.jpg,World S,台灯,未找到,,detector
+worlds1.zip,worlds1/screenshot_20261222_215725_com.lingtouch.compani.jpg,World S,钥匙,未找到,,detector
+worldm1.zip,worldm1/screenshot_20261222_220116_com.lingtouch.compani.jpg,World M,钥匙,未找到,,detector
+worldm1.zip,worldm1/screenshot_20261222_220148_com.lingtouch.compani.jpg,World M,钥匙,未找到,,detector
+worldm1.zip,worldm1/screenshot_20261222_220223_com.lingtouch.compani.jpg,World M,眼镜,未找到,,detector
+worldm1.zip,worldm1/screenshot_20261222_220252_com.lingtouch.compani.jpg,World M,眼镜,找到,89,detector
+worldm1.zip,worldm1/screenshot_20261222_220321_com.lingtouch.compani.jpg,World M,眼镜,找到,91,detector
+worldm1.zip,worldm1/screenshot_20261222_220351_com.lingtouch.compani.jpg,World M,眼镜,找到,83,detector
+worldm1.zip,worldm1/screenshot_20261222_220419_com.lingtouch.compani.jpg,World M,眼镜,找到,78,detector
+worldm1.zip,worldm1/screenshot_20261222_220447_com.lingtouch.compani.jpg,World M,眼镜,找到,93,detector
+worldm1.zip,worldm1/screenshot_20261222_220516_com.lingtouch.compani.jpg,World M,眼镜,找到,90,detector
+worldm1.zip,worldm1/screenshot_20261222_220557_com.lingtouch.compani.jpg,World M,显示器,未找到,,detector
+worldm1.zip,worldm1/screenshot_20261222_220650_com.lingtouch.compani.jpg,World M,显示器,找到,55,detector
+worldm1.zip,worldm1/screenshot_20261222_220718_com.lingtouch.compani.jpg,World M,显示器,找到,62,detector
+worldm1.zip,worldm1/screenshot_20261222_220748_com.lingtouch.compani.jpg,World M,显示器,找到,56,detector
+worldm1.zip,worldm1/screenshot_20261222_220841_com.lingtouch.compani.jpg,World M,台灯,未找到,,detector
+worldm1.zip,worldm1/screenshot_20261222_220910_com.lingtouch.compani.jpg,World M,台灯,未找到,,detector
+worldm1.zip,worldm1/screenshot_20261222_220940_com.lingtouch.compani.jpg,World M,台灯,未找到,,detector
+worldm1.zip,worldm1/screenshot_20261222_221013_com.lingtouch.compani.jpg,World M,台灯,找到,37,detector
+worldm1.zip,worldm1/screenshot_20261222_221045_com.lingtouch.compani.jpg,World M,台灯,找到,33,detector
+worldm1.zip,worldm1/screenshot_20261222_221119_com.lingtouch.compani.jpg,World M,台灯,未找到,,detector
+worldm1.zip,worldm1/screenshot_20261222_221154_com.lingtouch.compani.jpg,World M,台灯,未找到,,detector
+ocr1.zip,ocr1/screenshot_20261222_221402_com.lingtouch.compani.jpg,OCR,文字,显示文字,,det + rec
+ocr1.zip,ocr1/screenshot_20261222_221407_com.lingtouch.compani.jpg,OCR,文字,显示文字,,det + rec
+ocr1.zip,ocr1/screenshot_20261222_221413_com.lingtouch.compani.jpg,OCR,文字,显示文字,,det + rec
+ocr1.zip,ocr1/screenshot_20261222_221429_com.lingtouch.compani.jpg,OCR,文字,未读到可信文字,,det + rec
+ocr1.zip,ocr1/screenshot_20261222_221435_com.lingtouch.compani.jpg,OCR,文字,未读到可信文字,,det + rec
+ocr1.zip,ocr1/screenshot_20261222_221440_com.lingtouch.compani.jpg,OCR,文字,显示文字,,det + rec
+ocr1.zip,ocr1/screenshot_20261222_221446_com.lingtouch.compani.jpg,OCR,文字,显示文字,,det + rec
+ocr1.zip,ocr1/screenshot_20261222_221454_com.lingtouch.compani.jpg,OCR,文字,未读到可信文字,,det + rec
+ocr1.zip,ocr1/screenshot_20261222_221459_com.lingtouch.compani.jpg,OCR,文字,显示文字,,det + rec
+ocr1.zip,ocr1/screenshot_20261222_221514_com.lingtouch.compani.jpg,OCR,文字,显示文字,,det + rec
+ocr1.zip,ocr1/screenshot_20261222_221521_com.lingtouch.compani.jpg,OCR,文字,显示文字,,det + rec
+ocr1.zip,ocr1/screenshot_20261222_221526_com.lingtouch.compani.jpg,OCR,文字,显示文字,,det + rec
+ocr1.zip,ocr1/screenshot_20261222_221534_com.lingtouch.compani.jpg,OCR,文字,未检出文字行,0,det
+ocr1.zip,ocr1/screenshot_20261222_221544_com.lingtouch.compani.jpg,OCR,文字,显示文字,,det + rec
+ocr1.zip,ocr1/screenshot_20261222_221549_com.lingtouch.compani.jpg,OCR,文字,显示文字,,det + rec
+ocr1.zip,ocr1/screenshot_20261222_221557_com.lingtouch.compani.jpg,OCR,文字,显示文字,,det + rec
+ocr1.zip,ocr1/screenshot_20261222_221605_com.lingtouch.compani.jpg,OCR,文字,未读到可信文字,,det + rec
+ocr1.zip,ocr1/screenshot_20261222_221625_com.lingtouch.compani.jpg,OCR,文字,显示文字,,det + rec
+ocr1.zip,ocr1/screenshot_20261222_221640_com.lingtouch.compani.jpg,OCR,文字,显示文字,,det + rec
+ocr1.zip,ocr1/screenshot_20261222_221647_com.lingtouch.compani.jpg,OCR,文字,显示文字,,det + rec

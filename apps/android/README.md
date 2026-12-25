@@ -49,3 +49,14 @@ USB 默认最多每请求 8 包（24 KiB），10 个并行请求；同步提交�
 - 状态 2 的触点表示默认平（配置 `tactile.unknown_cell_policy`）；配置留空时不预选，必须手选才能发帧。
 - “持续发送”供真机后台测试：每次手柄刷新完成（或 1.5 s 超时）后发最新一帧。
 - “平面检查”：对着平整的墙或斜看地面，比较光轴 Z / 径向、去不去畸变四种假设的平面残差。
+
+## CS30 寻物模型
+
+Android 的 `StreamService` 在相机工作线程调用 `nativeFindTick`。JNI 将同一采集组的 JPEG 交给 Android 解码，再把 RGBA、深度、标定和时间相近的地面估计交给 C++ `FindView`。模型推理由 `FindRuntime` 通过 ONNX Runtime 执行。
+
+调试资源放在应用内部的 `filesDir/find-models`。使用
+`python perception/models/tools/prepare_android_find.py --coco <COCO.onnx> --world-s <S.onnx> --world-m <M.onnx> --output <目录>`
+生成清单。COCO 使用 NCHW 的 480×640 导出，World S/M 使用 640×640、与 Harmony 同序的固定 14 词导出。
+对于已安装的可调试 APK，在主机以二进制流把该目录的每个文件通过
+`adb shell -T run-as com.lingtouch.companion sh -c 'mkdir -p files/find-models; cat > files/find-models/<文件名>'`
+写入应用内部目录。退出并重新打开取流后测试指定目标。正式分发的 ONNX 权重和校验流程需单独打包。
