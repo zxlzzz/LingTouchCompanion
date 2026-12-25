@@ -248,7 +248,7 @@ class SessionImpl final : public Session {
   }
   void clear_inputs() {
     travel_.reset(); height_.reset(); find_.reset(); stairs_.reset();
-    reported_find_state_ = FindState::kNotSeen;
+    last_find_state_ = FindState::kNotSeen;
     find_report_times_ = {};
     last_stair_report_ = 0;
   }
@@ -286,7 +286,7 @@ class SessionImpl final : public Session {
     const bool stop_find = mode_ == ViewMode::kFind;
     const bool stop_stair = mode_ == ViewMode::kStairs;
     mode_ = mode; target_ = target; find_.reset(); find_report_times_ = {};
-    reported_find_state_ = FindState::kNotSeen;
+    last_find_state_ = FindState::kNotSeen;
     find_started_ns_ = now();
     ++revision_; last_frame_.reset(); unavailable_.clear();
     mode_event();
@@ -306,16 +306,17 @@ class SessionImpl final : public Session {
   }
   void report_find(bool requested) {
     const auto state = find_ && fresh(find_->capture_time_ns) ? find_->state : FindState::kNotSeen;
+    // 限频只跳过本次播报，仍记录状态变化，避免间隔到期后补播。
+    const bool changed = state != last_find_state_;
+    last_find_state_ = state;
     if (state == FindState::kNotSeen || state > FindState::kReachable) {
       if (requested) announce("暂时还没看到" + target_);
-      reported_find_state_ = state;
       return;
     }
     // 新信息立即提示。同一种提示独立限频，避免深度时有时无时每帧都播报。
     auto& last = find_report_times_[static_cast<size_t>(state)];
-    if (!requested && ((state == reported_find_state_ && state != FindState::kLocated) ||
+    if (!requested && ((!changed && state != FindState::kLocated) ||
                        (last && now() - last < kReportIntervalNs))) return;
-    reported_find_state_ = state;
     last = now();
     if (state == FindState::kDetected) announce("看到" + target_ + "了，暂时无法确定距离");
     else if (state == FindState::kLocated)
@@ -358,7 +359,7 @@ class SessionImpl final : public Session {
       }
       frame.main = travel_frame(height_->cells).main; publish(frame);
     } else if (mode_ == ViewMode::kFind) {
-      if (!find_ || !fresh(find_->capture_time_ns)) reported_find_state_ = FindState::kNotSeen;
+      if (!find_ || !fresh(find_->capture_time_ns)) last_find_state_ = FindState::kNotSeen;
       else if (find_->state == FindState::kReachable) frame.main = find_->close_view;
       publish(frame);
       if (requested) report_find(true);
@@ -417,7 +418,7 @@ class SessionImpl final : public Session {
   std::optional<OccupancyGrid> travel_;
   std::optional<HeightGrid> height_;
   std::optional<FindUpdate> find_;
-  FindState reported_find_state_ = FindState::kNotSeen;
+  FindState last_find_state_ = FindState::kNotSeen;
   std::optional<StairState> stairs_;
   std::optional<HandleFrame> last_frame_;
   std::array<int64_t, static_cast<size_t>(FindState::kReachable) + 1> find_report_times_{};

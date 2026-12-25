@@ -333,7 +333,8 @@ class TextReader {
  public:
   virtual ~TextReader() = default;
   virtual Status load(const std::string& model_dir) = 0;
-  // 成功时每个区域单独返回；没有可信文字返回成功的空列表。
+  // 每个文字区域单独返回，按原图中的阅读顺序排列：行从上到下，同一行从左到右。
+  // 没有可信文字返回成功的空列表。
   // 未加载、图像尺寸或字节数无效、后端或解码出错时返回失败。
   virtual Result<std::vector<TextRegion>> read(const RgbaImage& color) = 0;
   // 释放模型和缓存，可重复调用；再次使用前重新 load。

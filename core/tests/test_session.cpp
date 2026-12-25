@@ -135,6 +135,28 @@ LT_TEST(find_recognition_position_and_shape_are_distinct) {
   h.session->submit({K::kFind,"水杯"});
   LT_CHECK(h.speech.back()=="暂时还没看到水杯");
 }
+LT_TEST(find_brief_depth_loss_does_not_queue_a_second_near_announcement) {
+  Harness h;
+  h.session->submit({K::kFind,"水杯"});
+  FindUpdate f;
+  f.target="水杯";f.distance_m=0.6;f.close_view[5]=Dot::kRaised;
+  auto send=[&](FindState state) {
+    h.now+=100000000LL;
+    f.state=state;f.capture_time_ns=h.now;h.session->on_find_update(f);
+  };
+  send(FindState::kReachable);
+  LT_CHECK(h.speech.back()=="已靠近水杯");
+  send(FindState::kDetected);
+  LT_CHECK(h.decoded().main[5]==Dot::kFlat);
+  const auto before_recovery=h.speech.size();
+  for(int i=0;i<32;++i) send(FindState::kReachable);
+  LT_CHECK(h.decoded().main[5]==Dot::kRaised);
+  LT_CHECK(h.speech.size()==before_recovery);
+  // 真正离开再靠近，仍应提示。
+  f.distance_m=2;send(FindState::kLocated);
+  f.distance_m=0.6;send(FindState::kReachable);
+  LT_CHECK(h.speech.size()==before_recovery+2 && h.speech.back()=="已靠近水杯");
+}
 LT_TEST(find_unreliable_or_expired_near_update_cannot_raise_dots) {
   Harness h;h.session->submit({K::kFind,"手机"});
   FindUpdate f;f.target="手机";f.state=FindState::kReachable;
