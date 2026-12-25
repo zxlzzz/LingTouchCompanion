@@ -90,18 +90,93 @@ LT_TEST(height_signal_uses_upstream_flat_rule_by_default) {
 LT_TEST(find_near_view_far_speech_interval_and_target_isolation) {
   Harness h;h.session->submit({K::kFind,"杯子"});
   const auto initial_speech=h.speech.size();
-  FindUpdate f;f.target="杯子";f.seen=true;f.distance_m=2;f.bearing_deg=25;f.capture_time_ns=h.now;
+  FindUpdate f;f.target="杯子";f.state=FindState::kLocated;f.distance_m=2;f.bearing_deg=25;f.capture_time_ns=h.now;
   h.session->on_find_update(f);LT_CHECK(h.speech.size()==initial_speech+1);
   auto far=h.decoded();for(auto d:far.main)LT_CHECK(d==Dot::kFlat);for(auto d:far.signal)LT_CHECK(d==Dot::kFlat);
   h.now+=1000000000LL;f.capture_time_ns=h.now;h.session->on_find_update(f);LT_CHECK(h.speech.size()==initial_speech+1);
   h.now+=2000000000LL;f.capture_time_ns=h.now;h.session->on_find_update(f);LT_CHECK(h.speech.size()==initial_speech+2);
-  ++h.now;f.capture_time_ns=h.now;f.within_reach=true;f.close_view[cell_index(1,3)]=Dot::kRaised;
+  ++h.now;f.capture_time_ns=h.now;f.state=FindState::kReachable;f.distance_m=0.8;f.close_view[cell_index(1,3)]=Dot::kRaised;
   h.session->on_find_update(f);auto frame=h.decoded();
   LT_CHECK(frame.main[cell_index(1,3)]==Dot::kRaised);for(auto d:frame.signal)LT_CHECK(d==Dot::kFlat);
   h.session->submit({K::kFind,"钥匙"});
   const auto before=h.frames.size();++h.now;f.capture_time_ns=h.now;h.session->on_find_update(f);
   LT_CHECK(h.frames.size()==before);LT_CHECK(h.targets.back()=="钥匙");
   h.session->submit({K::kStopFind,{}});LT_CHECK(h.session->mode()==ViewMode::kTravel && h.targets.back().empty());
+}
+LT_TEST(find_recognition_position_and_shape_are_distinct) {
+  Harness h;
+  h.session->submit({K::kFind,"水杯"});
+  LT_CHECK(h.speech.back()=="正在寻找水杯");
+  FindUpdate f;
+  f.target="水杯";f.distance_m=0.6;f.bearing_deg=25;f.close_view[5]=Dot::kRaised;
+  auto send=[&](FindState state) {
+    f.state=state;f.capture_time_ns=++h.now;h.session->on_find_update(f);
+  };
+  send(FindState::kDetected);
+  LT_CHECK(h.speech.back()=="看到水杯了，暂时无法确定距离");
+  LT_CHECK(h.decoded().main[5]==Dot::kFlat);
+  const auto count=h.speech.size();
+  send(FindState::kDetected);LT_CHECK(h.speech.size()==count);
+  send(FindState::kLocated);
+  LT_CHECK(h.speech.back()=="右前方约0.6米有水杯");
+  LT_CHECK(h.decoded().main[5]==Dot::kFlat);
+  send(FindState::kReachable);
+  LT_CHECK(h.speech.back()=="已靠近水杯");
+  LT_CHECK(h.decoded().main[5]==Dot::kRaised);
+  const auto near_count=h.speech.size();
+  send(FindState::kDetected);
+  LT_CHECK(h.decoded().main[5]==Dot::kFlat && h.speech.size()==near_count);
+  send(FindState::kLocated);
+  send(FindState::kDetected);
+  LT_CHECK(h.speech.size()==near_count);
+  h.session->submit({K::kFind,"水杯"});
+  LT_CHECK(h.speech.back()=="看到水杯了，暂时无法确定距离");
+  send(FindState::kNotSeen);
+  h.session->submit({K::kFind,"水杯"});
+  LT_CHECK(h.speech.back()=="暂时还没看到水杯");
+}
+LT_TEST(find_brief_depth_loss_does_not_queue_a_second_near_announcement) {
+  Harness h;
+  h.session->submit({K::kFind,"水杯"});
+  FindUpdate f;
+  f.target="水杯";f.distance_m=0.6;f.close_view[5]=Dot::kRaised;
+  auto send=[&](FindState state) {
+    h.now+=100000000LL;
+    f.state=state;f.capture_time_ns=h.now;h.session->on_find_update(f);
+  };
+  send(FindState::kReachable);
+  LT_CHECK(h.speech.back()=="已靠近水杯");
+  send(FindState::kDetected);
+  LT_CHECK(h.decoded().main[5]==Dot::kFlat);
+  const auto before_recovery=h.speech.size();
+  for(int i=0;i<32;++i) send(FindState::kReachable);
+  LT_CHECK(h.decoded().main[5]==Dot::kRaised);
+  LT_CHECK(h.speech.size()==before_recovery);
+  // 真正离开再靠近，仍应提示。
+  f.distance_m=2;send(FindState::kLocated);
+  f.distance_m=0.6;send(FindState::kReachable);
+  LT_CHECK(h.speech.size()==before_recovery+2 && h.speech.back()=="已靠近水杯");
+}
+LT_TEST(find_unreliable_or_expired_near_update_cannot_raise_dots) {
+  Harness h;h.session->submit({K::kFind,"手机"});
+  FindUpdate f;f.target="手机";f.state=FindState::kReachable;
+  auto send=[&] { f.capture_time_ns=++h.now;h.session->on_find_update(f); };
+  f.distance_m=0.5;send();
+  LT_CHECK(h.speech.back()=="正前方约0.5米有手机");
+  f.close_view[2]=Dot::kRaised;f.distance_m=0.81;send();
+  LT_CHECK(h.decoded().main[2]==Dot::kFlat);
+  f.distance_m=0;send();
+  LT_CHECK(h.speech.back()=="看到手机了，暂时无法确定距离");
+  LT_CHECK(h.decoded().main[2]==Dot::kFlat);
+  const auto before=h.speech.size();
+  h.session->on_hazard({true,HazardKind::kOncoming,0,h.now});
+  f.distance_m=0.6;send();
+  LT_CHECK(h.speech.size()==before && h.decoded().main[2]==Dot::kFlat);
+  for(auto dot:h.decoded().signal)LT_CHECK(dot==Dot::kRaised);
+  h.session->on_hazard({false,HazardKind::kOncoming,0,++h.now});
+  LT_CHECK(h.decoded().main[2]==Dot::kRaised);
+  h.now+=4000000000LL;h.session->tick();
+  LT_CHECK(h.decoded().main[2]==Dot::kFlat);
 }
 LT_TEST(hazard_overrides_every_view_and_restores_latest_current_view) {
   Harness h(true);h.session->on_travel_grid(h.travel());
@@ -167,7 +242,7 @@ LT_TEST(reentrant_mode_change_still_cancels_old_producer) {
 }
 LT_TEST(restarted_same_target_rejects_previous_task_capture) {
   Harness h;h.session->submit({K::kFind,"杯子"});
-  FindUpdate f;f.target="杯子";f.seen=true;f.within_reach=true;f.capture_time_ns=h.now;
+  FindUpdate f;f.target="杯子";f.state=FindState::kReachable;f.distance_m=0.5;f.close_view[0]=Dot::kRaised;f.capture_time_ns=h.now;
   h.session->submit({K::kStopFind,{}});++h.now;h.session->submit({K::kFind,"杯子"});
   const auto before=h.frames.size();h.session->on_find_update(f);LT_CHECK(h.frames.size()==before);
 }

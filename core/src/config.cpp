@@ -263,6 +263,8 @@ const std::vector<Key>& keys() {
       double_key("height_view.max_forward_m", [](Config& c) -> double& { return c.height_view.max_forward_m; }, 0.4,
                  5.0),
 
+      double_key("find.within_reach_m", [](Config& c) -> double& { return c.find.within_reach_m; }, 0.2, 3.0),
+
       imu_axes_key(),
       imu_offset_key(),
   };

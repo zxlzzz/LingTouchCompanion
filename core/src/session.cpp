@@ -58,7 +58,8 @@ struct StairState {
 
 class SessionImpl final : public Session {
  public:
-  explicit SessionImpl(SessionOptions options) : options_(std::move(options)) {
+  SessionImpl(SessionOptions options, double within_reach_m)
+      : options_(std::move(options)), within_reach_m_(within_reach_m) {
     if (!options_.now_ns) options_.now_ns = monotonic_time_ns;
   }
 
@@ -160,13 +161,19 @@ class SessionImpl final : public Session {
         !fresh(update.capture_time_ns) ||
         (find_ && update.capture_time_ns <= find_->capture_time_ns)) return;
     find_ = update;
-    render();
-    if (!hazard_ && update.seen && !update.within_reach && std::isfinite(update.bearing_deg) &&
-        std::fabs(update.bearing_deg) <= 180 && std::isfinite(update.distance_m) && update.distance_m > 0 &&
-        (last_find_report_ == 0 || now() - last_find_report_ >= kReportIntervalNs)) {
-      last_find_report_ = now();
-      announce(std::string(direction(update.bearing_deg)) + distance_text(update.distance_m) + "有" + target_);
+    // 无效测距仍保留识别结果；缺少有效轮廓时只报位置，不把空图当作已靠近。
+    if (find_->state == FindState::kLocated || find_->state == FindState::kReachable) {
+      if (!std::isfinite(update.bearing_deg) || std::fabs(update.bearing_deg) > 180 ||
+          !std::isfinite(update.distance_m) || update.distance_m <= 0) {
+        find_->state = FindState::kDetected;
+      } else if (find_->state == FindState::kReachable &&
+                 (update.distance_m > within_reach_m_ ||
+                  std::find(update.close_view.begin(), update.close_view.end(), Dot::kRaised) == update.close_view.end())) {
+        find_->state = FindState::kLocated;
+      }
     }
+    render();
+    if (!hazard_) report_find(false);
     flush();
   }
   void on_hazard(const HazardAlert& alert) override {
@@ -241,7 +248,9 @@ class SessionImpl final : public Session {
   }
   void clear_inputs() {
     travel_.reset(); height_.reset(); find_.reset(); stairs_.reset();
-    last_find_report_ = last_stair_report_ = 0;
+    last_find_state_ = FindState::kNotSeen;
+    find_report_times_ = {};
+    last_stair_report_ = 0;
   }
   void stop_locked() {
     active_ = false; ++generation_; ++revision_; events_.clear(); callbacks_ = {};last_hazard_capture_ns_=0;
@@ -276,7 +285,8 @@ class SessionImpl final : public Session {
     if (mode_ == mode && target_ == target) { render(true); return; }
     const bool stop_find = mode_ == ViewMode::kFind;
     const bool stop_stair = mode_ == ViewMode::kStairs;
-    mode_ = mode; target_ = target; find_.reset(); last_find_report_ = 0;
+    mode_ = mode; target_ = target; find_.reset(); find_report_times_ = {};
+    last_find_state_ = FindState::kNotSeen;
     find_started_ns_ = now();
     ++revision_; last_frame_.reset(); unavailable_.clear();
     mode_event();
@@ -292,7 +302,26 @@ class SessionImpl final : public Session {
       else if (mode == ViewMode::kFind) announce("正在寻找" + target);
       else announce("开始对准楼梯");
     }
-    render(true);
+    render(mode != ViewMode::kFind);  // 刚开始寻找，还没有第一帧结果。
+  }
+  void report_find(bool requested) {
+    const auto state = find_ && fresh(find_->capture_time_ns) ? find_->state : FindState::kNotSeen;
+    // 限频只跳过本次播报，仍记录状态变化，避免间隔到期后补播。
+    const bool changed = state != last_find_state_;
+    last_find_state_ = state;
+    if (state == FindState::kNotSeen || state > FindState::kReachable) {
+      if (requested) announce("暂时还没看到" + target_);
+      return;
+    }
+    // 新信息立即提示。同一种提示独立限频，避免深度时有时无时每帧都播报。
+    auto& last = find_report_times_[static_cast<size_t>(state)];
+    if (!requested && ((!changed && state != FindState::kLocated) ||
+                       (last && now() - last < kReportIntervalNs))) return;
+    last = now();
+    if (state == FindState::kDetected) announce("看到" + target_ + "了，暂时无法确定距离");
+    else if (state == FindState::kLocated)
+      announce(std::string(direction(find_->bearing_deg)) + distance_text(find_->distance_m) + "有" + target_);
+    else if (state == FindState::kReachable) announce("已靠近" + target_);
   }
   void unavailable(const std::string& reason, bool requested = false) {
     const bool had_frame = last_frame_.has_value();
@@ -330,12 +359,10 @@ class SessionImpl final : public Session {
       }
       frame.main = travel_frame(height_->cells).main; publish(frame);
     } else if (mode_ == ViewMode::kFind) {
-      if (!find_ || !fresh(find_->capture_time_ns) || !find_->seen || !find_->within_reach) {
-        publish(frame);
-        if(requested && (!find_ || !fresh(find_->capture_time_ns) || !find_->seen))announce("暂时还没看到"+target_);
-        return;
-      }
-      frame.main = find_->close_view; publish(frame);
+      if (!find_ || !fresh(find_->capture_time_ns)) last_find_state_ = FindState::kNotSeen;
+      else if (find_->state == FindState::kReachable) frame.main = find_->close_view;
+      publish(frame);
+      if (requested) report_find(true);
     } else {
       if (!stairs_ || !fresh(stairs_->capture_time_ns) || !stairs_->seen) {
         publish(frame);if(requested)announce("暂时没有可用的楼梯对准结果");return;
@@ -381,6 +408,7 @@ class SessionImpl final : public Session {
   }
 
   SessionOptions options_;
+  const double within_reach_m_;
   mutable std::recursive_mutex mutex_;
   SessionCallbacks callbacks_;
   bool active_ = false, hazard_ = false, dispatching_ = false;
@@ -390,9 +418,11 @@ class SessionImpl final : public Session {
   std::optional<OccupancyGrid> travel_;
   std::optional<HeightGrid> height_;
   std::optional<FindUpdate> find_;
+  FindState last_find_state_ = FindState::kNotSeen;
   std::optional<StairState> stairs_;
   std::optional<HandleFrame> last_frame_;
-  int64_t last_find_report_ = 0, last_stair_report_ = 0;
+  std::array<int64_t, static_cast<size_t>(FindState::kReachable) + 1> find_report_times_{};
+  int64_t last_stair_report_ = 0;
   int64_t find_started_ns_ = 0;
   int64_t last_hazard_capture_ns_ = 0;
   std::deque<Event> events_;
@@ -401,7 +431,6 @@ class SessionImpl final : public Session {
 
 std::unique_ptr<Session> make_session(const Config& config) { return make_session(config, {}); }
 std::unique_ptr<Session> make_session(const Config& config, SessionOptions options) {
-  (void)config;  // 感知与触点参数仍由各自的模块使用，不在调度层另设默认值。
-  return std::make_unique<SessionImpl>(std::move(options));
+  return std::make_unique<SessionImpl>(std::move(options), config.find.within_reach_m);
 }
 }  // namespace lingtouch

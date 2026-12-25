@@ -11,7 +11,9 @@
 #include <vector>
 
 #include "lingtouch/config.h"
+#include "lingtouch/inference.h"
 #include "lingtouch/result.h"
+#include "lingtouch/session.h"
 #include "lingtouch/tactile.h"
 #include "lingtouch/types.h"
 
@@ -247,6 +249,106 @@ class HazardWatch {
 };
 
 std::unique_ptr<HazardWatch> make_hazard_watch(const Config& config);
+
+// ---------------------------------------------------------------------------
+// FindView：彩色图 + 同组深度 + 地面估计 → 寻物结果（格式见 session.h 的 FindUpdate）
+// 用的一方：App 外壳（鸿蒙、安卓两端都接），由 Session::on_find_target()（或 Interaction::state()）驱动：
+//   - 启动准备完模型目录后调一次 load(model_dir)。
+//   - 收到非空 target（进入寻物或换目标）调 start(target)；不支持的目标返回失败。
+//   - 相机收到带彩色图的 FrameBundle 时，外壳用平台解码器把同帧 frame.color->jpeg 按原分辨率解成
+//     RgbaImage（不要传缩小的预览图），配同时刻的 Engine::latest_grid().ground（超时或不可用传默认
+//     ok = false），在后台线程串行调 process()；结果交给 Session::on_find_update()（或 Interaction::find()）。
+//   - 退出寻物（收到空串）或切后台时调 stop() 清除目标并释放模型。
+//   - 仍留在寻物模式但相机断连、重开流或长时间缺帧时调 reset() 清除跨帧确认状态。
+// 实现的一方：写 make_find_view()，放 perception/native/。预处理（缩放补边、归一化）、模型路由与按需加载、
+//   检测解码、类别阈值、跨帧确认、深度配准测距、地面水平坐标换算和近距 close_view 都在这里完成，两端共用。
+//   推理只通过 backend_factory 创建的 InferenceBackend（inference.h）执行，不直接依赖 MindSpore Lite 或
+//   ONNX Runtime 头文件；模型文件名、输入排布和词表放 model_dir 里，不写死单一后端格式。
+// 合同与边界：
+//   - 同一实例不并发；调用方在后台线程串行调用 load / start / reset / stop / process。
+//   - start(target) 接收用户原词（同 UserCommand::target），内部可做别名映射；无论映射到哪个词表项，
+//     返回的 FindUpdate::target 必须原样保留 start() 收到的 target，否则 Session::on_find_update() 会丢弃。
+//   - FindUpdate::capture_time_ns 必须填 frame.depth.capture_time_ns（主机单调时钟，纳秒）。
+//   - 未找到或候选待确认返回 kNotSeen。确认目标后，即使 !ground.ok 也保留识别结果；深度或水平参考
+//     不可靠时返回 kDetected，并在可选的 diag->detail 说明原因。上述正常观测都返回 Result::success。
+//   - 有可靠水平参考（如有效 ground 或经验证的水平桌面）和有效目标深度时返回 kLocated。
+//     按出行图的地面坐标系算水平距离（米）和偏角（度，正前方为 0，向右为正），遵守
+//     config.depth.image_mirrored；不能用相机到目标的直线距离代替水平距离。
+//   - 仅当 distance_m <= config.find.within_reach_m 且能分离出可靠的目标轮廓时，改为 kReachable，
+//     按 session.h 填充 close_view；不能把整个检测框或框内的桌面当成目标。
+//   - 未 start、缺彩色/标定、RgbaImage 尺寸或字节数与 frame.color->resolution 不符、或后端报错时返回 Result::failure。
+//   - stop() 清目标、清跨帧状态并释放常驻后端；按需加载当前目标所需模型，避免多模型同时常驻。
+// ---------------------------------------------------------------------------
+struct RgbaImage {
+  int width = 0;
+  int height = 0;
+  std::vector<uint8_t> data;  // 行优先 RGBA_8888，每像素 4 字节（R、G、B、A），共 width * height * 4 字节
+};
+
+struct FindDiagnostics {
+  std::string model;       // 本帧实际跑的模型标识（如 "coco"、"world-m"），未跑模型为空
+  std::string detail;      // 供调试页显示的简短状态（如候选待确认、深度不可靠、地面不可用）
+  double score = 0;        // 目标类别最高候选分数（0–1），无候选为 0
+  bool confirmed = false;  // 是否已通过跨帧确认
+  double infer_ms = 0;     // 本帧推理后端耗时（毫秒）
+  bool candidate = false;
+  bool depth_valid = false;
+  bool ground_valid = false;
+  double center_x = 0.5;
+  double center_y = 0.5;
+  double box_w = 0;
+  double box_h = 0;
+};
+
+using InferenceBackendFactory = std::function<std::unique_ptr<InferenceBackend>()>;
+
+class FindView {
+ public:
+  virtual ~FindView() = default;
+  // 校验并登记模型目录（含权重与词表/清单），不要求一次性把全部模型读入内存。
+  virtual Status load(const std::string& model_dir) = 0;
+  // 返回 load() 后支持查找的目标名列表（供调试页展示词表等）。
+  virtual std::vector<std::string> supported_targets() const = 0;
+  // 开始找 target（用户原词）；切换目标时清空上一目标的跨帧状态；未 load 或不支持的名称返回失败。
+  virtual Status start(const std::string& target) = 0;
+  // 清空跨帧确认状态，保留当前目标和已加载模型（相机重连、切流或跳帧后调用）。
+  virtual void reset() = 0;
+  // 结束寻物：清空目标与跨帧状态，并释放常驻推理后端。
+  virtual void stop() = 0;
+  // 处理同一采集组的深度/标定、已解码彩色图与地面估计；diag 可选。
+  virtual Result<FindUpdate> process(const FrameBundle& frame, const RgbaImage& color,
+                                     const GroundEstimate& ground, FindDiagnostics* diag = nullptr) = 0;
+};
+
+std::unique_ptr<FindView> make_find_view(const Config& config, InferenceBackendFactory backend_factory);
+
+// ---------------------------------------------------------------------------
+// TextReader：单张原分辨率彩色图 → 文字及其在图中的位置。无需深度、地面估计或寻物会话。
+// 用的一方：外壳在后台串行调用 load(model_dir)、按需 read(color)、stop()；同一实例不并发。
+// 实现的一方：在 perception/native/ 写 make_text_reader()，用 backend_factory 创建推理后端。
+//   检测、裁剪、识别、词表解码和坐标还原两端共用。模型清单和配套词表从 model_dir 读取。
+// ---------------------------------------------------------------------------
+struct TextRegion {
+  std::string text;  // 单个文字区域的 UTF-8 文本，非空
+  double confidence = 0;  // 识别分数 [0, 1]，不是文字检测分数
+  // 原图左上角为原点，向右、向下为正。x/y 是框左上角，横纵分别除以原图宽高。
+  // 去掉模型缩放和补边后裁到图内，宽高为正，0 <= x < x+width <= 1，y 同理。
+  double x = 0, y = 0, width = 0, height = 0;
+};
+
+class TextReader {
+ public:
+  virtual ~TextReader() = default;
+  virtual Status load(const std::string& model_dir) = 0;
+  // 每个文字区域单独返回，按原图中的阅读顺序排列：行从上到下，同一行从左到右。
+  // 没有可信文字返回成功的空列表。
+  // 未加载、图像尺寸或字节数无效、后端或解码出错时返回失败。
+  virtual Result<std::vector<TextRegion>> read(const RgbaImage& color) = 0;
+  // 释放模型和缓存，可重复调用；再次使用前重新 load。
+  virtual void stop() = 0;
+};
+
+std::unique_ptr<TextReader> make_text_reader(InferenceBackendFactory backend_factory);
 
 // ---------------------------------------------------------------------------
 // RGBInstance：RGB → 掩膜、类别分数；配准深度 → 观测点集合（仅接口）

@@ -68,6 +68,11 @@ struct HeightViewParams {
   double max_forward_m = 0;  // 只投脚下到身前这么远的一段
 };
 
+// 寻物（FindView，见 modules.h）。
+struct FindParams {
+  double within_reach_m = 0;  // 寻物近距触点允许的最大水平距离（米）
+};
+
 // IMU 和相机在头戴件上怎么装（相机坐标：x 右、y 下、z 前，见 modules.h）。装法没定时都为空。
 struct ImuMountParams {
   // axes_in_camera[i]：IMU 第 i 根轴（x、y、z）在相机坐标里指向哪边，取值 ±1、±2、±3 = ±x、±y、±z。
@@ -83,6 +88,7 @@ struct Config {
   GridParams grid;
   TactileParams tactile;
   HeightViewParams height_view;
+  FindParams find;
   ImuMountParams imu;
 };
 

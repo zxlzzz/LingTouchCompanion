@@ -15,6 +15,14 @@ namespace lingtouch {
 
 enum class TensorType : uint8_t { kFloat32 = 1, kFloat16 = 2, kInt8 = 3, kInt32 = 4, kInt64 = 5 };
 
+// 模型声明的规格。shape 按实际轴顺序排列，动态维为 -1；空 shape 表示标量。
+// 规格不描述颜色顺序或归一化。图像排布有歧义时按模型清单确定，不按平台猜。
+struct TensorSpec {
+  std::string name;
+  TensorType type = TensorType::kFloat32;
+  std::vector<int64_t> shape;
+};
+
 struct Tensor {
   std::string name;
   TensorType type = TensorType::kFloat32;
@@ -32,6 +40,10 @@ class InferenceBackend {
   virtual ~InferenceBackend() = default;
   virtual std::string name() const = 0;  // 例如 "mindspore-lite"、"onnxruntime"
   virtual Status load(const std::string& model_path, const InferenceOptions& options) = 0;
+  // load 成功后即可查询，顺序与 run 的输入、输出一一对应。未加载或无法读取规格时返回失败。
+  virtual Result<std::vector<TensorSpec>> input_specs() const = 0;
+  virtual Result<std::vector<TensorSpec>> output_specs() const = 0;
+  // 输入和返回的 Tensor 都填本次实际 shape（不含 -1），固定维、类型和字节数须匹配。
   virtual Result<std::vector<Tensor>> run(const std::vector<Tensor>& inputs) = 0;
 };
 
