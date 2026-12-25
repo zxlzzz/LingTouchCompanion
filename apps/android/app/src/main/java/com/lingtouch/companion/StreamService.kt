@@ -102,6 +102,7 @@ class StreamService : Service(), HandleLink.Listener {
     @Volatile private var connection: UsbDeviceConnection? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var foreground = false
+    private val findRuntime = FindRuntime()
     private val cameraWorker = Executors.newSingleThreadScheduledExecutor()
     // Owned by the camera worker after onCreate. UI handle is cleared early on
     // destroy; in-flight work must keep using this handle until native teardown.
@@ -172,6 +173,18 @@ class StreamService : Service(), HandleLink.Listener {
         private set
     @Volatile var lastLog = ""
         private set
+    private val findResult = java.util.concurrent.atomic.AtomicReference<String?>()
+    @Volatile private var findDeadline = 0L
+    private var singleTarget = ""
+    fun findingNow() = findDeadline != 0L
+    fun takeFindResult(): String? = findResult.getAndSet(null)
+
+    private fun finishFind(message: String) {
+        if (findDeadline == 0L) return
+        android.util.Log.i("LingTouch", message)
+        findResult.set(message)
+        findDeadline = 0L
+    }
     @Volatile var recording = false
         private set
     @Volatile var recordingBusy = false
@@ -245,6 +258,7 @@ class StreamService : Service(), HandleLink.Listener {
 
     override fun onCreate() {
         super.onCreate()
+        installFindModels()
         handle = NativeCore.nativeCreate()
         cameraHandle = handle
         if (handle == 0L) cameraStatus = "核心初始化失败：" + NativeCore.nativeCreateError()
@@ -270,6 +284,45 @@ class StreamService : Service(), HandleLink.Listener {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(usbEvents, filter, Context.RECEIVER_NOT_EXPORTED)
         else registerReceiver(usbEvents, filter)
         cameraPoll = cameraWorker.scheduleWithFixedDelay({ pollCamera() }, 200, 200, TimeUnit.MILLISECONDS)
+    }
+
+    private fun installFindModels() {
+        val root = java.io.File(filesDir, "find-models")
+        root.mkdirs()
+        val names = listOf("find_models.tsv", "coco.labels.tsv", "world-s.labels.tsv", "world-m.labels.tsv",
+            "coco.onnx", "world14.onnx", "world14m.onnx")
+        for (name in names) {
+            val target = java.io.File(root, name)
+            if (name.endsWith(".onnx") && target.length() > 0) continue
+            assets.open("models/$name").use { input -> target.outputStream().use { output -> input.copyTo(output) } }
+        }
+    }
+
+    fun findModelStatus(): String {
+        val root = java.io.File(filesDir, "find-models")
+        val names = listOf("coco.onnx", "world14.onnx", "world14m.onnx", "find_models.tsv")
+        return names.joinToString("; ") { name ->
+            val f = java.io.File(root, name)
+            "$name=${if (f.isFile && f.length() > 0) f.length() else 0}"
+        }
+    }
+
+    /** Start one request; the next valid camera frame is consumed once. */
+    fun requestSingleFind(target: String): String {
+        val clean = target.trim()
+        if (handle == 0L) return "寻物失败：核心尚未初始化"
+        if (clean.isEmpty()) return "寻物失败：请先输入目标名称"
+        if (findDeadline != 0L) return "正在处理上一次寻物"
+        findResult.set(null)
+        if (!wantCamera) return "寻物失败：请先连接 CS30"
+        singleTarget = when (clean) {
+            "水杯" -> "杯子"
+            "水瓶" -> "瓶子"
+            "电脑" -> "笔记本电脑"
+            else -> clean
+        }
+        findDeadline = android.os.SystemClock.elapsedRealtime() + 5000
+        return "正在寻找$clean，等待彩色帧"
     }
 
     override fun onBind(intent: Intent): IBinder = binder
@@ -386,7 +439,9 @@ class StreamService : Service(), HandleLink.Listener {
     }
 
     private fun closeCameraOnWorker(): String? {
+        finishFind("寻物失败：相机已断开")
         val error = if (cameraHandle != 0L) NativeCore.nativeCloseCamera(cameraHandle) else null
+        findRuntime.close()
         // The native transport calls usbCloseFd only after real callback drain.
         if (!recording) releaseWakeLock()
         cameraStatus = error ?: "未连接"
@@ -416,6 +471,8 @@ class StreamService : Service(), HandleLink.Listener {
         val activeHandle = cameraHandle
         try {
             val now = android.os.SystemClock.elapsedRealtime()
+            if (findDeadline != 0L && now >= findDeadline)
+                finishFind("寻物失败：5 秒内未取得新帧，$cameraStatus")
             logPerformance(now)
             if (connection != null) {
                 cameraStatus = NativeCore.nativeCameraStatus(activeHandle)
@@ -425,6 +482,16 @@ class StreamService : Service(), HandleLink.Listener {
                 } else if (NativeCore.nativeCameraStreaming(activeHandle)) {
                     if (healthySince == 0L) healthySince = now
                     if (now - healthySince >= 10000) retryCount = 0
+                    if (findDeadline != 0L) {
+                        val result = runCatching {
+                            NativeCore.nativeFindTick(activeHandle, findRuntime, filesDir.resolve("find-models").absolutePath, singleTarget)
+                        }.getOrElse { "推理异常：${it.message}" } ?: "寻物模式已退出或相机状态已改变"
+                        when {
+                            result.startsWith("寻物等待") -> Unit
+                            result.startsWith("FIND_DIAG") || result.startsWith("寻物失败") -> finishFind(result)
+                            else -> finishFind("寻物失败：$result")
+                        }
+                    }
                     return
                 } else {
                     return
@@ -587,6 +654,7 @@ class StreamService : Service(), HandleLink.Listener {
         voice.close { cameraWorker.execute {
             if (closingHandle != 0L) {
                 NativeCore.nativeCloseCamera(closingHandle)
+                findRuntime.close()
                 NativeCore.nativeDestroy(closingHandle)
             }
             cameraHandle = 0L

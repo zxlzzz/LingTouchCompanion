@@ -1,9 +1,12 @@
+import { FindSession } from '../find/FindSession';
+import { Trial, COCO, WORLD } from '../find/Trial';
 /**
  * 骨架界面：USB 授权 → 打开 CS30 → 核心开流 → 读屏可读的 9×6 栅格 → BLE 写一帧到手柄；长时任务。
  * 界面不放假数据：没连设备显示「未连接」，拿不到的值不显示。
  */
 import { abilityAccessCtrl, common, Permissions } from '@kit.AbilityKit';
-import core, { InteractionState, RecordingStats } from 'libentry.so';
+import nativeEntry from 'libentry.so';
+import { NativeEntry, InteractionState, RecordingStats } from '../../cpp/types/libentry/index';
 import { VoiceController } from '../common/VoiceController';
 import { fileIo as fs, picker } from '@kit.CoreFileKit';
 import { cs30Usb } from '../usb/Cs30Usb';
@@ -17,6 +20,8 @@ import { PreviewSurface, PreviewView, PreviewTile } from '../camera/PreviewSurfa
 import { FrameCallback } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
 import { HeightGridView } from '../components/HeightGridView';
+
+const core: NativeEntry = nativeEntry as NativeEntry;
 
 interface RotationAngles {
   yaw_right_deg: number;
@@ -126,6 +131,73 @@ struct Index {
   @State interactionText: string = '';
   @State voiceText: string = '语音准备中';
   @State wakeEnabled: boolean = true;
+  @State finding: boolean = false;
+  private finder: FindSession = new FindSession((message: string): void => {
+    this.trialText = message;
+  }, (): void => { handle.clearBeforeNext(); });
+
+  private beginFind(): void {
+    const name = this.commandText.trim().replace(/^帮我找|^寻找|^找/, '').trim();
+    if (!name) { this.trialText = '请先输入物品名'; return; }
+    const err = core.submitText('找'+name);
+    this.trialText = err || '等待寻物会话';
+    this.finding = (JSON.parse(core.interactionState()) as InteractionState).mode === 3;
+  }
+
+  private stopFind(): void {
+    this.finder.stop();
+    if (this.finding) {
+      if ((JSON.parse(core.interactionState()) as InteractionState).mode === 3) core.submitText('不找了');
+      this.trialText = '连续寻物已停止';
+      this.finding = false;
+    }
+  }
+
+  @State trialBusy: boolean = false;
+  @State trialText: string = '';
+  @State singleResult: string = '';
+  @State panelResult: string = '';
+  private executeCommand(): void {
+    const raw = this.commandText.trim();
+    if (raw === '读面板' || raw === '读取面板') this.runTrial(true);
+    else if (/^(读|切换|停止|取消|不找了)/.test(raw)) {
+      this.singleResult = '';
+      this.voiceText = core.submitText(raw) || '指令已处理';
+    } else this.runTrial(false);
+  }
+  @State showLabels: boolean = false;
+  private async runTrial(read: boolean, benchmark: boolean = false): Promise<void> {
+    if (this.trialBusy || this.finding || this.finder.running()) return;
+    const target = this.commandText.trim().replace(/^(帮我找|寻找|找)/, '').trim();
+    this.trialText = '';
+    if (!read && !target) { this.singleResult = '寻物失败：请先输入目标名称'; return; }
+    const frame = this.preview.trialSnapshot();
+    if (!frame) {
+      if (read) this.panelResult = '失败：暂无彩色帧，请先连接 CS30';
+      else this.singleResult = '寻物失败：请先连接 CS30';
+      return;
+    }
+    const generation = this.preview.trialGeneration();
+    this.trialBusy = true;
+    if (read) this.panelResult = '识别中…';
+    else this.singleResult = '正在寻找' + target;
+    try {
+      const trial = new Trial(this.context());
+      trial.benchmark = benchmark;
+      const start = Date.now();
+      let result = benchmark || (!read && /^(?:[sSmM]|放大)/.test(target))
+        ? await trial.snapshot(frame,target,read)
+        : read ? await this.finder.readPanel(this.context(),frame)
+        : await this.finder.single(this.context(),frame,this.preview.trialFrameId,target);
+      if (this.preview.trialGeneration() !== generation) result = '相机已切换，请重试';
+      if (read) this.panelResult = result;
+      else this.singleResult = result;
+      if (benchmark) this.trialText = '单帧总耗时 ' + (Date.now()-start) + ' ms\n' + trial.metrics.join('\n');
+    } catch (e) {
+      if (read) this.panelResult = '失败：' + (e as Error).message;
+      else this.singleResult = '寻物失败：' + (e as Error).message;
+    } finally { this.trialBusy = false; }
+  }
   @State commandText: string = '';
   private voice: VoiceController = new VoiceController(() => this.context());
   @State heightCells: string = '';
@@ -253,7 +325,7 @@ struct Index {
     };
     callbacks.isFrameCurrent = (queued: Uint8Array): boolean => {
       if (this.policy === POLICY_UNSET) return false;
-      const encoded = core.encodeLatestPcb12(this.policy);
+      const encoded: ArrayBuffer | undefined = core.encodeLatestPcb12(this.policy);
       if (encoded === undefined) return false;
       const latest = new Uint8Array(encoded);
       if (latest.length !== queued.length) return false;
@@ -266,6 +338,7 @@ struct Index {
 
   aboutToDisappear(): void {
     this.recordingAlive = false;
+    this.stopFind();
     this.recordingPageVisible = false;
     this.finishRecording().catch((e: Error) => console.error('关闭调试录制失败：' + e.message));
     this.voice.pause();
@@ -283,6 +356,7 @@ struct Index {
   }
 
   onPageHide(): void {
+    this.stopFind();
     this.recordingPageVisible = false;
     this.voice.pause();
     this.preview.stop();
@@ -335,7 +409,7 @@ struct Index {
     if (this.policy === POLICY_UNSET) {
       return '状态 2 的触点表示还没选（平或凸），不能发帧';
     }
-    const frame = core.encodeLatestPcb12(this.policy);  // 新板 10 字节，出行图按 C4-AI 决赛版拼帧
+    const frame: ArrayBuffer | undefined = core.encodeLatestPcb12(this.policy);  // 新板 10 字节，出行图按 C4-AI 决赛版拼帧
     if (frame === undefined) {
       const err = core.lastError();
       if (this.continuous) {
@@ -360,9 +434,9 @@ struct Index {
     this.recordingError = '';
     const directory = enabled ? `${this.context().filesDir}/recordings/session_${Date.now()}_${++this.recordingSequence}` : '';
     try {
-      const pending = core.recordingTask(enabled ? 'start' : 'stop', directory, this.recordingNote);
+      const pending: Promise<string> = core.recordingTask(enabled ? 'start' : 'stop', directory, this.recordingNote);
       this.recordingPending = pending;
-      const error = await pending;
+      const error: string = await pending;
       if (this.recordingAlive) {
         this.recordingError = error;
         if (enabled && error === '') this.recordingPath = directory;
@@ -386,14 +460,14 @@ struct Index {
       try { await pending; } catch (e) { console.warn('等待录制操作：' + (e as Error).message); }
     }
     if ((JSON.parse(core.recordingStats()) as RecordingStats).active) {
-      const error = await core.recordingTask('stop', '', '');
+      const error: string = await core.recordingTask('stop', '', '');
       if (error !== '') console.error('关闭调试录制失败：' + error);
     }
   }
 
   private beginRotationLog(): void {
     const path = this.context().filesDir + '/rotation-' + Date.now() + '.jsonl';
-    const error = core.startRotationLog(path);
+    const error: string = core.startRotationLog(path);
     if (error) {
       this.rotationMessage = error;
       return;
@@ -405,7 +479,7 @@ struct Index {
 
   private finishRotationLog(): void {
     if (!this.rotationRecording) return;
-    const error = core.stopRotationLog();
+    const error: string = core.stopRotationLog();
     this.rotationRecording = false;
     if (!error) this.rotationFile = this.activeLog;
     this.rotationMessage = error || '记录已结束，可以导出';
@@ -430,9 +504,13 @@ struct Index {
   }
 
   private refresh(): void {
+    let findTarget = '';
     if (this.coreError === '') {
       try {
         const state = JSON.parse(core.interactionState()) as InteractionState;
+        findTarget = state.mode === 3 ? state.target : '';
+        if (this.finding && !findTarget) this.trialText = '连续寻物已停止';
+        this.finding = findTarget.length > 0;
         const mode = state.mode === 2 ? '高度图' : state.mode === 3 ? '寻找' + state.target : state.mode === 4 ? '楼梯对准' : '出行图';
         this.interactionText = '模式：' + mode + '\n' + state.announcement + '\n' + state.unavailable + '\n听到：' + state.transcript;
         if (!state.frameAvailable) handle.cancelPending();
@@ -458,6 +536,11 @@ struct Index {
       `丢弃相机 ${recordingStats.frames_dropped} 帧 / IMU ${recordingStats.imu_notifies_dropped} 条，` +
       `${recordingStats.bytes_written} 字节\n${this.recordingPath}` + (this.recordingError ? '\n' + this.recordingError : '');
     const mode = usb.cameraStatus();
+    if (this.recordingBusy || recordingStats.active) {
+      if (this.finding) this.stopFind();
+    } else if (!this.trialBusy && this.recordingPageVisible) {
+      this.finder.poll(this.context(),findTarget,mode);
+    }
     const requested = usb.requestedTransport() === 'fd' ? '原生 FD' : '系统 USB';
     const actual = !mode.receiving ? '等待取流' :
       (mode.transport === 'fd' ? '原生 FD' : (mode.transport === 'system' ? '系统 USB' : '未知'));
@@ -591,11 +674,32 @@ struct Index {
   build() {
     Scroll() {
       Column({ space: 8 }) {
-        Text(this.interactionText).fontSize(18)
+        Text(this.singleResult && !this.finding ? '单帧寻物：' + this.singleResult : this.interactionText).fontSize(18)
         Text(this.voiceText).fontSize(16)
         TextInput({ text: this.commandText, placeholder: '输入指令，例如：帮我找水杯' })
           .onChange((value: string) => { this.commandText = value; })
-        Button('执行文字指令').onClick(() => { this.voiceText = core.submitText(this.commandText) || '指令已处理'; })
+        Row({ space: 8 }) {
+          Button('单帧找物').enabled(!this.trialBusy && !this.finding).onClick(() => { this.runTrial(false); })
+          Button('读面板').enabled(!this.trialBusy && !this.finding).onClick(() => { this.runTrial(true); })
+          Button('寻物跑分').enabled(!this.trialBusy && !this.finding).onClick(() => { this.runTrial(false,true); })
+          Button('OCR 跑分').enabled(!this.trialBusy && !this.finding).onClick(() => { this.runTrial(true,true); })
+          Button('词表').onClick(() => { this.showLabels = !this.showLabels; })
+        }
+        Row({ space: 8 }) {
+          Button('连续找物').enabled(!this.finding && !this.trialBusy && !this.recording && !this.recordingBusy)
+            .onClick(() => { this.beginFind(); })
+          Button('停止寻物').enabled(this.finding).onClick(() => { this.stopFind(); })
+        }
+        Button('清除最近结果').enabled(!this.trialBusy && !this.finding).onClick(() => {
+          this.singleResult = ''; this.panelResult = ''; this.trialText = '';
+        })
+        Text('寻物：' + (this.singleResult || '暂无') + '\nOCR：' + (this.panelResult || '暂无')).fontSize(16)
+        if (this.trialText) { Text(this.trialText) }
+        Button('执行文字指令').enabled(!this.trialBusy).onClick(() => { this.executeCommand(); })
+        if (this.showLabels) {
+          Text('COCO · ' + COCO.join('、'))
+          Text('World 扩展 · ' + WORLD.filter((label: string) => COCO.indexOf(label) < 0).join('、'))
+        }
         Row({ space: 8 }) {
           Text('前台语音唤醒：灵触随行')
           Toggle({ type: ToggleType.Switch, isOn: this.wakeEnabled })
@@ -741,7 +845,7 @@ struct Index {
                 this.sendLatest();
               }
             })
-          Text('持续发送（后台测试用）')
+          Text('持续发送（近距寻物显示目标点）')
         }
         Row({ space: 8 }) {
           Toggle({ type: ToggleType.Switch, isOn: this.keepAlive })

@@ -3,6 +3,7 @@ package com.lingtouch.companion
 /** C++ 核心的 JNI 入口（app/src/main/cpp/jni_bridge.cpp）。所有取流、拆帧、栅格、编码都在核心里。 */
 object NativeCore {
     init {
+        System.loadLibrary("onnxruntime")
         System.loadLibrary("lingtouch_jni")  // 依赖的 libusb-1.0.so 由动态链接器一起加载
     }
 
@@ -22,6 +23,7 @@ object NativeCore {
     @JvmStatic external fun nativeCameraCode(handle: Long): Int
     @JvmStatic external fun nativeCameraEpoch(handle: Long): Long
     @JvmStatic external fun nativeCameraPreview(handle: Long, afterFrameId: Long, channels: Int): CameraPreviewFrame?
+    @JvmStatic external fun nativeFindTick(handle: Long, runtime: FindRuntime, modelDir: String, target: String): String?
     @JvmStatic external fun nativeCameraMetrics(handle: Long): String
 
     @JvmStatic external fun nativeGridJson(handle: Long): String

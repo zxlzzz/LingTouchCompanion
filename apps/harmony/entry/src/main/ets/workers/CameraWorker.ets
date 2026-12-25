@@ -1,15 +1,18 @@
 import { worker, MessageEvents } from '@kit.ArkTS';
-import core, { CameraState } from 'libentry.so';
+import nativeEntry from 'libentry.so';
+import { NativeEntry, CameraState } from '../../cpp/types/libentry/index';
 import { Cs30UsbController } from '../usb/Cs30UsbController';
 import { CameraRequest, CameraReply, CameraSnapshot, emptyCapture,
   validCameraRequest, cameraErrorText, CameraCode, CameraControlResult, isCameraControl,
   CameraEngineStats, CameraGridDiagnostics } from '../usb/CameraMessages';
 
+const core: NativeEntry = nativeEntry as NativeEntry;
+
 // Only this environment owns the camera API and system pipe. The UI uses the
 // same native Engine for BLE/grid operations but does not open a second camera.
 const port = worker.workerPort;
-const camera = new Cs30UsbController();
-const initError = core.init();
+const camera: Cs30UsbController = new Cs30UsbController();
+const initError: string = core.init();
 const completed: CameraControlResult[] = [];
 let lastPerfAt: number = 0;
 let lastPerfEpoch: number = -1;
@@ -44,7 +47,7 @@ function logPerformance(capture: CameraState): void {
   } catch (e) { lastPerfAt = now; console.warn('[LTCameraCapture] ' + cameraErrorText(e as Error)); }
 }
 function snapshot(): CameraSnapshot {
-  let capture = emptyCapture();
+  let capture: CameraState = emptyCapture();
   try { capture = core.cameraStatus(); }
   catch (e) { capture.code = CameraCode.IO_ERROR; capture.message = cameraErrorText(e as Error); }
   logPerformance(capture);
@@ -52,7 +55,7 @@ function snapshot(): CameraSnapshot {
     callbackErrors: camera.callbackErrors, diagnostics: camera.diagnostics, capture: capture, completed: completed.slice() };
 }
 async function handle(request: CameraRequest): Promise<void> {
-  let error = initError;
+  let error: string = initError;
   if (!validCameraRequest(request)) {
     if (request === undefined || request === null || !Number.isSafeInteger(request.id) || request.id <= 0) return;
     error = '相机请求参数无效';
@@ -65,7 +68,8 @@ async function handle(request: CameraRequest): Promise<void> {
       else if (request.operation === 'shutdown') await camera.shutdown();
       else if (request.operation !== 'snapshot' && request.operation !== 'preview') error = '未知相机命令';
       if (error === '' && ['connect', 'connectFd', 'restart'].indexOf(request.operation) >= 0) {
-        const actual = core.cameraStatus(), requested = camera.requestedTransport();
+        const actual: CameraState = core.cameraStatus();
+        const requested: string = camera.requestedTransport();
         console.info('[LTCameraMode] ' + JSON.stringify({ requested: requested,
           actual: actual.transport, receiving: actual.receiving, code: actual.code }));
         if (actual.transport !== requested) {

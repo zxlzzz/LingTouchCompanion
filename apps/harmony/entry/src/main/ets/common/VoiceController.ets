@@ -4,7 +4,10 @@ import { audio } from '@kit.AudioKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { cryptoFramework } from '@kit.CryptoArchitectureKit';
 import { BusinessError } from '@kit.BasicServicesKit';
-import core, { InteractionState } from 'libentry.so';
+import nativeEntry from 'libentry.so';
+import { NativeEntry, InteractionState, VoiceTaskResult } from '../../cpp/types/libentry/index';
+
+const core: NativeEntry = nativeEntry as NativeEntry;
 
 interface ModelFile { path: string; bytes: number; sha256: string; }
 interface ModelManifest { files: ModelFile[]; sherpa_version: string; }
@@ -108,7 +111,7 @@ export class VoiceController {
     this.loading = true; this.status = '首次使用正在准备离线语音，请稍候';
     try {
       const root = await this.installModels();
-      const result = await core.voiceTask('load', root, new ArrayBuffer(0));
+      const result: VoiceTaskResult = await core.voiceTask('load', root, new ArrayBuffer(0));
       if (result.error !== '') throw new Error(result.error);
       this.ready = true;
       return true;
@@ -165,7 +168,7 @@ export class VoiceController {
       if (!this.recording || epoch !== this.epoch || this.suspended) return;
       if (!await this.ensureReady()) { this.wakeFailed = true; return; }
       if (!this.recording || epoch !== this.epoch || this.suspended || !this.authorized) return;
-      const error = core.voiceBegin(waitForWake ? 'wake' : 'command'); if (error !== '') throw new Error(error);
+      const error: string = core.voiceBegin(waitForWake ? 'wake' : 'command'); if (error !== '') throw new Error(error);
       input = await audio.createAudioCapturer({
         streamInfo: { samplingRate: audio.AudioSamplingRate.SAMPLE_RATE_16000, channels: audio.AudioChannel.CHANNEL_1,
           sampleFormat: audio.AudioSampleFormat.SAMPLE_FORMAT_S16LE, encodingType: audio.AudioEncodingType.ENCODING_TYPE_RAW },
@@ -178,14 +181,14 @@ export class VoiceController {
         const bytes = await input.read(3200, true);
         if (!this.recording || epoch !== this.epoch) break;
         if (bytes.byteLength === 0) throw new Error('录音数据为空');
-        const result = await core.voiceTask('accept', '', bytes);
+        const result: VoiceTaskResult = await core.voiceTask('accept', '', bytes);
         if (result.error !== '') throw new Error(result.error);
         const state = JSON.parse(core.interactionState()) as InteractionState;
         if (waitForWake && !state.waitingForWake && state.listening) this.status = '已唤醒，请说出指令';
         if (!state.listening) break;
       }
       if (epoch === this.epoch) {
-        const result = await core.voiceTask('finish', '', new ArrayBuffer(0));
+        const result: VoiceTaskResult = await core.voiceTask('finish', '', new ArrayBuffer(0));
         if (result.error !== '') throw new Error(result.error);
         this.status = waitForWake ? '本次收音结束' : '识别完成';
       }
@@ -233,10 +236,10 @@ export class VoiceController {
     const epoch = ++this.playbackEpoch;
     let output: audio.AudioRenderer | undefined = undefined;
     try {
-      const result = await core.voiceTask('synthesize', text, new ArrayBuffer(0));
+      const result: VoiceTaskResult = await core.voiceTask('synthesize', text, new ArrayBuffer(0));
       if (result.error !== '' || result.audio === undefined) throw new Error(result.error || '合成音频为空');
       if (epoch !== this.playbackEpoch || this.recording || this.suspended) return;
-      const wave = result.audio;
+      const wave: ArrayBuffer = result.audio;
       if (wave.byteLength <= 44) throw new Error('无效播报音频');
       const rate = new DataView(wave).getUint32(24, true);
       if (this.renderer !== undefined) await this.stopPlayback(false);

@@ -1,0 +1,6 @@
+model,load_ms,displayed_single_infer_ms,process_pss_mib,p50_ms,p95_ms,source
+COCO,108.3,278.1,562.9,,,operator summary · MatePad Pro + CS30
+World S,59.0,500.4,607.4,,,operator summary · MatePad Pro + CS30
+World M,1762,1051.6,979.5,,,operator summary · MatePad Pro + CS30
+OCR detection,18.2,110.9,356.1,,,operator summary · MatePad Pro + CS30
+OCR recognition,18.9,13.5,296.7,,,operator summary · MatePad Pro + CS30

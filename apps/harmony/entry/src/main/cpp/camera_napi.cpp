@@ -1,3 +1,4 @@
+#include "find_frames.h"
 #include "camera_napi.h"
 #include "harmony_rotation.h"
 #include "cs30_sensor_adapter.h"
@@ -92,12 +93,13 @@ struct Api {
   CameraStreamProfile profile;
   void update(CameraStatus s,bool frames=false,std::string details={}){
     std::lock_guard<std::mutex> lock(mutex);status=std::move(s);receiving=frames;
-    if(!frames){stop_rotation_frames();preview.reset();preview_requested=true;}
+    if(!frames){finding::frames().clear();stop_rotation_frames();preview.reset();preview_requested=true;}
     if(!details.empty())diagnostics=std::move(details);
   }
   void reset_preview(){
     std::lock_guard<std::mutex> lock(mutex);
     reset_rotation_frames();
+    finding::frames().clear();
     preview.reset();receiving=false;++preview_epoch;
     preview_requested=true;received_frames=0;capture_frame_id=0;preview_copies=0;
     last_capture_ns=0;last_diagnostics_ns=0;last_depth_diagnostics_ns=0;
@@ -200,6 +202,7 @@ void execute(napi_env,void* value) {
               std::lock_guard<std::mutex> lock(api->mutex);
               if(s){
                 ++api->received_frames;api->capture_frame_id=f.depth.frame_id;
+                finding::frames().offer(f);
                 api->last_capture_ns=f.depth.capture_time_ns;
                 // Demand driven, one retained capture group. Paused/slow UI
                 // does not force a full depth+JPEG allocation for every frame.
@@ -209,7 +212,7 @@ void execute(napi_env,void* value) {
                 }
                 if(!api->receiving)api->status={CameraCode::kOk,f.color?"正在接收深度和彩色":"正在接收深度"};
               } else {
-                api->status={CameraCode::kStreamInterrupted,s.message};api->preview.reset();api->preview_requested=true;
+                finding::frames().clear();api->status={CameraCode::kStreamInterrupted,s.message};api->preview.reset();api->preview_requested=true;
               }
               api->receiving=bool(s);
               publish_rotation_frame(f.depth.frame_id, f.depth.capture_time_ns, bool(s));
@@ -329,6 +332,11 @@ napi_value camera_preview(napi_env e,napi_callback_info i) {
     api->preview_requested=true;
     if(!api->receiving || !api->preview || api->preview->depth.frame_id<=after)return empty(e);
     frame=api->preview;epoch=api->preview_epoch;
+    if ((channels&1) && frame->color) {
+      auto& q=finding::frames();
+      std::lock_guard<std::mutex> guard(q.mutex);
+      if (q.preview!=frame) { q.previous=q.preview; q.preview=frame; }
+    }
     if((channels&2) && (api->last_depth_diagnostics_ns==0 ||
         preview_started-api->last_depth_diagnostics_ns>=5000000000LL)){
       inspect_depth=true;api->last_depth_diagnostics_ns=preview_started;

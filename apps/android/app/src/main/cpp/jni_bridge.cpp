@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <deque>
 #include <memory>
 #include <mutex>
@@ -18,11 +19,14 @@
 #include "../../../../../common/rotation_session.h"
 #include "lingtouch/config.h"
 #include "lingtouch/engine.h"
+#include "lingtouch/modules.h"
 #include "android_usb_transport.h"
 #include "cs30_sensor_adapter.h"
 #include "lingtouch/perception/pipeline.h"
 #include "lingtouch/report_json.h"
 #include "lingtouch/interaction.h"
+#include "find_runtime.h"
+#include "lingtouch/find_range.h"
 
 using namespace lingtouch;
 
@@ -48,6 +52,9 @@ void log_line(const std::string& message) {
 struct NativeState {
   std::unique_ptr<Engine> engine;
   std::unique_ptr<Interaction> interaction;
+  android_find::Context find_context;
+  std::unique_ptr<FindView> find;
+  uint64_t find_epoch=0,find_after=0;
   ImuInput imu;
   DebugRecording recording;
   RotationSession rotation{"android_live"};
@@ -408,6 +415,114 @@ JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeCameraMe
 // Called on the service's serialized camera worker, never during teardown.
 // Binary arrays avoid string/base64 conversions and JNI's array lengths are
 // used as element counts; no Harmony NAPI TypedArray assumptions are shared.
+JNIEXPORT jstring JNICALL Java_com_lingtouch_companion_NativeCore_nativeFindTick(
+    JNIEnv* env,jclass,jlong handle,jobject runtime,jstring model_dir,jstring query) {
+  const char* name=env->GetStringUTFChars(query,nullptr);
+  if (!name) return nullptr;
+  std::string target(name);
+  env->ReleaseStringUTFChars(query,name);
+  auto* s=state(handle);
+  auto cls=env->GetObjectClass(runtime);
+  // Keep the Java runtime alive for the whole FindView session.  The backend
+  // is reused across ticks, so a local JNI reference (or clearing the context
+  // at the end of this call) makes all later inferences silently fail.
+  if (!s->find_context.runtime) s->find_context.runtime=env->NewGlobalRef(runtime);
+  s->find_context.env=env;
+  s->find_context.load=env->GetMethodID(cls,"load","(Ljava/lang/String;I)V");
+  s->find_context.predict=env->GetMethodID(cls,"predict","([B[J)[Ljava/lang/Object;");
+  s->find_context.specs=env->GetMethodID(cls,"specs","(Z)[Ljava/lang/Object;");
+  s->find_context.close=env->GetMethodID(cls,"close","()V");
+  const auto decode=env->GetMethodID(cls,"decode","([BII)[B");
+  env->DeleteLocalRef(cls);
+  if (android_find::failed(env) || !s->find_context.load || !s->find_context.predict ||
+      !s->find_context.specs || !s->find_context.close || !decode) return to_jstring(env,"Android 推理接口不可用");
+
+  FrameBundle frame;
+  uint64_t epoch;
+  {
+    std::lock_guard<std::mutex> camera(s->camera_mutex);
+    if (!s->camera) return to_jstring(env,"寻物失败：相机对象为空");
+    {
+      std::lock_guard<std::mutex> lock(s->error_mutex);
+      if (!s->camera_receiving) return to_jstring(env,"寻物等待：相机尚未开始接收帧");
+      epoch=s->preview_epoch;
+    }
+    if (epoch!=s->find_epoch) {
+      s->find_after=0;
+      s->find_epoch=epoch;
+      s->find.reset();
+    }
+    if (!s->camera->get_latest_frame(s->find_after,frame)) return to_jstring(env,"寻物等待：暂无新帧");
+    s->find_after=frame.depth.frame_id;
+  }
+  if (!frame.color || frame.color->jpeg.empty()) return to_jstring(env,"寻物失败：当前帧没有彩色图");
+  const auto grid=s->engine->latest_grid();
+  GroundEstimate ground;
+  if (std::abs(grid.capture_time_ns-frame.depth.capture_time_ns)<150000000) ground=grid.ground;
+  if (!s->find) {
+    auto config=default_config();
+    if (!config) return to_jstring(env,config.error());
+    auto view=make_find_view(config.value(),[s] {
+      return std::make_unique<android_find::Backend>(s->find_context);
+    });
+    const char* path=env->GetStringUTFChars(model_dir,nullptr);
+    if (!path) return nullptr;
+    const auto load=view->load(path);
+    env->ReleaseStringUTFChars(model_dir,path);
+    if (!load) return to_jstring(env,load.message);
+    s->find=std::move(view);
+  }
+  const auto started=s->find->start(target);
+  if (!started) return to_jstring(env,started.message);
+  const auto& rgb=*frame.color;
+  auto jpeg=env->NewByteArray(jsize(rgb.jpeg.size()));
+  if (!jpeg) return nullptr;
+  env->SetByteArrayRegion(jpeg,0,jsize(rgb.jpeg.size()),reinterpret_cast<const jbyte*>(rgb.jpeg.data()));
+  auto rgba=static_cast<jbyteArray>(env->CallObjectMethod(runtime,decode,jpeg,
+      jint(rgb.resolution.width),jint(rgb.resolution.height)));
+  if (android_find::failed(env) || !rgba) {
+    s->find->reset();
+    return to_jstring(env,"JPEG 解码失败");
+  }
+  RgbaImage color{rgb.resolution.width,rgb.resolution.height,{}};
+  color.data.resize(env->GetArrayLength(rgba));
+  env->GetByteArrayRegion(rgba,0,jsize(color.data.size()),reinterpret_cast<jbyte*>(color.data.data()));
+  if (android_find::failed(env)) return to_jstring(env,"读取 RGBA 失败");
+  FindDiagnostics diagnostics;
+  auto result=s->find->process(frame,color,ground,&diagnostics);
+  {
+    std::lock_guard<std::mutex> lock(s->error_mutex);
+    if (!s->camera_receiving || s->preview_epoch!=epoch) return nullptr;
+  }
+  if (!result) return to_jstring(env,result.error());
+  FindUpdate range;
+  finding::Hit hit{};
+  const auto& d=diagnostics;
+  diagnostics.depth_valid=d.candidate && finding::sample(frame,{d.center_x,d.center_y,d.box_w,d.box_h},hit);
+  diagnostics.ground_valid=d.depth_valid && finding::horizontal(hit,ground,range);
+  std::ostringstream diag;
+  diag << "FIND_DIAG target=" << target
+       << " calibration=" << (frame.calibration && frame.calibration->color ? "yes" : "no")
+       << " depth_mm=" << hit.z
+       << " distance_cm=" << (d.ground_valid ? std::lround(range.distance_m*100) : 0)
+       << " frame=" << frame.depth.frame_id
+       << " color=ok model=" << diagnostics.model
+       << " inference=ok score=" << diagnostics.score
+       << " cx=" << diagnostics.center_x
+       << " cy=" << diagnostics.center_y
+       << " candidate=" << (diagnostics.candidate ? "yes" : "no")
+       << " depth=" << (diagnostics.depth_valid ? "ok" : "invalid")
+       << " ground=" << (diagnostics.ground_valid ? "ok" : "invalid")
+       << " confirmed=" << (diagnostics.confirmed ? "yes" : "no")
+       << " result=" << (diagnostics.candidate ? "seen" : "no_candidate")
+       << " ui=updated detail=" << diagnostics.detail;
+  log_line(diag.str());
+  // Surface a successful tick as well as errors.  The UI previously kept the
+  // initial "waiting for detection" text because successful frames returned
+  // null, making it impossible to tell whether inference was running.
+  return to_jstring(env, diag.str());
+}
+
 JNIEXPORT jobject JNICALL Java_com_lingtouch_companion_NativeCore_nativeCameraPreview(
     JNIEnv* env,jclass,jlong handle,jlong after,jint channels) {
   const auto started=monotonic_now_ns();

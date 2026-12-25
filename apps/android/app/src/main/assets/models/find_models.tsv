@@ -1,0 +1,3 @@
+coco coco.onnx NCHW 640 480 coco.labels.tsv
+world-s world14.onnx NCHW 640 480 world-s.labels.tsv
+world-m world14m.onnx NCHW 640 640 world-m.labels.tsv

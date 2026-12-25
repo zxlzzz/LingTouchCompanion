@@ -19,7 +19,7 @@ for (const [name, code] of [['natural exit during operation',normal],['forced Wo
   for (let i=0;i<3;i++) {
     const result=spawnSync(process.execPath,['-e',code],{encoding:'utf8',timeout:15000});
     assert.equal(result.error,undefined,name+': '+result.error);
-    assert.equal(result.status,0,name+': '+result.stderr);
+    assert.equal(result.status,0,name+': '+result.signal+' '+result.stderr);
     assert.match(result.stdout,/DONE/,name+': completion must actually run');
   }
 }

@@ -32,7 +32,7 @@ const usbManager={getDevices:()=>{if(enumerationFails)throw new Error('enumerati
  requestRight:async()=>{permissionRequests++;if(permissionGate)await permissionGate.promise;allowed=grant;return grant;},
  connectDevice:()=>{pipeCount++;return {busNum:1,devAddress:3};},
  getFileDescriptor:()=>fdResult,closePipe:()=>{closeCalls++;if(onClose)onClose();return closeCode;}};
-const ctx={core,usbManager,setInterval:()=>1,clearInterval:()=>{},setTimeout,clearTimeout,console};
+const ctx={nativeEntry:core,usbManager,setInterval:()=>1,clearInterval:()=>{},setTimeout,clearTimeout,console};
 vm.runInNewContext(stripTypeScriptTypes(read('CameraMessages.ets')+'\n'+read('Cs30UsbController.ets')+
  '\nglobalThis.Controller=Cs30UsbController;'),ctx);
 const flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};

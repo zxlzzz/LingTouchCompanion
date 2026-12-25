@@ -291,6 +291,13 @@ struct FindDiagnostics {
   double score = 0;        // 目标类别最高候选分数（0–1），无候选为 0
   bool confirmed = false;  // 是否已通过跨帧确认
   double infer_ms = 0;     // 本帧推理后端耗时（毫秒）
+  bool candidate = false;
+  bool depth_valid = false;
+  bool ground_valid = false;
+  double center_x = 0.5;
+  double center_y = 0.5;
+  double box_w = 0;
+  double box_h = 0;
 };
 
 using InferenceBackendFactory = std::function<std::unique_ptr<InferenceBackend>()>;

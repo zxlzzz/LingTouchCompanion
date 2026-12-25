@@ -15,6 +15,7 @@ import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.graphics.Color
+import android.graphics.Bitmap
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Build
@@ -35,6 +36,7 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.EditText
 import org.json.JSONObject
+import java.util.Locale
 
 /**
  * 骨架界面：USB 授权 → 打开 CS30 → 核心开流 → 读屏可读的 9×6 栅格 → 连接手柄写一帧。
@@ -80,10 +82,18 @@ class MainActivity : Activity() {
     private lateinit var usbLogText: TextView
     private lateinit var interactionText: TextView
     private lateinit var voiceText: TextView
+    private lateinit var resultText: TextView
     private lateinit var recordingSwitch: Switch
     private lateinit var recordingText: TextView
     private var changingRecordingSwitch = false
     private var recordingError = ""
+    private var ocrRuntime: OcrRuntime? = null
+    private val ocrWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var readingPanel = false
+    private var timedFindStart = 0L
+    private lateinit var trialMetrics: TextView
+    private var lastFindResult = ""
+    private var lastOcrResult = ""
 
     private var lastFrames = -1L
     private var lastFramesAt = 0L
@@ -158,6 +168,8 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         pendingUsbDevice = null
         preview.destroy()
+        ocrWorker.execute { ocrRuntime?.close() }
+        ocrWorker.shutdown()
         unregisterReceiver(usbReceiver)
         unbindService(connectionToService)
         super.onDestroy()
@@ -332,7 +344,17 @@ class MainActivity : Activity() {
     }
 
     private fun refresh() {
-        service?.let { interactionText.text = it.interactionText; voiceText.text = it.voice.status }
+        service?.let {
+            interactionText.text = it.interactionText
+            voiceText.text = it.voice.status
+            it.takeFindResult()?.let { result ->
+                lastFindResult = if (result.startsWith("FIND_DIAG")) formatFindDiagnostic(result) else result
+                if (timedFindStart != 0L && result.startsWith("FIND_DIAG"))
+                    trialMetrics.text = "寻物单次总耗时 ${SystemClock.elapsedRealtime()-timedFindStart} ms"
+                timedFindStart = 0L
+                renderResults()
+            }
+        }
         val s = service
         if (s == null || s.handle == 0L) {
             gridStatusText.text = "栅格：未连接"
@@ -400,6 +422,39 @@ class MainActivity : Activity() {
         detailText.text = lines.joinToString("\n")
     }
 
+
+    private fun formatFindDiagnostic(raw: String): String {
+        val parts = raw.removePrefix("FIND_DIAG ").split(" ")
+            .filter { it.contains('=') }
+            .associate {
+                val p = it.split('=', limit = 2)
+                p[0] to p[1]
+            }
+        val target = parts["target"] ?: "目标"
+        val result = parts["result"] ?: "unknown"
+        val scoreValue = parts["score"]?.toDoubleOrNull()
+        val score = scoreValue?.let { String.format(Locale.US, "%.1f%%", it * 100.0) }
+            ?: (parts["score"] ?: "0")
+        val cx = parts["cx"]?.toDoubleOrNull() ?: 0.5
+        val side = when {
+            cx < 0.4 -> "左"
+            cx > 0.6 -> "右"
+            else -> "中"
+        }
+        return if (result == "seen" || parts["candidate"] == "yes") {
+            val cm = parts["distance_cm"]?.toIntOrNull() ?: 0
+            "找到 $target，置信度 $score，$side" + if (cm > 0) "，水平距离 $cm cm" else ""
+        } else {
+            "未找到 $target（最高置信度 $score）"
+        }
+    }
+
+    private fun renderResults() {
+        if (::resultText.isInitialized) {
+            resultText.text = "寻物：${if (lastFindResult.isEmpty()) "暂无" else lastFindResult}\nOCR：${if (lastOcrResult.isEmpty()) "暂无" else lastOcrResult}"
+        }
+    }
+
     private fun renderGrid(g: JSONObject) {
         val status = g.getString("status")
         val gridMessage = when (status) {
@@ -462,14 +517,86 @@ class MainActivity : Activity() {
             column.addView(this)
         }
 
-        text(22f).text = "灵触 · 端侧骨架"
         interactionText = text()
         voiceText = text().apply { text = "语音准备中" }
         val command = EditText(this).apply { hint = "输入指令，例如：帮我找水杯"; column.addView(this) }
-        button("执行文字指令") {
-            service?.let { s -> voiceText.text = if (s.handle == 0L) "核心尚未初始化"
-                else NativeCore.nativeSubmitText(s.handle, command.text.toString()) ?: "指令已处理" }
+        fun readPanel(timed: Boolean = false) {
+            if (readingPanel || service?.findingNow() == true) return
+            readingPanel = true
+            trialMetrics.text = ""
+            val started = SystemClock.elapsedRealtime()
+            lastOcrResult = "识别中…"
+            renderResults()
+            ocrWorker.execute {
+                val result = runCatching {
+                    val frame = preview.latestColorBitmap() ?: error("暂无彩色帧，请先连接 CS30")
+                    try {
+                        val runtime = ocrRuntime ?: OcrRuntime(this@MainActivity).also {
+                            it.loadBundled()
+                            ocrRuntime = it
+                        }
+                        runtime.recognize(frame).ifBlank { "未识别到文字" }
+                    } finally { frame.recycle() }
+                }.getOrElse { "失败：${it.javaClass.simpleName}: ${it.message}" }
+                runOnUiThread {
+                    readingPanel = false
+                    if (!isDestroyed) {
+                        lastOcrResult = result
+                        if (timed) trialMetrics.text = "OCR 单次总耗时 ${SystemClock.elapsedRealtime()-started} ms"
+                        renderResults()
+                    }
+                }
+            }
         }
+        fun findOnce(raw: String, timed: Boolean = false) {
+            if (readingPanel || service?.findingNow() == true) return
+            trialMetrics.text = ""
+            timedFindStart = if (timed) SystemClock.elapsedRealtime() else 0L
+            lastFindResult = service?.requestSingleFind(findTarget(raw)) ?: "寻物失败：核心尚未初始化"
+            renderResults()
+        }
+        val labels = TextView(this)
+        button("单帧找物") { findOnce(command.text.toString().trim()) }
+        button("读面板") { readPanel() }
+        button("寻物跑分") { findOnce(command.text.toString().trim(), true) }
+        button("OCR 跑分") { readPanel(true) }
+        button("词表") {
+            labels.text = if (labels.text.isNotEmpty()) "" else
+                listOf("coco", "world-s", "world-m").joinToString("\n") { model ->
+                    val names = assets.open("models/$model.labels.tsv").bufferedReader().useLines { rows ->
+                        rows.map { it.substringBefore('\t') }.filter { it != "-" }.joinToString("、")
+                    }
+                    "$model · $names"
+                }
+        }
+        button("清除最近结果") {
+            if (!readingPanel && service?.findingNow() != true) {
+                service?.takeFindResult()
+                trialMetrics.text = ""
+                timedFindStart = 0L
+                lastFindResult = ""
+                lastOcrResult = ""
+                interactionText.text = service?.interactionText.orEmpty()
+                renderResults()
+            }
+        }
+        resultText = text()
+        renderResults()
+        trialMetrics = text(14f)
+        button("执行文字指令") {
+            val raw = command.text.toString().trim()
+            when {
+                raw == "读面板" || raw == "读取面板" -> readPanel()
+                listOf("读取", "读", "切换", "停止", "取消", "不找了").any { raw.startsWith(it) } ->
+                    service?.let { if (it.handle != 0L) {
+                        lastFindResult = ""
+                        renderResults()
+                        voiceText.text = NativeCore.nativeSubmitText(it.handle, raw) ?: "指令已处理：$raw"
+                    } }
+                else -> findOnce(raw)
+            }
+        }
+        column.addView(labels)
         Switch(this).apply {
             text = "前台语音唤醒：灵触随行"; isChecked = true
             setOnCheckedChangeListener { _, enabled -> wakeEnabled = enabled; service?.voice?.setWakeEnabled(enabled) }
@@ -483,6 +610,7 @@ class MainActivity : Activity() {
         }
         button("结束说话并执行") { service?.voice?.stopListening() }
         button("取消本次说话") { service?.voice?.stopListening(true) }
+        text(22f).text = "灵触 · 端侧骨架"
         cameraText = text()
         cameraText.text = "相机：未连接"
         button("连接相机（CS30）") { connectCamera() }
@@ -653,4 +781,10 @@ class MainActivity : Activity() {
             }
         }
     }
+
+    private fun isFindCommand(command: String): Boolean =
+        command.startsWith("帮我找") || command.startsWith("寻找") || command.startsWith("找")
+
+    private fun findTarget(command: String): String = command
+        .removePrefix("帮我找").removePrefix("寻找").removePrefix("找").trim()
 }

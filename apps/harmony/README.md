@@ -1,5 +1,22 @@
 # apps/harmony — 鸿蒙外壳（交互同学，平板优先）
 
+## 端侧寻物与面板读字试测
+
+1. 在仓库根目录运行 `python agent/native/tools/prepare_speech.py --platform harmony`，准备原项目单独管理的语音资源和运行库。五个视觉模型和三个 JSON 已放在 `entry/src/main/resources/rawfile/models/`。可在根目录用 Git Bash 校验资源。
+   ```bash
+   (root="$PWD" && cd apps/harmony/entry/src/main/resources/rawfile/models && sha256sum -c "$root/perception/models/harmony-trial/SHA256SUMS")
+   ```
+2. 用 DevEco Studio 打开 apps/harmony，配置本机签名，编译并运行 entry。连接 CS30，授权并等待彩色和深度帧持续更新。
+3. 在输入框填入「鼠标」或「眼镜」，先点「单帧找物」检查类别与分数，再点「连续找物」。检查目标移出、停止及相机断开后能否清除反馈。输入「S眼镜」和「M眼镜」可单帧对照两个规格。
+4. 对准面板按「读面板」。核对温度数字、中文和英文。OCR 只读取文字，箭头及图标不作语义判断。
+
+`ets/find/Trial.ets` 负责固定词表、图像预处理和解码，`FindSession.ets` 负责连续帧确认。`cpp/edge_napi.cpp` 接入 MindSpore Lite，`find_range.h` 使用 CS30 深度数据。手柄接收点阵反馈。当前依类别串行选择模型，尚未实现任意文本检索或 COCO 漏检后的动态复查。距离、点阵与误报仍需真机复核，请勿用于安全引导。
+
+详见[模型选型](../../perception/models/README.md)与[平板试测记录](../../perception/models/harmony-trial/README.md)。
+
+## 平台结构
+
+
 ArkTS，Stage 模型。外壳只放只能用平台接口的东西：USB 授权与传输、蓝牙、长时任务、界面；启动表、拆帧、栅格、点阵编码都在 C++ 核心里（经 Node-API 调 `libentry.so`，源码 `entry/src/main/cpp/napi_init.cpp`）。
 
 ```

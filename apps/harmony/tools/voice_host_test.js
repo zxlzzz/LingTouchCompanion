@@ -89,7 +89,7 @@ function harness() {
     start: async () => { h.input.starts++; h.input.state = 2; },
     stop: async () => { h.input.state = 1; },
     read: async () => {if(h.readHook)await h.readHook();return new ArrayBuffer(3200);}, release: async () => { h.input.releases++; } };
-  const sandbox = { fs: fileIo, core, audio, console,
+  const sandbox = { fs: fileIo, nativeEntry: core, audio, console,
     cryptoFramework: { createMd: () => {
       const hash = crypto.createHash('sha256');
       return { update: async blob => { hash.update(blob.data); },

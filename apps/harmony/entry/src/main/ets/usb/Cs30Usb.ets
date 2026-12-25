@@ -1,5 +1,5 @@
 import { worker, MessageEvents } from '@kit.ArkTS';
-import { CameraState, CameraPreviewFrame } from 'libentry.so';
+import { CameraState, CameraPreviewFrame } from '../../cpp/types/libentry/index';
 import { CameraRequest, CameraReply, emptyCapture, validCameraReply, cameraErrorText,
   CAMERA_READ_TIMEOUT_MS } from './CameraMessages';
 import { PreviewSource } from '../camera/CameraPreview';

@@ -1,0 +1,30 @@
++ $L/tools/converter/converter/converter_lite --fmk=ONNX --modelFile=world14.onnx --outputFile=world14 --inputDataFormat=NCHW --outputDataFormat=NCHW
+[WARNING] LITE(1317,7fd03f0a5f40,converter_lite):2026-12-17-10:13:19.130.404 [mindspore/lite/build/tools/converter/parser/onnx/onnx_op_parser.cc:5856] CheckOnnxModel] Cannot find input:  of node: /model.10/Resize
+[WARNING] LITE(1317,7fd03f0a5f40,converter_lite):2026-12-17-10:13:19.130.488 [mindspore/lite/build/tools/converter/parser/onnx/onnx_op_parser.cc:5856] CheckOnnxModel] Cannot find input:  of node: /model.13/Resize
+CONVERT RESULT SUCCESS:0
++ $L/tools/benchmark/benchmark --modelFile=world14.ms --loopCount=1 --warmUpLoopCount=0
+ModelPath = world14.ms
+ModelType = MindIR
+InDataPath =
+GroupInfoFile =
+ConfigFilePath =
+InDataType = bin
+LoopCount = 1
+DeviceType = CPU
+AccuracyThreshold = 0.5
+CosineDistanceThreshold = -1.1
+WarmUpLoopCount = 0
+NumThreads = 2
+InterOpParallelNum = 1
+Fp16Priority = 0
+EnableParallel = 0
+calibDataPath =
+EnableGLTexture = 0
+cpuBindMode = HIGHER_CPU
+CalibDataType = FLOAT
+start unified benchmark run
+PrepareTime = 216.121 ms
+Running warm up loops...
+Running benchmark loops...
+Model = world14.ms, NumThreads = 2, MinRunTime = 262.015991 ms, MaxRuntime = 262.015991 ms, AvgRunTime = 262.015991 ms
+Run Benchmark world14.ms Success.

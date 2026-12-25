@@ -10,7 +10,7 @@
  * 与比赛版的差别：回调改成一个对象传入；不再跳过与上一帧相同的帧（后台持续发送测试要看到每次刷新）。
  */
 import { ble, constant } from '@kit.ConnectivityKit';
-import { BusinessError, deviceInfo } from '@kit.BasicServicesKit';
+import { BusinessError } from '@kit.BasicServicesKit';
 
 const SERVICE_UUID = '0000FFE0-0000-1000-8000-00805F9B34FB';
 const FRAME_UUID = '0000FFE1-0000-1000-8000-00805F9B34FB';
@@ -330,15 +330,8 @@ export class HandleLink {
     } else if (s.state === constant.ProfileConnectionState.STATE_DISCONNECTED) {
       const connecting = this.state === 'connecting';
       const stage = connecting ? this.stage : this.frameStage();
-      let detail = '';
-      // Older systems omit these optional fields in the connection event.
-      if (deviceInfo.apiAvailable?.(20) && s.reason !== undefined) {
-        detail += `（原因码 ${s.reason}）`;
-      }
-      if (deviceInfo.apiAvailable?.('26.0.0') && s.reasonMessage) {
-        detail += `：${s.reasonMessage}`;
-      }
-      this.failLink(stage, `蓝牙链路断开${detail}`, connecting);
+      // API 18 only guarantees deviceId and state on the BLE event.
+      this.failLink(stage, '蓝牙链路断开', connecting);
     }
   }
 
