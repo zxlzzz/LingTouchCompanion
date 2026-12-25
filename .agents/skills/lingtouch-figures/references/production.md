@@ -46,3 +46,7 @@ Batch files with the same target width. Each numbered subfolder matches the inpu
 - Bounds are approximate for groups, multiline or rotated text. Deliberate overlaps and photos may be valid. Inspect tables, charts, curved or bent connectors, non-text collisions, mixed fonts and actual editability manually. Neither a high-resolution export nor a text count proves source quality.
 - FIG mode shows the layer tree, flags some common Latin-only font choices on Chinese labels and renders the first page. It cannot verify glyph coverage. PNG mode checks pixel width and creates previews. Neither runs PowerPoint geometry checks.
 - Without desktop PowerPoint, use a trusted local renderer such as LibreOffice to export a PDF. Rasterize pages with pdftoppm at the intended pixel width. Check for substituted fonts, use PNG mode and verify source editability separately.
+
+## Word delivery
+
+For a document under review, compare saved caption values with the final rendered pages. When authoring in Word, update fields on a copy before export. Check chapter numbering, figure sequence, body references, (a)/(b) correspondence and page breaks. Search both versions for “Error: Reference source not found”, “错误!未找到引用源” and missing bookmarks. If only one renderer fails, check STYLEREF, SEQ and REF results in the target application before diagnosing a broken source. Count visible captions once, including text boxes and alternative drawing representations. Keep dynamic fields intact. Report any unverified rendering separately. The figure harness cannot inspect Word fields.
